@@ -8751,10 +8751,11 @@ async function fsWalk(dir,pre,out){
 /* ---- accesso alla cartella ---- */
 async function fsDirH(path,create){let d=FSX.h;for(const g of path.split('/').filter(Boolean))d=await d.getDirectoryHandle(g,{create:!!create});return d}
 async function fsFileH(path,create){const s=path.split('/'),n=s.pop(),d=await fsDirH(s.join('/'),create);return d.getFileHandle(n,{create:!!create})}
-async function fsPut(path,data){const fh=await fsFileH(path,true),w=await fh.createWritable();await w.write(data);await w.close();delete FSX.seen[path]}
+async function fsPut(path,data){const fh=await fsFileH(path,true),w=await fh.createWritable();await w.write(data);await w.close();delete FSX.seen[path];
+  if(FSX.pc&&FSX.pc.proxy&&typeof data==='string'&&/\.md$/i.test(path)){FSX.seen[path]={lm:0,size:new TextEncoder().encode(data).length,tag:undefined,text:data.replace(/\r\n/g,'\n'),self:Date.now()};FSX.seenDirty=true}}
 async function fsDel(path){
   try{const s=path.split('/'),n=s.pop(),d=await fsDirH(s.join('/'));await d.removeEntry(n)}catch(e){}
-  delete FSX.seen[path];
+  delete FSX.seen[path];FSX.seenDirty=true;
   /* toglie le cartelle rimaste vuote (mai quelle di primo livello) */
   const s=path.split('/');s.pop();
   while(s.length>1){try{const n=s.pop(),d=await fsDirH(s.join('/'));await d.removeEntry(n)}catch(e){break}}
@@ -8876,7 +8877,7 @@ class CloudErr extends Error{constructor(m,n){super(m);this.name=n||'CloudError'
 const cloudWait=ms=>new Promise(r=>setTimeout(r,ms));
 const cloudB64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const cloudPath=p=>{p='/'+String(p||'').split('/').map(x=>x.trim()).filter(Boolean).join('/');return p==='/'?'/NotNotion':p};
-async function fsClearCloud(){for(const k of ['pc','dbx','gd']){try{await fsIdb('del',0,k)}catch(e){}}}
+async function fsClearCloud(){for(const k of ['pc','dbx','gd','pcseen']){try{await fsIdb('del',0,k)}catch(e){}}}
 /* risposta del popup OAuth (la pagina di ritorno la scrive in localStorage, vedi lo script in testa al file) */
 async function cloudOAuthWait(state,win){
   for(let i=0;i<1000;i++){
@@ -9248,7 +9249,8 @@ async function fsScan(){
   }
   for(const e of ents){
     const f=e.h.lazy?e.h.lazy():await e.h.getFile();let s=FSX.seen[e.path];
-    if(!s||s.lm!==f.lastModified||s.size!==f.size||s.tag!==f.tag){s={lm:f.lastModified,size:f.size,tag:f.tag,text:/\.md$/i.test(e.path)?(await f.text()).replace(/\r\n/g,'\n'):null};FSX.seen[e.path]=s}
+    if(s&&s.self&&s.size===f.size&&f.lastModified<=s.self+300000){s.lm=f.lastModified;s.self=0;FSX.seenDirty=true}
+    else if(!s||s.lm!==f.lastModified||s.size!==f.size||s.tag!==f.tag){s={lm:f.lastModified,size:f.size,tag:f.tag,text:/\.md$/i.test(e.path)?(await f.text()).replace(/\r\n/g,'\n'):null};FSX.seen[e.path]=s;FSX.seenDirty=true}
     if(s.text===null){fileSet[e.path]=s;continue}
     const o=fsUnmd(s.text);
     if(o===undefined){bad.add(e.path);continue}
@@ -9321,7 +9323,8 @@ const fsPending=()=>SYNC.auto&&(SYNC.ver!==FSX.okVer||FSX.mem.size>0);
 async function fsSync(force){
   if(!SYNC.auto||!FSX.h||!FSX.ready)return;
   if(FSX.busy){FSX.again=true;return}
-  if((FSX.pc||FSX.dbx||FSX.gd)&&!force&&SYNC.ver===FSX.okVer&&!FSX.mem.size&&Date.now()-FSX.lastScan<15000)return;
+  if((FSX.pc||FSX.dbx||FSX.gd)&&!force&&SYNC.ver===FSX.okVer&&!FSX.mem.size&&Date.now()-FSX.lastScan<(FSX.pc?60000:15000))return;
+  if(FSX.pc&&document.hidden&&!force&&SYNC.ver===FSX.okVer&&!FSX.mem.size)return;
   FSX.busy=true;let v0=SYNC.ver;
   try{
     if(!(await fsQuery())){fsBadge('perm');return}
@@ -9386,6 +9389,7 @@ async function fsSync(force){
     [...FSX.mem.keys()].forEach(fid=>{if(!keep.has(fid)&&SYNC.ver===v0)FSX.mem.delete(fid)});
     for(const p of rm){if(!keepPaths.has(p))await fsDel(p)}
     FSX.okVer=v0;
+    if(FSX.pc&&FSX.pc.proxy&&FSX.seenDirty){FSX.seenDirty=false;try{await fsIdb('put',{id:FSX.pc.path+'|'+FSX.pc.region,seen:FSX.seen},'pcseen')}catch(e){}}
     if(!FSX.first){FSX.first=true;if(!(FSX.pc&&!FSX.pc.proxy)){try{[KEY,KEY2,KEY3].forEach(k=>localStorage.removeItem(k))}catch(e){}}}
     fsBadge(fsPending()?'pend':'ok');
   }catch(e){
@@ -9396,9 +9400,10 @@ async function fsSync(force){
   }
 }
 const fsIdle=async()=>{for(let i=0;i<60&&FSX.busy;i++)await new Promise(r=>setTimeout(r,100))};
-function fsSoon(){clearTimeout(FSX.t);if(SYNC.auto)fsBadge(FSX.ready?'pend':FSX.st||'sync');FSX.t=setTimeout(()=>fsSync(),700)}
+function fsSoon(){clearTimeout(FSX.t);if(SYNC.auto)fsBadge(FSX.ready?'pend':FSX.st||'sync');FSX.t=setTimeout(()=>fsSync(),FSX.pc?10000:700)}
 /* primo caricamento: sceglie da che parte stanno i dati */
 async function fsInitial(mode){
+  if(FSX.pc&&FSX.pc.proxy){try{const c=await fsIdb('get',0,'pcseen');if(c&&c.id===FSX.pc.path+'|'+FSX.pc.region&&c.seen)FSX.seen=c.seen}catch(e){}}
   const sc=await fsScan(),has=!!sc.F.root;
   if(sc.ro){
     let remote=false;
@@ -9570,7 +9575,7 @@ document.addEventListener('change',e=>{
   fsImportFiles(fs);
 });
 window.addEventListener('beforeunload',e=>{if(fsPending()){e.preventDefault();e.returnValue=''}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&fsPending())fsSync()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&fsPending())fsSync();else if(!document.hidden&&FSX.pc&&FSX.pc.proxy&&SYNC.auto&&FSX.ready)fsSync(true)});
 if(SYNC.auto)fsGate('Caricamento dalla cartella…',[]);
 FSX.hp=fsLoad().then(fsBoot);
 setInterval(()=>fsSync(),4000);
