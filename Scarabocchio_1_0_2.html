@@ -2466,7 +2466,7 @@ let ROOT=loadRoot();
 let S=ROOT.dbs[Object.keys(ROOT.dbs)[0]],CTX=null;
 /* con la sincronizzazione attiva nulla viene salvato nel browser: i dati restano in memoria finché la cartella non li ha ricevuti */
 var SYNC={auto:(()=>{try{return localStorage.getItem('nn_fs_auto')==='1'}catch(e){return false}})(),ver:0,soon:null};
-function save(){if(SYNC.auto){SYNC.ver++;if(SYNC.soon)SYNC.soon();return}try{localStorage.setItem(KEY3,JSON.stringify(ROOT))}catch(e){}}
+function save(){if(SYNC.auto){SYNC.ver++;if(SYNC.soon)SYNC.soon();let pcw=false;try{pcw=!!FSX.pc}catch(e){}if(!pcw)return}try{localStorage.setItem(KEY3,JSON.stringify(ROOT))}catch(e){}}
 /* ---------- collaboratori (Impostazioni) e proprietà Persona ---------- */
 const people=()=>ROOT.people||(ROOT.people=[]);
 const ptags=()=>ROOT.ptags||(ROOT.ptags=[]);
@@ -8856,7 +8856,7 @@ async function pcLink(token,path){
 function pcHTML(){
   const ic=ico('cloud');
   if(FSX.pc)return `<div class="syd"><span class="syi">${ic}</span><div class="syt"><b>pCloud</b><small>Collegato · cartella ${esc(FSX.pc.path)} (account ${FSX.pc.region==='us'?'USA':'Europa'})</small></div><button type="button" class="sbtn" data-ui-act="fs-import">Importa .md</button><button type="button" class="sbtn" data-ui-act="fs-unlink">Scollega</button></div>`;
-  return `<div class="syd pcd"><span class="syi">${ic}</span><div class="syt"><b>pCloud</b><small>Sincronizza una cartella del tuo pCloud, senza installare nulla. Incolla un token di accesso (my.pcloud.com → impostazioni sviluppatore / app OAuth) e scegli la cartella.</small>
+  return `<div class="syd pcd"><span class="syi">${ic}</span><div class="syt"><b>pCloud</b><small>Salva i file .md in una cartella del tuo pCloud, senza installare nulla (solo scrittura: pCloud non permette di rileggerli da una pagina web, quindi la copia di lavoro resta in questo browser). Incolla un token di accesso (my.pcloud.com → impostazioni sviluppatore / app OAuth) e scegli la cartella.</small>
    <div class="pcf"><input type="password" id="pcTok" placeholder="Token di accesso pCloud" autocomplete="off" spellcheck="false"><input type="text" id="pcPath" placeholder="Cartella su pCloud" value="/NotNotion" spellcheck="false"></div></div><button type="button" class="sbtn" data-ui-act="fs-pc-link">Collega pCloud</button></div>`;
 }
 /* ---- Dropbox e Google Drive: stessi adattatori di pCloud (interfaccia delle cartelle del browser) ---- */
@@ -9147,7 +9147,7 @@ async function FGET(fid){
   if(SYNC.auto){
     if(FSX.mem.has(fid))return FSX.mem.get(fid);
     const p=FSX.floc[fid];
-    if(p&&FSX.h){try{return await (await fsFileH(p)).getFile()}catch(e){}}
+    if(p&&FSX.h&&!FSX.pc){try{return await (await fsFileH(p)).getFile()}catch(e){}}
   }
   return FDB.get(fid);
 }
@@ -9214,6 +9214,14 @@ function fsBuild(){
 }
 /* legge la cartella: solo i file cambiati vengono riletti */
 async function fsScan(){
+  if(FSX.pc){
+    /* pCloud blocca la lettura dei file da pagine web (errore 7010): modalità sola scrittura.
+       Lo stato della cartella si considera uguale a quanto scritto l'ultima volta. */
+    const F={},fileSet={};FSX.lastScan=Date.now();
+    Object.keys(FSX.base).forEach(id=>{const b=FSX.base[id];F[id]={id,path:b.path,text:b.text,obj:{},lm:0}});
+    Object.values(FSX.floc).forEach(pp=>{fileSet[pp]={}});
+    return {F,fileSet,bad:new Set(),plain:[],ro:true};
+  }
   const ents=[],F={},fileSet={},bad=new Set(),plain=[];FSX.lastScan=Date.now();let nu=0;
   const walk=async(dir,pre)=>{for await(const [n,h] of dir.entries()){if(n[0]==='.'||n[0]==='~')continue;if(h.kind==='directory')await walk(h,pre+n+'/');else ents.push({path:pre+n,h})}};
   const walkU=async(dir,pre)=>{for await(const [n,h] of dir.entries()){if(n[0]==='.'||n[0]==='~'||nu>1000)continue;if(h.kind==='directory')await walkU(h,pre+n+'/');else if(/\.md$/i.test(n)){nu++;ents.push({path:pre+n,h})}}};
@@ -9359,13 +9367,14 @@ async function fsSync(force){
       await fsPut(path,blob);
       if(FSX.floc[fid]&&FSX.floc[fid]!==path)rm.add(FSX.floc[fid]);
       FSX.floc[fid]=path;FSX.mem.delete(fid);
-      if(legacy){try{await FDB.del(fid)}catch(e){}}
+      if(FSX.pc){try{await FDB.put(fid,blob)}catch(e){}}
+      else if(legacy){try{await FDB.del(fid)}catch(e){}}
     }
     Object.keys(FSX.floc).forEach(fid=>{if(!keep.has(fid)){rm.add(FSX.floc[fid]);delete FSX.floc[fid]}});
     [...FSX.mem.keys()].forEach(fid=>{if(!keep.has(fid)&&SYNC.ver===v0)FSX.mem.delete(fid)});
     for(const p of rm){if(!keepPaths.has(p))await fsDel(p)}
     FSX.okVer=v0;
-    if(!FSX.first){FSX.first=true;try{[KEY,KEY2,KEY3].forEach(k=>localStorage.removeItem(k))}catch(e){}}
+    if(!FSX.first){FSX.first=true;if(!FSX.pc){try{[KEY,KEY2,KEY3].forEach(k=>localStorage.removeItem(k))}catch(e){}}}
     fsBadge(fsPending()?'pend':'ok');
   }catch(e){
     fsBadge('err',(e&&e.message)||String(e));
@@ -9379,6 +9388,12 @@ function fsSoon(){clearTimeout(FSX.t);if(SYNC.auto)fsBadge(FSX.ready?'pend':FSX.
 /* primo caricamento: sceglie da che parte stanno i dati */
 async function fsInitial(mode){
   const sc=await fsScan(),has=!!sc.F.root;
+  if(sc.ro){
+    let remote=false;
+    for await(const [n,h] of FSX.h.entries()){if(n==='_radice.md'&&h.kind==='file'){remote=true;break}}
+    if(remote&&mode==='ask'&&!confirm('La cartella pCloud contiene già un database, ma pCloud non permette a una pagina web di leggere i file: questa app può solo scrivere.\n\nOK = procedi: i file con lo stesso nome vengono sovrascritti con i dati di questo browser.\nAnnulla = non attivare la sincronizzazione.'))return false;
+    mode='local';
+  }
   if(has&&mode==='ask'){
     if(confirm('La cartella «'+FSX.name+'» contiene già un database.\n\nOK = carica i dati della cartella (quelli di questo browser vengono sostituiti).\nAnnulla = altre opzioni.'))mode='folder';
     else if(confirm('Sovrascrivere il contenuto della cartella con i dati di questo browser?\n\nOK = sì, la cartella diventa una copia di questo browser.\nAnnulla = non attivare la sincronizzazione.'))mode='local';
