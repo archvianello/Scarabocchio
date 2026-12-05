@@ -6179,7 +6179,7 @@ function prop(n,E){
   if(ty==='ctime'||ty==='etime'){autoSync(db,r);const d=new Date(r.v[p.id]);return isNaN(d)?null:d}
   if(ty==='relation'){const t=relDb(p);if(!t||!Array.isArray(v))return [];return v.map(item=>{const id=item&&item.$page&&item.row?item.row.id:item;const rr=(t.rows||[]).find(x=>x.id===id);return rr?{$page:1,db:t,row:rr,name:relTitleOf(t,rr)}:null}).filter(Boolean)}
   if(ty==='formula'){if((E.d||0)>4)er('Riferimento circolare');return run(p.f,r,(E.d||0)+1,db)}
-  if(ty==='rollup'){const q=rollFor(db,r,p);return typeof q==='number'||Array.isArray(q)?q:q==null?null:String(q)}
+  if(ty==='rollup'){const q=rollFor(db,r,p),rt=rollResultType(p);if(q==null||q==='')return null;if(rt==='number'){const cv=x=>{if(x==null||x==='')return null;const z=typeof x==='number'?x:Number(String(x).trim().replace(',','.'));return Number.isFinite(z)?z:null};return Array.isArray(q)?q.map(cv).filter(x=>x!=null):cv(q)}if(rt==='date'){const cv=x=>{if(!x)return null;if(x instanceof Date)return x;const z=new Date(String(x).length===10?String(x)+'T00:00:00':x);return Number.isNaN(z.getTime())?null:z};return Array.isArray(q)?q.map(cv).filter(Boolean):cv(q)}return typeof q==='number'||Array.isArray(q)?q:String(q)}
   return v==null?'':String(v);
 }
 let TR=null;
