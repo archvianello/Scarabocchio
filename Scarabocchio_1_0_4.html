@@ -668,8 +668,6 @@ a.sbhome{text-decoration:none}
 .smain{display:flex;flex-direction:column;min-width:0;min-height:0}
 .smh{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;border-bottom:1px solid var(--line)}
 .smh h2{margin:0;font-size:1.3em;letter-spacing:-.01em}
-.x{color:var(--muted);text-decoration:none;padding:4px 10px;border-radius:var(--radius)}
-.x:hover{background:var(--hover);color:var(--fg)}
 .smb{flex:1;min-height:0;overflow:auto;padding:20px 24px 32px}
 .smb .sh{margin:30px 0 8px;font-size:1.05em;font-weight:600;color:var(--fg);font-family:var(--font-head)}
 .smb h4{margin:22px 0 10px;font-size:1em;color:var(--muted);font-weight:500}
@@ -708,6 +706,7 @@ a.sbhome{text-decoration:none}
 .crow input[type=color]{width:38px;height:32px;padding:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);cursor:pointer}
 .crow input[type=text]{width:92px;border:1px solid var(--line);background:var(--bg);border-radius:var(--radius);padding:6px 8px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}
 .cl{min-width:70px}
+.cname{width:130px;max-width:130px;padding:6px 8px}
 .presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
 .preset{border:1px solid var(--line);text-align:left;padding:10px;display:flex;flex-direction:column;gap:8px}
 .preset:hover{border-color:var(--muted)}
@@ -793,7 +792,7 @@ a.sbhome{text-decoration:none}
 .fsinfo{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:rgba(0,0,0,.45);padding:16px}
 .fsinfo-b{position:relative;width:min(560px,100%);max-height:85vh;overflow:auto;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:calc(var(--radius)*2);box-shadow:var(--shadow);padding:22px 26px}
 .fsinfo-b h2{margin:0 0 10px;font-size:1.2em}.fsinfo-b ol{padding-left:20px;line-height:1.6}
-.fsinfo-x{position:absolute;top:10px;right:12px;border:0;background:none;color:var(--muted);cursor:pointer;font-size:16px}
+.fsinfo-x{position:absolute;top:10px;right:12px}
 
 .fsstat .fsauto{margin-left:auto}.fsauto span:first-child{font-weight:600}
 .fstabs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
@@ -2643,7 +2642,7 @@ function peopleHTML(){
   const ib=(a,id,ic,label,cls='',x='')=>`<button type="button" class="sbtn ib ${cls}" data-pp="${a}" data-id="${id}" title="${label}" aria-label="${label}"${x}>${ico(ic)}</button>`;
   const addB=(a,l,id='')=>`<button type="button" class="sbtn addb" data-pp="${a}"${id?` data-id="${id}"`:''}>${ico('add')}<span>${l}</span></button>`;
   const delB=(a,id,on,label)=>on?`<button type="button" class="sbtn danger" data-pp="${a}" data-id="${id}">Conferma</button>`:ib(a,id,'delete',label);
-  const sw=(act,id,cur,aria)=>`<div class="swrow" role="group" aria-label="${aria}">${ICOL_SLOTS.map((s,i)=>`<button type="button" class="swb" data-pp="${act}" data-id="${id}" data-v="${s}" style="--c:var(--h-${s})" aria-pressed="${cur===s}" aria-label="Colore ${i+1}"></button>`).join('')}</div>`;
+  const sw=(act,id,cur,aria)=>`<div class="swrow" role="group" aria-label="${aria}">${ICOL_SLOTS.map((s,i)=>`<button type="button" class="swb" data-pp="${act}" data-id="${id}" data-v="${s}" style="--c:var(--h-${s})" aria-pressed="${cur===s}" aria-label="${esc(colName(s))}" title="${esc(colName(s))}"></button>`).join('')}</div>`;
   const fld=(p,k,l,t)=>{const x=k==='phone'?' inputmode="tel"':k==='email'?' inputmode="email" autocapitalize="off" spellcheck="false"':'';
     return `<label>${l}<input type="${t}" class="tin" data-pf="${k}" data-id="${p.id}" value="${esc(p[k])}" maxlength="${k==='email'?100:k==='phone'?24:40}" autocomplete="off"${x}><small class="ferr" role="alert"></small></label>`};
   const head=(ic,l)=>`<h4 class="shd">${ico(ic)}<span>${l}</span></h4>`;
@@ -3154,7 +3153,7 @@ function auPanel(){
   if(document.getElementById('aupanel')){auPanelClose();return}
   closePop();AUQ='';
   const el=document.createElement('aside');el.id='aupanel';el.className='aup';el.setAttribute('aria-label','Automazioni');
-  el.innerHTML=`<div class="auph"><h3>Automazioni <button type="button" class="auq" data-aup="help" aria-label="Come funzionano" title="Come funzionano">?</button></h3><button type="button" class="auclose" data-aup="close" aria-label="Chiudi">${ico('close')}</button></div>
+  el.innerHTML=`<div class="auph"><h3>Automazioni <button type="button" class="auq" data-aup="help" aria-label="Come funzionano" title="Come funzionano">?</button></h3><button type="button" class="tbi" data-aup="close" aria-label="Chiudi" title="Chiudi">${ico('close')}</button></div>
     <input class="aus" type="search" data-aq="1" placeholder="Cerca automazioni…" aria-label="Cerca automazioni" autocomplete="off"><div class="aulist" id="aulist">${auPanelList(db)}</div>
     <button type="button" class="aunewb" data-aup="new">+ Nuova automazione</button>`;
   document.body.appendChild(el);
@@ -3228,7 +3227,7 @@ function openAutoEditor(db,orig){
   const actCard=(x,i)=>`<div class="bact"><div class="bah"><span class="vi">${ico(auActIcon(x))}</span><b>${actLabel[x.t||'set']}</b><span class="sp"></span><button type="button" data-ax="actdel" data-i="${i}" aria-label="Rimuovi azione">${ico('close')}</button></div><div class="bab">${actBody(x,i)}</div></div>`;
   const draw=()=>{
     const ok=W.trigs.length&&W.acts.length&&W.acts.every(x=>x.t==='add'||x.prop);
-    ov.innerHTML=`<div class="btnbox btned auedit"><div class="bth"><input class="autitle" data-af="name" data-i="n" value="${esc(W.name||'')}" placeholder="Automazione di ${esc(personName(mainPerson())||'questo database')}" maxlength="60" autocomplete="off" aria-label="Nome"><button type="button" data-ax="cancel" aria-label="Chiudi">${ico('close')}</button></div>
+    ov.innerHTML=`<div class="btnbox btned auedit"><div class="bth"><input class="autitle" data-af="name" data-i="n" value="${esc(W.name||'')}" placeholder="Automazione di ${esc(personName(mainPerson())||'questo database')}" maxlength="60" autocomplete="off" aria-label="Nome"><button type="button" class="tbi" data-ax="cancel" aria-label="Chiudi" title="Chiudi">${ico('close')}</button></div>
       <div class="ausub">Per tutte le pagine in <b>${esc(dbLabel(db))}</b></div>
       <div class="btb"><div class="auh2">Quando</div>
         ${W.trigs.map(trigRow).join('')}
@@ -3412,9 +3411,9 @@ function openBtnEditor(pid){
     else if(a.t==='open')body='<div class="empty">Apre la pagina della riga su cui hai premuto il pulsante.</div>';
     return `<div class="bact"><div class="bah"><span class="vi">${ico(m[2])}</span><b>${m[1]}</b><span class="sp"></span><button type="button" data-bx="up" data-i="${i}" aria-label="Sposta su"${i?'':' disabled'}>${ico('arrow-up-basic')}</button><button type="button" data-bx="down" data-i="${i}" aria-label="Sposta giù"${i<b.acts.length-1?'':' disabled'}>${ico('arrow-down-basic')}</button><button type="button" data-bx="del" data-i="${i}" aria-label="Rimuovi azione">${ico('close')}</button></div><div class="bag">${body}</div></div>`};
   const draw=()=>{
-    ov.innerHTML=`<div class="btnbox btned"><div class="bth"><h3>Modifica pulsante</h3><button type="button" data-bx="close" aria-label="Chiudi">${ico('close')}</button></div>
+    ov.innerHTML=`<div class="btnbox btned"><div class="bth"><h3>Modifica pulsante</h3><button type="button" class="tbi" data-bx="close" aria-label="Chiudi" title="Chiudi">${ico('close')}</button></div>
       <div class="btb">${fld('Etichetta',`<input class="tin" data-bf="label" value="${esc(b.label)}" maxlength="40" placeholder="Pulsante" autocomplete="off">`)}
-        <div class="bfl"><span>Colore</span><div class="swrow" role="group" aria-label="Colore del pulsante">${ICOL_SLOTS.concat(['gray']).map((s,i)=>`<button type="button" class="swb" data-bx="color" data-v="${s}" style="--c:${btnCol(s)}" aria-pressed="${b.color===s}" aria-label="Colore ${i+1}"></button>`).join('')}</div></div>
+        <div class="bfl"><span>Colore</span><div class="swrow" role="group" aria-label="Colore del pulsante">${ICOL_SLOTS.concat(['gray']).map((s,i)=>`<button type="button" class="swb" data-bx="color" data-v="${s}" style="--c:${btnCol(s)}" aria-pressed="${b.color===s}" aria-label="${esc(colLabel(s))}" title="${esc(colLabel(s))}"></button>`).join('')}</div></div>
         <div class="bacts-h"><b>Azioni</b><small>Si eseguono in ordine, dall’alto in basso.</small></div>
         ${b.acts.map(actHTML).join('')||'<div class="empty" style="padding:6px 2px">Nessuna azione: aggiungine una qui sotto.</div>'}
         <select class="tin" data-bx="addact" aria-label="Aggiungi azione"><option value="">+ Aggiungi azione…</option>${BTN_ACTS.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('')}</select>
@@ -3903,7 +3902,7 @@ function settingsPop(anchor){
   const g=prop(v.group);
   const isDv=['calendar','timeline'].includes(v.type),dc=isDv?dateCfg(v):{},dv=dc.sp?dc.sp.name+(dc.ep?' – '+dc.ep.name:''):'Nessuna';
   popup(anchor,{width:'320px',
-    build:()=>`<div class="vs-h"><span>Impostazioni vista</span><button type="button" class="tbi" data-p="vclose" aria-label="Chiudi">${TIC.close}</button></div>
+    build:()=>`<div class="vs-h"><span>Impostazioni vista</span><button type="button" class="tbi" data-p="vclose" aria-label="Chiudi" title="Chiudi">${TIC.close}</button></div>
       <div class="vs-name"><button type="button" class="vmicon" data-p="viconpick" title="Cambia icona" aria-label="Cambia icona">${icoC(viewIcon(v),v.iconColor)}</button><input type="text" data-pi="vname" value="${esc(v.name)}" placeholder="Nome vista" aria-label="Nome vista"></div>
       <div class="sep"></div>
       ${it(TIC.layout,'Layout',VT[v.type][0],'vlayout')}
@@ -4461,7 +4460,7 @@ function layoutPop(anchor,start){
   const sw=(k,l,on)=>`<button type="button" class="it mit" data-p="${k}"><span class="mtx">${l}</span><span class="sw2${on?' on':''}"></span></button>`;
   const nav=(k,l,val)=>`<button type="button" class="it mit" data-p="${k}"><span class="mtx">${l}</span><span class="msc">${esc(val)}</span>${MARS}</button>`;
   const ddr=(k,l,val)=>`<button type="button" class="it mit${dd===k?' on':''}" data-p="dd_${k}" aria-expanded="${dd===k}"><span class="mtx">${l}</span><span class="msc">${esc(val)}</span>${ico(dd===k?'chevron-down':'chevron-right').replace('class="ic"','class="ic" style="'+(dd===k?'':'transform:rotate(90deg)')+'"')}</button>`;
-  const head=(t,back)=>`<div class="vs-h"><button type="button" class="tbi" data-p="${back}" aria-label="Indietro">${ico('arrow-left-basic')}</button><span style="flex:1">${t}</span><button type="button" class="tbi" data-p="vclose" aria-label="Chiudi">${TIC.close}</button></div>`;
+  const head=(t,back)=>`<div class="vs-h"><button type="button" class="tbi" data-p="${back}" aria-label="Indietro">${ico('arrow-left-basic')}</button><span style="flex:1">${t}</span><button type="button" class="tbi" data-p="vclose" aria-label="Chiudi" title="Chiudi">${TIC.close}</button></div>`;
   const allWrap=()=>S.props.length>0&&S.props.every(p=>(v.wrap||[]).includes(p.id));
   const limDef=()=>v.type==='board'?25:50;
   const clearLim=()=>Object.keys(LIMX).filter(k=>k===v.id||k.startsWith(v.id+'|')).forEach(k=>delete LIMX[k]);
@@ -4640,7 +4639,7 @@ function chartSettingsPop(anchor){
     const yv=agg==='count'?(rp?'Conteggio compilati':'Conteggio'):CH_AGG.find(a=>a[0]===agg)[1]+(rp?'':' · '+yp.name);
     const rv=(c.rmin===''&&c.rmax==='')?'Auto':(c.rmin===''?'Auto':c.rmin)+' – '+(c.rmax===''?'Auto':c.rmax);
     const cumOk=['count','sum'].includes(agg);
-    return `<div class="vs-h"><span>Impostazioni vista</span><button type="button" class="tbi" data-p="vclose" aria-label="Chiudi">${TIC.close}</button></div>
+    return `<div class="vs-h"><span>Impostazioni vista</span><button type="button" class="tbi" data-p="vclose" aria-label="Chiudi" title="Chiudi">${TIC.close}</button></div>
       <div class="vs-name"><button type="button" class="vmicon" data-p="viconpick" title="Cambia icona" aria-label="Cambia icona">${icoC(viewIcon(v),v.iconColor)}</button><input type="text" data-pi="vname" value="${esc(v.name)}" placeholder="Nome vista" aria-label="Nome vista"></div>
       ${R('window','Layout',VT[v.type][0],'layout')}
       <div class="sep"></div><div class="cvs-sec">Tipo di grafico</div>
@@ -4905,7 +4904,7 @@ function colAggPop(anchor){
   const v=view();let mode='main',pk='';
   const cfg=()=>v.colCount===false?{k:'none',p:''}:aggCfg(v);
   const grpOf=k=>AGG_CNT.includes(k)?'count':AGG_PCT.includes(k)?'pct':'more';
-  const head=(t,back)=>`<div class="vs-h"><button type="button" class="tbi" data-p="${back}" aria-label="Indietro">${ico('arrow-left-basic')}</button><span style="flex:1">${t}</span><button type="button" class="tbi" data-p="vclose" aria-label="Chiudi">${TIC.close}</button></div>`;
+  const head=(t,back)=>`<div class="vs-h"><button type="button" class="tbi" data-p="${back}" aria-label="Indietro">${ico('arrow-left-basic')}</button><span style="flex:1">${t}</span><button type="button" class="tbi" data-p="vclose" aria-label="Chiudi" title="Chiudi">${TIC.close}</button></div>`;
   const nav=(a,l,sel)=>`<button type="button" class="it mit" data-p="${a}"><span class="mtx">${l}</span>${sel?`<span class="msc">${esc(sel)}</span>`:''}${MARS}</button>`;
   const item=(k,sub)=>{const c=cfg();return `<button type="button" class="it mit" data-p="k_${k}"><span class="mtx">${RCALC[k]}</span>${!sub&&c.k===k?CKS:''}${sub?MARS:''}</button>`};
   const build=()=>{
@@ -5306,7 +5305,7 @@ function groupPop(anchor){
   const nav=(k,l,val)=>`<button type="button" class="it mit" data-p="${k}"><span class="mtx">${l}</span><span class="msc">${esc(val)}</span>${MARS}</button>`;
   const ddr=(k,l,val)=>`<button type="button" class="it mit${dd===k?' on':''}" data-p="dd_${k}" aria-expanded="${dd===k}"><span class="mtx">${l}</span><span class="msc">${esc(val)}</span>${ico(dd===k?'chevron-down':'chevron-right').replace('class="ic"','class="ic" style="'+(dd===k?'':'transform:rotate(90deg)')+'"')}</button>`;
   const opt=(k,l,on)=>`<button type="button" class="it mit" data-p="${k}"><span class="mtx">${l}</span>${on?CKS:''}</button>`;
-  const head=(t,back)=>`<div class="vs-h"><button type="button" class="tbi" data-p="${back}" aria-label="Indietro">${ico('arrow-left-basic')}</button><span style="flex:1">${t}</span><button type="button" class="tbi" data-p="vclose" aria-label="Chiudi">${TIC.close}</button></div>`;
+  const head=(t,back)=>`<div class="vs-h"><button type="button" class="tbi" data-p="${back}" aria-label="Indietro">${ico('arrow-left-basic')}</button><span style="flex:1">${t}</span><button type="button" class="tbi" data-p="vclose" aria-label="Chiudi" title="Chiudi">${TIC.close}</button></div>`;
   const gp=()=>{const q=prop(v.group);return q&&canGroup(q)?q:null};
   const all=()=>{const q=gp();return q?groupOrd(v,groupRows(q.id,visibleRows(v),v.gby,v.gsort),q).filter(x=>!(x.empty&&!x.rows.length)):[]};
   if(!gp())mode='gby';
@@ -5350,7 +5349,7 @@ function propsPop(anchor,startAdd){
   const rfBackDef=()=>'Correlata a '+dbLabel(ROOT.dbs[here()]);
   const relFormHTML=()=>{const tn=RF.db===here()?'Questo database':dbLabel(ROOT.dbs[RF.db]);
     const line=(a,ic,l,val,ch)=>`<button type="button" class="it" data-p="${a}"><span class="vi">${ico(ic)}</span><span class="pml">${l}</span><span class="msc">${val}</span>${ch?`<span class="pms">${ico('chevron-right')}</span>`:''}</button>`;
-    return `<div class="vs-h" style="gap:6px"><button type="button" class="tbi" data-p="rfback" aria-label="Indietro">${ico('arrow-left-basic')}</button><span style="flex:1">Nuova relazione</span><button type="button" class="tbi" data-p="vclose" aria-label="Chiudi">${TIC.close}</button></div>
+    return `<div class="vs-h" style="gap:6px"><button type="button" class="tbi" data-p="rfback" aria-label="Indietro">${ico('arrow-left-basic')}</button><span style="flex:1">Nuova relazione</span><button type="button" class="tbi" data-p="vclose" aria-label="Chiudi" title="Chiudi">${TIC.close}</button></div>
       <div class="vs-name"><input type="text" data-pi="rfname" value="${esc(RF.name)}" placeholder="${esc(rfDef())}" aria-label="Nome della relazione" autocomplete="off" maxlength="60"></div>
       ${line('rfto','table','Collegato a',esc(tn),1)}
       ${line('rflim','123','Limite',RF.limit===1?'1 pagina':'Nessun limite',1)}
@@ -5359,7 +5358,7 @@ function propsPop(anchor,startAdd){
       ${RF.two?`<div class="idpf" style="display:grid;gap:4px"><label for="rfbk">Nome della proprietà correlata</label><input id="rfbk" style="width:100%" data-pi="rfbackname" value="${esc(RF.backName)}" placeholder="${esc(rfBackDef())}" maxlength="60" autocomplete="off"></div>`:''}
       <button type="button" class="primary idbtn" data-p="rfok">Aggiungi relazione</button>
       <div class="rfhint">Una relazione collega le pagine di due database. Con la proprietà correlata il collegamento compare anche nell’altro database.</div>`};
-  const relToHTML=()=>`<div class="vs-h" style="gap:6px"><button type="button" class="tbi" data-p="rtback" aria-label="Indietro">${ico('arrow-left-basic')}</button><span style="flex:1">Collegato a</span><button type="button" class="tbi" data-p="vclose" aria-label="Chiudi">${TIC.close}</button></div>
+  const relToHTML=()=>`<div class="vs-h" style="gap:6px"><button type="button" class="tbi" data-p="rtback" aria-label="Indietro">${ico('arrow-left-basic')}</button><span style="flex:1">Collegato a</span><button type="button" class="tbi" data-p="vclose" aria-label="Chiudi" title="Chiudi">${TIC.close}</button></div>
       <div class="vs-name"><input type="text" data-pi="rtq" placeholder="Cerca un database…" aria-label="Cerca un database" autocomplete="off"></div>
       <div class="mlab">Database esistenti</div><div class="pvlist rtlist">${relDbList('',RF.db,here())}</div>`;
   const GRIP='<svg viewBox="0 0 12 18" aria-hidden="true" fill="currentColor"><circle cx="3.5" cy="4" r="1.4"/><circle cx="8.5" cy="4" r="1.4"/><circle cx="3.5" cy="9" r="1.4"/><circle cx="8.5" cy="9" r="1.4"/><circle cx="3.5" cy="14" r="1.4"/><circle cx="8.5" cy="14" r="1.4"/></svg>';
@@ -5379,8 +5378,8 @@ function propsPop(anchor,startAdd){
   const refreshList=d=>{const l=d&&d.querySelector('.pvlist');if(l)l.innerHTML=listHTML()};
   const d=popup(anchor,{width:'340px',
     build:()=>relMode==='to'?relToHTML():relMode==='form'?relFormHTML():addMode
-      ?`<div class="vs-h" style="gap:6px"><button type="button" class="tbi" data-p="addback" aria-label="Indietro">${ico('arrow-left-basic')}</button><span style="flex:1">Nuova proprietà</span><button type="button" class="tbi" data-p="vclose" aria-label="Chiudi">${TIC.close}</button></div>${typeGrid('add')}`
-      :`<div class="vs-h" style="gap:6px"><button type="button" class="tbi" data-p="pback" aria-label="Indietro">${ico('arrow-left-basic')}</button><span style="flex:1">Visibilità proprietà</span><button type="button" class="tbi" data-p="vclose" aria-label="Chiudi">${TIC.close}</button></div>
+      ?`<div class="vs-h" style="gap:6px"><button type="button" class="tbi" data-p="addback" aria-label="Indietro">${ico('arrow-left-basic')}</button><span style="flex:1">Nuova proprietà</span><button type="button" class="tbi" data-p="vclose" aria-label="Chiudi" title="Chiudi">${TIC.close}</button></div>${typeGrid('add')}`
+      :`<div class="vs-h" style="gap:6px"><button type="button" class="tbi" data-p="pback" aria-label="Indietro">${ico('arrow-left-basic')}</button><span style="flex:1">Visibilità proprietà</span><button type="button" class="tbi" data-p="vclose" aria-label="Chiudi" title="Chiudi">${TIC.close}</button></div>
         <div class="vs-name"><input type="text" data-pi="pq" placeholder="Cerca una proprietà…" aria-label="Cerca una proprietà" autocomplete="off" value="${esc(q)}"></div>
         <div class="pvlist">${listHTML()}</div>`,
     input:(a,el,dd)=>{
@@ -5619,7 +5618,8 @@ function renameOpt(p,o,nn){
   return true;
 }
 const STGRIP='<svg viewBox="0 0 12 18" aria-hidden="true" fill="currentColor"><circle cx="3.5" cy="4" r="1.4"/><circle cx="8.5" cy="4" r="1.4"/><circle cx="3.5" cy="9" r="1.4"/><circle cx="8.5" cy="9" r="1.4"/><circle cx="3.5" cy="14" r="1.4"/><circle cx="8.5" cy="14" r="1.4"/></svg>';
-const colLabel=c=>c==='gray'?'Grigio':'Colore '+(SLOTS.indexOf(c)+1);
+const colName=c=>{const n=(typeof UI==='object'&&UI&&UI.colorNames&&UI.colorNames[c]||'').trim();return n||'Colore '+(SLOTS.indexOf(c)+1)};
+const colLabel=c=>c==='gray'?'Grigio':colName(c);
 const ocols=()=>SLOTS.map(c=>[c,colLabel(c)]);
 const OSORT=[['manual','Manuale'],['asc','Alfabetico'],['desc','Alfabetico inverso']];
 /* opzioni di select/multi nell'ordine scelto (manuale / alfabetico / inverso); i = indice reale in p.options */
@@ -5734,7 +5734,7 @@ function fmDetail0(){
 }
 function fmHTML(){
   return `<div class="fmbk" data-fm="close"></div><div class="fmd" role="dialog" aria-modal="true" aria-labelledby="fmt">
-  <div class="fmh"><h3 id="fmt">Modifica formula</h3><button type="button" class="tbi" data-fm="help" title="Guida alle formule" aria-label="Guida alle formule">${ico('help-alternate')}</button><span class="sp"></span><button type="button" class="tbi" data-fm="close" title="Chiudi (Esc)" aria-label="Chiudi">${ico('close')}</button></div>
+  <div class="fmh"><h3 id="fmt">Modifica formula</h3><button type="button" class="tbi" data-fm="help" title="Guida alle formule" aria-label="Guida alle formule">${ico('help-alternate')}</button><span class="sp"></span><button type="button" class="tbi" data-fm="close" title="Chiudi" aria-label="Chiudi">${ico('close')}</button></div>
   <div class="fmed"><pre class="fmhl" aria-hidden="true"></pre><textarea id="fmta" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="La tua formula" aria-label="Formula"></textarea></div>
   <div class="fmpv">
     <div class="fmpr"><span class="fml">Anteprima con</span><button type="button" class="fmrow" data-fm="rowpick" aria-haspopup="listbox"></button><span class="sp"></span><button type="button" class="fmdbg" role="switch" aria-checked="false" data-fm="debug"><span>Modalità debug</span><span class="sw2" aria-hidden="true"></span></button></div>
@@ -6940,16 +6940,9 @@ const FALL={sans:"system-ui,-apple-system,'Segoe UI',sans-serif",serif:"Georgia,
 const SLOTS=['blue','green','yellow','orange','red','purple','pink','brown'];
 const TAGN=['Design','Sviluppo','Contenuti','Ricerca','Urgente','Idea','Cliente','Archivio'];
 const DEF_UI={font:'Inter',head:'Inter',size:14,zoom:100,radius:6,check:'round',density:'normal',mode:'system',primary:'#2383e2',
+  colorNames:{},savedThemes:[],
   colors:{blue:'#2f80c9',green:'#2f9e6c',yellow:'#d6a21d',orange:'#d9730d',red:'#d44c47',purple:'#9065b0',pink:'#c14c8a',brown:'#9f6b53'},
   btn:'primary',btnStyle:'solid',card:'plain',name:'',first:'',last:'',phone:'',email:'',avatar:{type:'initials',emoji:'user',color:'blue',image:''}};
-const PRESETS=[
-  {n:'Classico',primary:'#2383e2',font:'Inter',head:'Inter',colors:DEF_UI.colors},
-  {n:'Oceano',primary:'#0e7490',font:'IBM Plex Sans',head:'IBM Plex Sans',colors:{blue:'#2563eb',green:'#0d9488',yellow:'#ca8a04',orange:'#ea580c',red:'#dc2626',purple:'#7c3aed',pink:'#db2777',brown:'#92400e'}},
-  {n:'Bosco',primary:'#3f7d4e',font:'DM Sans',head:'Fraunces',colors:{blue:'#3b82a0',green:'#4d9a5f',yellow:'#c9a227',orange:'#c8702a',red:'#b94a48',purple:'#7d5ba6',pink:'#b4577f',brown:'#8a6544'}},
-  {n:'Tramonto',primary:'#e1561d',font:'Manrope',head:'Space Grotesk',colors:{blue:'#4f6fd8',green:'#3f9d6a',yellow:'#e0a21b',orange:'#e1561d',red:'#c9374a',purple:'#8a4fb8',pink:'#d6457f',brown:'#a25a3c'}},
-  {n:'Editoriale',primary:'#7a2e4d',font:'Lora',head:'Fraunces',colors:{blue:'#3d5a99',green:'#4a7c59',yellow:'#b8892a',orange:'#b5651d',red:'#a3363d',purple:'#6b4a8a',pink:'#a8486f',brown:'#7a5a44'}},
-  {n:'Tecnico',primary:'#16a34a',font:'JetBrains Mono',head:'JetBrains Mono',colors:{blue:'#0ea5e9',green:'#22c55e',yellow:'#eab308',orange:'#f97316',red:'#ef4444',purple:'#a855f7',pink:'#ec4899',brown:'#a16207'}}
-];
 const HEX=/^#[0-9a-f]{6}$/i;
 /* telefono ed email: accettano solo caratteri propri del campo */
 function cleanPhone(v){v=String(v==null?'':v);const plus=/^\s*\+/.test(v);v=v.replace(/[^\d\s().-]/g,'').replace(/\s{2,}/g,' ').replace(/^\s+/,'');return (plus?'+':'')+v.slice(0,24)}
@@ -6971,6 +6964,7 @@ function mergeUI(base,r){
   const u=structuredClone(base);if(!r||typeof r!=='object')return u;
   ['font','head'].forEach(k=>{if(typeof r[k]==='string'&&/^[A-Za-z0-9 ]{2,40}$/.test(r[k].trim()))u[k]=r[k].trim()});
   if(typeof r.primary==='string'&&HEX.test(r.primary))u.primary=r.primary.toLowerCase();
+  if(r.colorNames&&typeof r.colorNames==='object')SLOTS.forEach(s=>{const n=r.colorNames[s];if(typeof n==='string'&&n.trim())u.colorNames[s]=n.trim().slice(0,24)});
   if(r.colors&&typeof r.colors==='object')SLOTS.forEach(s=>{if(typeof r.colors[s]==='string'&&HEX.test(r.colors[s]))u.colors[s]=r.colors[s].toLowerCase()});
   u.size=14;u.zoom=numOf(r.zoom,50,200,u.zoom||100);u.radius=numOf(r.radius,0,20,u.radius);
   u.check=pickOf(r.check,['square','round','circle'],u.check);
@@ -6985,6 +6979,12 @@ function mergeUI(base,r){
   if(typeof r.phone==='string')u.phone=cleanPhone(r.phone);
   if(typeof r.email==='string')u.email=cleanEmail(r.email);
   u.name=fullName(u.first,u.last);
+  /* temi salvati: ogni tema è un'istantanea dell'aspetto (senza profilo né zoom), validata da mergeUI */
+  if(!Array.isArray(u.savedThemes))u.savedThemes=[];
+  if(Array.isArray(r.savedThemes)){u.savedThemes=[];const ids=new Set();
+    r.savedThemes.slice(0,24).forEach(x=>{if(!x||typeof x!=='object'||!x.t||typeof x.t!=='object')return;
+      let id=String(x.id||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,20)||('t'+Math.random().toString(36).slice(2,9));while(ids.has(id))id+='x';ids.add(id);
+      u.savedThemes.push({id,n:(String(x.n==null?'':x.n).trim().slice(0,40))||'Tema',t:snapTheme(mergeUI(DEF_UI,x.t))})})}
   if(r.avatar&&typeof r.avatar==='object'){const a=r.avatar;
     u.avatar.type=pickOf(a.type,['initials','emoji','image'],u.avatar.type);
     if(typeof a.emoji==='string'&&ICONS[a.emoji])u.avatar.emoji=a.emoji;
@@ -8362,7 +8362,7 @@ document.addEventListener('dblclick',e=>{
 /* ---------- selezione dei blocchi, scorciatoie e menu del blocco (⋮⋮) ---------- */
 var BS=null,BCLIP=null,MQ=null,mqSkip=false;
 const MAC=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent||'');
-const BCOL=SLOTS.map((c,i)=>[c,'Colore '+(i+1)]);
+const BCOL={forEach:f=>SLOTS.map(c=>[c,colName(c)]).forEach(f),map:f=>SLOTS.map(c=>[c,colName(c)]).map(f)};
 const MI={
   turn:ico('sync'),color:ico('color-palette'),link:ico('link'),dup:ico('copy'),move:ico('arrow-right-basic'),del:ico('delete'),sug:ico('compose')
 };
@@ -9442,12 +9442,12 @@ function iconPicker(anchor,o){
     if(t){const ns=names.filter(k=>k.includes(t));return ns.length?`<div class="ipg">${ns.map(btn).join('')}</div>`:'<div class="empty" style="padding:12px 0">Nessuna icona trovata (cerca in inglese).</div>'}
     const rc=iconRecent();
     return (rc.length?`<h6>Recenti</h6><div class="ipg">${rc.map(btn).join('')}</div>`:'')+`<h6>Icone</h6><div class="ipg">${names.map(btn).join('')}</div>`};
-  const pal=()=>`<div class="ipal" role="listbox" aria-label="Colore dell’icona">${[['','Predefinito'],['accent','Principale'],...ICOL_SLOTS.map((s,i)=>[s,'Colore '+(i+1)])].map(([s,l])=>`<button type="button" class="ipsw" data-p="icol" data-c="${s}" title="${l}" aria-label="${l}" aria-pressed="${col===s}" style="background:${s?icoVar(s):'var(--fg)'}"></button>`).join('')}</div>`;
+  const pal=()=>`<div class="ipal" role="listbox" aria-label="Colore dell’icona">${[['','Predefinito'],['accent','Principale'],...ICOL_SLOTS.map((s,i)=>[s,colName(s)])].map(([s,l])=>`<button type="button" class="ipsw" data-p="icol" data-c="${s}" title="${l}" aria-label="${l}" aria-pressed="${col===s}" style="background:${s?icoVar(s):'var(--fg)'}"></button>`).join('')}</div>`;
   const redraw=d=>{const sc=d.querySelector('.ipscroll'),t=sc?sc.scrollTop:0;d.refresh();const n=d.querySelector('.ipscroll');if(n)n.scrollTop=t;focusQ(d)};
   const focusQ=d=>{const i=d&&d.querySelector('[data-pi="iq"]');if(i){i.focus();const l=i.value.length;i.setSelectionRange(l,l)}};
   const d=popup(anchor,{width:'360px',cls:'ippop',
     build:()=>`<div class="ipt"><span class="ipti">Icone</span><button type="button" class="ipx" data-p="irem">${o.removeLabel||'Rimuovi'}</button></div>
-      <div class="ipsr"><label class="ipsi">${ico('search')}<input data-pi="iq" placeholder="Filtra…" aria-label="Filtra icone (in inglese)" autocomplete="off" value="${esc(q)}"></label><button type="button" class="ipb" data-p="ishuf" title="Icona casuale" aria-label="Icona casuale">${ico('shuffle')}</button><button type="button" class="ipb" data-p="icolor" title="Colore dell’icona" aria-label="Colore dell’icona"><i class="ipdot" style="background:${col?icoVar(col):'var(--fg)'}"></i></button></div>
+      <div class="ipsr"><label class="ipsi">${ico('search')}<input data-pi="iq" placeholder="Filtra…" aria-label="Filtra icone (in inglese)" autocomplete="off" value="${esc(q)}"></label><button type="button" class="ipb" data-p="ishuf" title="Icona casuale" aria-label="Icona casuale">${ico('shuffle')}</button>${o.noColor?'':`<button type="button" class="ipb" data-p="icolor" title="Colore dell’icona" aria-label="Colore dell’icona"><i class="ipdot" style="background:${col?icoVar(col):'var(--fg)'}"></i></button>`}</div>
       <div class="ipscroll">${body()}</div>${mode==='colors'?pal():''}`,
     input:(a,el,d)=>{if(a==='iq'){q=el.value;if(mode==='colors'){mode='grid';redraw(d);return}d.querySelector('.ipscroll').innerHTML=body()}},
     click:(a,el,d)=>{
@@ -9574,6 +9574,7 @@ const SECS=[
   ['collaboratori','Collaboratori','people'],
   ['sincronizzazione','Sincronizzazione','cloud']
 ];
+const SUBS={generale:'Gestisci il tuo profilo e cosa compare nella barra laterale',aspetto:'Scegli come vuoi che Scarabocchio appaia e si comporti',collaboratori:'Gestisci le persone e i gruppi con cui lavori',sincronizzazione:'Scegli dove salvare i dati e come scambiare i file .md'};
 const secNow=()=>{const m=location.hash.match(/^#impostazioni-([a-z]+)$/);if(!m)return 'generale';if(['font','colori','componenti','dati'].includes(m[1]))return 'aspetto';return SECS.some(s=>s[0]===m[1])?m[1]:'generale'};
 const EMOJI=['user','user-circle','star','heart','rocket','light-bulb','coffee','leaf','moon','sun','fire','brain','music','camera','book','cat','dog','gem','paint-brush','compass','globe','bee','butterfly','trophy'];
 const initials=n=>n.trim().split(/\s+/).filter(Boolean).slice(0,2).map(w=>Array.from(w)[0]).join('').toUpperCase();
@@ -9594,14 +9595,129 @@ function refreshProfile(){
   const p=document.querySelector('.snp');if(p)p.innerHTML=snpHTML();
   const v=$('avprev');if(v)v.innerHTML=avatarHTML(64);
 }
-function themeOnly(){const t=structuredClone(UI);['name','first','last','phone','email','avatar'].forEach(k=>delete t[k]);return t}
+function snapTheme(u){const t=structuredClone(u);['name','first','last','phone','email','avatar','savedThemes','zoom'].forEach(k=>delete t[k]);return t}
+function themeOnly(){const t=structuredClone(UI);['name','first','last','phone','email','avatar','savedThemes'].forEach(k=>delete t[k]);return t}
+let thRename=null,thDelArm=null;
+const thSame=t=>{try{return JSON.stringify(snapTheme(UI))===JSON.stringify(t)}catch(e){return false}};
+const thCard=t=>{const c=t.t,dots=`<span class="pdots"><i style="--c:${c.primary}"></i>${SLOTS.map(sl=>`<i style="--c:${c.colors[sl]}"></i>`).join('')}</span>`;
+  if(thRename===t.id)return `<div class="preset sv"><input type="text" class="tin" data-ui="thname" data-id="${esc(t.id)}" value="${esc(t.n)}" maxlength="40" aria-label="Nome del tema" spellcheck="false">${dots}</div>`;
+  const arm=thDelArm===t.id;
+  return `<div class="preset sv${arm?' armed':''}" role="button" tabindex="0" data-ui-act="thuse" data-id="${esc(t.id)}"${thSame(t.t)?' aria-current="true"':''}><b title="${esc(t.n)}">${esc(t.n)}</b>${dots}`+
+   `<span class="svact"><button type="button" class="tbi" data-ui-act="thren" data-id="${esc(t.id)}" aria-label="Rinomina" title="Rinomina">${ico('pencil')}</button>`+
+   `<button type="button" class="tbi${arm?' arm':''}" data-ui-act="thdel" data-id="${esc(t.id)}" aria-label="${arm?'Clicca ancora per eliminare':'Elimina'}" title="${arm?'Clicca ancora per eliminare':'Elimina'}">${ico('delete')}</button></span></div>`};
+/* elenco a discesa delle impostazioni (sfondo chiaro, angoli del tema, selezione col colore principale) */
+const ddLab=(opts,cur)=>{const o=opts.find(x=>x[0]===cur);return o?o[1]:esc(cur)};
+function ddHTML(k,opts,act,cur,label,fonts){
+  return `<div class="dd" data-ui-sel="${act}" data-k="${k}"><button type="button" class="ssel" data-dd="toggle" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(label||k)}"><span>${ddLab(opts,cur)}</span>${ico('chevron-down')}</button><ul class="ddl" role="listbox" hidden>${opts.map(([v,l])=>`<li role="option" tabindex="-1" data-v="${esc(v)}" aria-selected="${cur===v}"${fonts?` style="font-family:${esc(fontStack(v))}"`:''}>${l}</li>`).join('')}</ul></div>`}
+function ddClose(d){d.classList.remove('dd-open','up');const u=d.querySelector('.ddl'),b=d.querySelector('[data-dd]');if(u)u.hidden=true;if(b)b.setAttribute('aria-expanded','false')}
+function ddShow(u,it){const t=it.offsetTop,h=it.offsetHeight;if(t<u.scrollTop)u.scrollTop=t-4;else if(t+h>u.scrollTop+u.clientHeight)u.scrollTop=t+h-u.clientHeight+4}
+function ddOpen(d){
+  const u=d.querySelector('.ddl'),b=d.querySelector('[data-dd]');u.hidden=false;d.classList.add('dd-open');b.setAttribute('aria-expanded','true');
+  /* apre verso l'alto solo se sotto non c'è spazio nel contenitore e sopra ce n'è di più */
+  const box=(d.closest('.smb')||document.body).getBoundingClientRect(),r=d.getBoundingClientRect(),h=u.getBoundingClientRect().height;
+  const below=box.bottom-r.bottom,above=r.top-box.top;
+  if(h+8>below&&above>below)d.classList.add('up');
+  const sel=u.querySelector('[aria-selected="true"]');if(sel){ddShow(u,sel);sel.focus({preventScroll:true})}
+}
+document.addEventListener('click',e=>{
+  const li=e.target.closest&&e.target.closest('.dd .ddl li');
+  if(li){const d=li.closest('.dd'),a=d.dataset.uiSel,k=d.dataset.k,v=li.dataset.v;if(a==='avtype')UI.avatar.type=v;else UI[k]=v;commit(true);return}
+  const t=e.target.closest&&e.target.closest('[data-dd="toggle"]');
+  document.querySelectorAll('.dd.dd-open').forEach(d=>{if(!t||d!==t.closest('.dd'))ddClose(d)});
+  if(t){const d=t.closest('.dd');d.classList.contains('dd-open')?ddClose(d):ddOpen(d)}
+});
+document.addEventListener('keydown',e=>{
+  const d=e.target.closest&&e.target.closest('.dd');if(!d)return;
+  const open=d.classList.contains('dd-open'),items=[...d.querySelectorAll('.ddl li')],i=items.indexOf(document.activeElement);
+  if(e.key==='Escape'&&open){e.preventDefault();e.stopPropagation();ddClose(d);d.querySelector('[data-dd]').focus()}
+  else if((e.key==='ArrowDown'||e.key==='ArrowUp')){e.preventDefault();if(!open){ddOpen(d);return}const n=Math.max(0,Math.min(items.length-1,i+(e.key==='ArrowDown'?1:-1)));items[n].focus({preventScroll:true});ddShow(d.querySelector('.ddl'),items[n])}
+  else if((e.key==='Enter'||e.key===' ')&&i>=0){e.preventDefault();items[i].click()}
+},true);
+/* Elenco a discesa unico: ogni <select> nativo (tag, filtri, automazioni, formule…) apre lo stesso elenco
+   personalizzato delle impostazioni (.ddl). Il <select> resta nel DOM: gli cambiamo valore e lanciamo input/change,
+   così tutti i gestori esistenti continuano a funzionare. L'elenco è fixed sul body, quindi non viene tagliato
+   da pannelli con overflow. */
+const SelDD=(()=>{
+  let cur=null,lastT=0;
+  const zf=()=>typeof ZF==='function'?ZF():1;
+  const ok=el=>el&&el.tagName==='SELECT'&&!el.disabled&&!el.multiple&&!(el.size>1);
+  function close(focus){
+    if(!cur)return;const {sel,ul}=cur;cur=null;ul.remove();
+    if(sel.isConnected)sel.setAttribute('aria-expanded','false');
+    if(focus&&sel.isConnected)sel.focus({preventScroll:true});
+  }
+  function choose(i){
+    if(!cur)return;const sel=cur.sel,o=sel.options[i];if(!o||o.disabled)return;
+    const ch=sel.selectedIndex!==i;close(true);
+    if(ch){sel.selectedIndex=i;sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}))}
+  }
+  function open(sel){
+    close();const Z=zf();
+    const ul=document.createElement('ul');ul.className='ddl ddl-float';ul.setAttribute('role','listbox');
+    const lbl=sel.getAttribute('aria-label');if(lbl)ul.setAttribute('aria-label',lbl);
+    [...sel.options].forEach((o,i)=>{
+      const li=document.createElement('li');li.setAttribute('role','option');li.tabIndex=-1;li.dataset.i=i;
+      li.setAttribute('aria-selected',String(i===sel.selectedIndex));
+      if(o.disabled)li.setAttribute('aria-disabled','true');
+      li.textContent=o.textContent||'\u00a0';ul.appendChild(li);
+    });
+    ['mousedown','pointerdown','click'].forEach(t=>ul.addEventListener(t,e=>{e.stopPropagation();if(t==='mousedown')e.preventDefault();
+      if(t==='click'){const li=e.target.closest('li');if(li&&!li.hasAttribute('aria-disabled'))choose(+li.dataset.i)}}));
+    document.body.appendChild(ul);cur={sel,ul};sel.setAttribute('aria-expanded','true');
+    const r=sel.getBoundingClientRect();
+    ul.style.minWidth=r.width/Z+'px';ul.style.maxWidth=(innerWidth-16)/Z+'px';
+    const w=ul.offsetWidth*Z,h=ul.offsetHeight*Z;
+    const left=Math.max(8,Math.min(r.left,innerWidth-w-8));
+    const below=innerHeight-r.bottom-8,above=r.top-8;
+    let top,mh=280;
+    if(h<=below||below>=above){top=r.bottom+4;mh=Math.min(280,(below-4)/Z)}
+    else{mh=Math.min(280,(above-4)/Z);top=r.top-4-Math.min(h,mh*Z)}
+    ul.style.maxHeight=Math.max(80,mh)+'px';ul.style.left=left/Z+'px';ul.style.top=top/Z+'px';
+    const it=ul.querySelector('[aria-selected="true"]')||ul.querySelector('li');
+    if(it){ddShow(ul,it);it.focus({preventScroll:true})}
+  }
+  window.addEventListener('mousedown',e=>{
+    if(cur&&!cur.ul.contains(e.target)&&e.target!==cur.sel)close();
+    const sel=e.target.closest&&e.target.closest('select');
+    if(!ok(sel)||e.button!==0)return;
+    e.preventDefault();lastT=Date.now();
+    if(cur&&cur.sel===sel){close(true);return}
+    sel.focus({preventScroll:true});open(sel);
+  },true);
+  window.addEventListener('click',e=>{
+    const sel=e.target.closest&&e.target.closest('select');
+    if(!ok(sel)||Date.now()-lastT<600)return;
+    e.preventDefault();lastT=Date.now();cur&&cur.sel===sel?close(true):open(sel);
+  },true);
+  window.addEventListener('keydown',e=>{
+    if(cur){
+      const items=[...cur.ul.querySelectorAll('li:not([aria-disabled])')],i=items.indexOf(document.activeElement);
+      const stop=()=>{e.preventDefault();e.stopImmediatePropagation()};
+      const go=n=>{if(items[n]){items[n].focus({preventScroll:true});ddShow(cur.ul,items[n])}};
+      if(e.key==='Escape'){stop();close(true)}
+      else if(e.key==='Tab')close();
+      else if(e.key==='ArrowDown'||e.key==='ArrowUp'){stop();go(Math.max(0,Math.min(items.length-1,(i<0?0:i)+(e.key==='ArrowDown'?1:-1))))}
+      else if(e.key==='Home'||e.key==='End'){stop();go(e.key==='Home'?0:items.length-1)}
+      else if((e.key==='Enter'||e.key===' ')&&i>=0){stop();choose(+items[i].dataset.i)}
+      return;
+    }
+    const sel=e.target;
+    if(ok(sel)&&!e.ctrlKey&&!e.metaKey&&(e.key==='Enter'||e.key===' '||(e.altKey&&(e.key==='ArrowDown'||e.key==='ArrowUp')))){e.preventDefault();open(sel)}
+  },true);
+  window.addEventListener('scroll',e=>{if(cur&&!cur.ul.contains(e.target))close()},true);
+  window.addEventListener('resize',()=>close());
+  window.addEventListener('blur',()=>close());
+  return {close,open};
+})();
 function renderSettings(){
   const host=$('settings'),sec=secNow(),old=host.querySelector('.smb'),st=old?old.scrollTop:0,keep=lastSec===sec&&!!old;
-  const seg=(k,opts,act='set',cur=UI[k])=>`<div class="seg" role="group">${opts.map(([v,l])=>`<button type="button" data-ui-act="${act}" data-k="${k}" data-v="${v}" aria-pressed="${cur===v}">${l}</button>`).join('')}</div>`;
+  const seg=(k,opts,act='set',cur=UI[k])=>ddHTML(k,opts,act,cur,k);
   const row=(label,ctl,hint)=>`<div class="srow"><div><b>${label}</b>${hint?`<div class="hint2">${hint}</div>`:''}</div><div>${ctl}</div></div>`;
   const range=(k,min,max,label)=>`<div class="rg"><input type="range" data-ui="range" data-k="${k}" min="${min}" max="${max}" step="1" value="${UI[k]}" aria-label="${label}"><output id="o_${k}">${UI[k]} px</output></div>`;
-  const fontGrid=k=>{const custom=UI[k]!==SYS&&!FONTS.some(f=>f[0]===UI[k]);
-    return `<div class="fgrid">${[[SYS,'sans'],...FONTS].map(([n])=>`<button type="button" class="fopt" data-ui-act="font" data-k="${k}" data-v="${esc(n)}" aria-pressed="${UI[k]===n}" style="font-family:${esc(fontStack(n))}"><span>${esc(n)}</span><small>Aa Bb 0123</small></button>`).join('')}</div><label class="flab">Altro font di Google Fonts<input type="text" id="cf_${k}" data-ui="custom" data-k="${k}" placeholder="Es. Playfair Display" value="${custom?esc(UI[k]):''}"></label>`};
+  const fontGrid=(k,label)=>{const cur=UI[k],custom=cur!==SYS&&!FONTS.some(f=>f[0]===cur);
+    const opts=[[SYS,SYS],...FONTS.map(([n])=>[n,n])];if(custom)opts.push([cur,cur+' (personalizzato)']);
+    const sel=ddHTML(k,opts.map(([n,l])=>[n,esc(l)]),'set',cur,label,true);
+    return row(label,sel)+row('Altro font di Google Fonts',`<input type="text" class="tin" id="cf_${k}" data-ui="custom" data-k="${k}" placeholder="Es. Playfair Display" value="${custom?esc(cur):''}" aria-label="Altro font di Google Fonts per ${label.toLowerCase()}">`,'Scrivi il nome esatto per usarlo al posto di quelli in elenco')};
   const crow=(k,label,val,sample)=>`<div class="crow"><input type="color" data-ui="color" data-k="${k}" value="${val}" aria-label="${label}"><input type="text" data-ui="hex" data-k="${k}" value="${val}" maxlength="7" spellcheck="false" aria-label="Codice ${label}"><span class="cl">${label}</span>${sample||''}</div>`;
   const preview=()=>`<div class="prev" aria-label="Anteprima">
     <div class="meta">${SLOTS.map((s,i)=>`<span class="chip c-${s}">${TAGN[i]}</span>`).join('')}</div>
@@ -9614,31 +9730,34 @@ function renderSettings(){
   let content='';
   if(sec==='generale'){
     const a=UI.avatar;
-    const swrow=`<div class="swrow" role="group" aria-label="Colore di sfondo">${SLOTS.map((s,i)=>`<button type="button" class="swb" data-ui-act="avcolor" data-v="${s}" style="--c:var(--h-${s})" aria-pressed="${a.color===s}" aria-label="Colore ${i+1}"></button>`).join('')}</div>`;
+    const swrow=`<div class="swrow" role="group" aria-label="Colore di sfondo">${SLOTS.map((s,i)=>`<button type="button" class="swb" data-ui-act="avcolor" data-v="${s}" style="--c:var(--h-${s})" aria-pressed="${a.color===s}" aria-label="${esc(colName(s))}" title="${esc(colName(s))}"></button>`).join('')}</div>`;
     let avCtl='';
     if(a.type==='initials')avCtl=`<div class="avsub"><b>Colore di sfondo</b>${swrow}</div>`;
-    if(a.type==='emoji')avCtl=`<div class="avsub"><b>Simbolo</b><div class="egrid">${EMOJI.map(m=>`<button type="button" class="eb" data-ui-act="emoji" data-v="${m}" aria-pressed="${a.emoji===m}" aria-label="Simbolo ${m}">${ico(m)}</button>`).join('')}</div></div><div class="avsub"><b>Colore di sfondo</b>${swrow}</div>`;
+    if(a.type==='emoji')avCtl=`<div class="avsub"><button type="button" class="sbtn avpick" data-ui-act="avpick">${ico(ICONS[a.emoji]?a.emoji:'user')} Scegli simbolo…</button></div><div class="avsub"><b>Colore di sfondo</b>${swrow}</div>`;
     if(a.type==='image')avCtl=`<div class="avsub"><label class="flab">Carica un’immagine<input type="file" accept="image/*" id="avfile" data-ui="avfile"></label>${a.image?'<div class="sact"><button type="button" class="sbtn" data-ui-act="avclear">Rimuovi immagine</button></div>':''}<p class="sdesc" style="margin-top:8px">L’immagine viene ridotta e salvata solo in questo browser.</p></div>`;
-    content=`<p class="sdesc">Il tuo profilo compare in alto a destra e nella colonna a sinistra. È anche l’account principale disponibile nella proprietà “Persona”.</p>
+    content=`<h3 class="sh">Profilo</h3>
+     ${row('Icona',`<div class="avline"><span id="avprev">${avatarHTML(64)}</span>${seg('avtype',[['initials','Iniziali'],['emoji','Simbolo'],['image','Immagine']],'avtype',a.type)}</div>${avCtl}`,'Iniziali, simbolo o immagine')}
      ${row('Nome',`<input type="text" class="tin" id="nameIn" data-ui="acc" data-k="first" maxlength="40" placeholder="Il tuo nome" value="${esc(UI.first)}" autocomplete="given-name">`)}
      ${row('Cognome',`<input type="text" class="tin" data-ui="acc" data-k="last" maxlength="40" placeholder="Il tuo cognome" value="${esc(UI.last)}" autocomplete="family-name">`)}
      ${row('Telefono',`<input type="tel" class="tin" data-ui="acc" data-k="phone" inputmode="tel" maxlength="24" placeholder="+39 333 1234567" value="${esc(UI.phone)}" autocomplete="tel"><small class="ferr" role="alert"></small>`,'Solo numeri, spazi e prefisso +')}
      ${row('Email',`<input type="text" class="tin" data-ui="acc" data-k="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="100" placeholder="nome@esempio.it" value="${esc(UI.email)}" autocomplete="email"><small class="ferr" role="alert"></small>`,'Solo un indirizzo email')}
+     <h3 class="sh">Barra laterale</h3>
      ${row('Pagina Home',`<label class="chkline"><input type="checkbox" role="switch" class="tgsw" id="homeEn" ${ROOT.home.enabled?'checked':''}><span>Mostra la pagina Home</span></label>`,'Compare in cima alla barra laterale')}
-     ${row('Pagina Grafo',`<label class="chkline"><input type="checkbox" role="switch" class="tgsw" id="graphEn" ${graphPg().enabled?'checked':''}><span>Mostra la pagina Grafo</span></label>`,'Compare sotto la Home nella barra laterale')}
-     ${row('Icona',`<div class="avline"><span id="avprev">${avatarHTML(64)}</span>${seg('avtype',[['initials','Iniziali'],['emoji','Simbolo'],['image','Immagine']],'avtype',a.type)}</div>${avCtl}`,'Iniziali, simbolo o immagine')}`;
+     ${row('Pagina Grafo',`<label class="chkline"><input type="checkbox" role="switch" class="tgsw" id="graphEn" ${graphPg().enabled?'checked':''}><span>Mostra la pagina Grafo</span></label>`,'Compare sotto la Home nella barra laterale')}`;
   }else if(sec==='aspetto'){
     content=preview()+
-     `<h3 class="sh">Temi pronti</h3><div class="presets">${PRESETS.map((p,i)=>`<button type="button" class="preset" data-ui-act="preset" data-i="${i}"><b>${esc(p.n)}</b><span class="pdots"><i style="--c:${p.primary}"></i>${SLOTS.map(s=>`<i style="--c:${p.colors[s]}"></i>`).join('')}</span></button>`).join('')}</div>`+
+     `<h3 class="sh">Salva tema</h3>`+
+     `<div class="srow"><div><b>Salva l'aspetto attuale</b><div class="hint2">Colori, font, modo, densità, arrotondamento e stile dei pulsanti. Il profilo e lo zoom non vengono salvati.</div></div><div><button type="button" class="sbtn" data-ui-act="thsave"${UI.savedThemes.length>=24?' disabled':''}>Salva tema</button></div></div>`+
+     (UI.savedThemes.length?`<div class="presets">${UI.savedThemes.map(thCard).join('')}</div>`:`<p class="hint2 thempty">Nessun tema salvato. Imposta colori e font come preferisci, poi premi "Salva tema".</p>`)+
      `<h3 class="sh">Modo e dimensioni</h3>`+
      row('Modo',seg('mode',[['system','Sistema'],['light','Chiaro'],['dark','Scuro']]))+
      row('Densità',seg('density',[['compact','Compatta'],['normal','Normale'],['comfy','Ampia']]),'Altezza di righe e celle')+
      row('Zoom',`<div class="zoomc"><button type="button" data-ui-act="zoom" data-v="-10" aria-label="Riduci zoom" title="Riduci zoom">−</button><output>${UI.zoom||100}%</output><button type="button" data-ui-act="zoom" data-v="10" aria-label="Aumenta zoom" title="Aumenta zoom">+</button><button type="button" data-ui-act="zoom" data-v="reset" class="zr">Reimposta</button></div>`,'Ingrandisce o riduce tutta l’interfaccia. Scorciatoie: Ctrl +, Ctrl −, Ctrl 0')+
      row('Arrotondamento',range('radius',0,20,'Arrotondamento degli angoli'),'Pulsanti, card, tag e menu')+
-     `<h3 class="sh">Font</h3><p class="sdesc">Un font per il testo e uno per i titoli, caricati da Google Fonts.</p><h4>Testo</h4>${fontGrid('font')}<h4>Titoli</h4>${fontGrid('head')}`+
+     `<h3 class="sh">Font</h3>${fontGrid('font','Font del testo')}${fontGrid('head','Font dei titoli')}`+
      `<h3 class="sh">Colori</h3><h4>Colore principale</h4><p class="sdesc">Selezioni, focus, tab attiva, link e interruttori.</p>${crow('primary','Principale',UI.primary,'')}
-      <h4>Colori secondari</h4><p class="sdesc">Otto colori per tag, stati, pulsanti e card. Il grigio dei tag vuoti resta neutro.</p>
-      <div class="cgrid">${SLOTS.map((s,i)=>crow('c:'+s,'Colore '+(i+1),UI.colors[s],`<span class="chip c-${s}">${TAGN[i]}</span>`)).join('')}</div>`+
+      <h4>Colori secondari</h4><p class="sdesc">Otto colori per tag, stati, pulsanti e card. Puoi rinominarli: i nomi compaiono dove scegli un colore. Il grigio dei tag vuoti resta neutro.</p>
+      <div class="cgrid">${SLOTS.map((s,i)=>`<div class="crow"><input type="color" data-ui="color" data-k="c:${s}" value="${UI.colors[s]}" aria-label="Colore ${i+1}"><input type="text" data-ui="hex" data-k="c:${s}" value="${UI.colors[s]}" maxlength="7" spellcheck="false" aria-label="Codice colore ${i+1}"><input type="text" class="tin cname" data-ui="cname" data-s="${s}" maxlength="24" placeholder="Colore ${i+1}" value="${esc(UI.colorNames[s]||'')}" aria-label="Nome del colore ${i+1}"><span class="chip c-${s}">${TAGN[i]}</span></div>`).join('')}</div>`+
      `<h3 class="sh">Componenti</h3>`+
      row('Stile pulsanti',seg('btnStyle',[['solid','Pieno'],['soft','Tenue'],['outline','Contorno']]))+
      row('Checkbox',seg('check',[['square','Quadrate'],['round','Angoli tondi'],['circle','Tonde']]),'Caselle di spunta nelle checklist e nei database');
@@ -9673,9 +9792,9 @@ function renderSettings(){
    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="smt">
     <nav class="snav" aria-label="Sezioni delle impostazioni">
      <div class="snp">${snpHTML()}</div>
-     ${SECS.map(([id,l,ic])=>`<a class="sn" href="${id==='generale'?'#impostazioni':'#impostazioni-'+id}" ${id===sec?'aria-current="page"':''}>${ico(ic)}${l}</a>`).join('')}
+     ${SECS.map(([id,l,ic])=>(id==='generale'?'<div class="snl">Account</div>':id==='collaboratori'?'<div class="snl">Spazio di lavoro</div>':'')+`<a class="sn" href="${id==='generale'?'#impostazioni':'#impostazioni-'+id}" ${id===sec?'aria-current="page"':''}>${ico(ic)}${l}</a>`).join('')}
     </nav>
-    <div class="smain"><header class="smh"><h2 id="smt">${title}</h2><a class="x" href="#database" aria-label="Chiudi">${ico('close')}</a></header><div class="smb">${content}</div></div>
+    <div class="smain"><header class="smh"><div><h2 id="smt">${title}</h2><p class="smsub">${SUBS[sec]||''}</p></div><a class="tbi" href="#database" aria-label="Chiudi" title="Chiudi">${ico('close')}</a></header><div class="smb">${content}</div></div>
    </div>`;
   if(keep)host.querySelector('.smb').scrollTop=st;
   lastSec=sec;
@@ -9984,7 +10103,7 @@ function fsInfo(k){
   const [t,h]=cloudInfo(k);
   const old=document.getElementById('fsInfo');if(old)old.remove();
   const d=document.createElement('div');d.id='fsInfo';d.className='fsinfo';
-  d.innerHTML=`<div class="fsinfo-b" role="dialog" aria-modal="true" aria-label="Come collegare ${esc(t)}"><button type="button" class="x fsinfo-x" aria-label="Chiudi">✕</button><h2>Collegare ${esc(t)}</h2>${h}<p class="hint2">Il token e le chiavi restano solo in questo browser. La cartella usata è quella del <b>Nome Workspace</b>.</p></div>`;
+  d.innerHTML=`<div class="fsinfo-b" role="dialog" aria-modal="true" aria-label="Come collegare ${esc(t)}"><button type="button" class="tbi fsinfo-x" aria-label="Chiudi" title="Chiudi">${ico('close')}</button><h2>Collegare ${esc(t)}</h2>${h}<p class="hint2">Il token e le chiavi restano solo in questo browser. La cartella usata è quella del <b>Nome Workspace</b>.</p></div>`;
   d.addEventListener('click',e=>{if(e.target===d||e.target.closest('.fsinfo-x'))d.remove()});
   document.body.appendChild(d);
 }
@@ -10741,8 +10860,17 @@ if(SYNC.auto)fsGate('Caricamento dalla cartella…',[]);
 FSX.hp=fsLoad().then(fsBoot);
 setInterval(()=>fsSync(),4000);
 SYNC.soon=fsSoon;
+function thFocus(){const i=document.querySelector('#settings [data-ui="thname"]');if(i){i.focus({preventScroll:true});i.select()}}
+function thCommit(inp,save){const id=inp.dataset.id;if(thRename!==id)return;thRename=null;
+  const t=UI.savedThemes.find(x=>x.id===id);const v=inp.value.trim().slice(0,40);
+  if(save&&t&&v)t.n=v;if(settingsOpen()){commit(true)}else saveUI()}
+document.addEventListener('keydown',e=>{const t=e.target;
+  if(t.dataset&&t.dataset.ui==='thname'){if(e.key==='Enter'){e.preventDefault();thCommit(t,true)}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();thCommit(t,false)}}
+  else if(t.classList&&t.classList.contains('sv')&&t.dataset.uiAct==='thuse'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.click()}},true);
+document.addEventListener('focusout',e=>{const t=e.target;if(t.dataset&&t.dataset.ui==='thname')thCommit(t,true)});
 function setColor(k,v){if(k==='primary')UI.primary=v;else UI.colors[k.slice(2)]=v}
 document.addEventListener('click',e=>{
+  if(e.target.closest&&e.target.closest('[data-ui="thname"]'))return;
   const el=e.target.closest('[data-ui-act]');if(!el)return;
   const a=el.dataset.uiAct,k=el.dataset.k,v=el.dataset.v;
   if(a.startsWith('fs-')){fsAct(a,el);return}
@@ -10750,14 +10878,21 @@ document.addEventListener('click',e=>{
   else if(a==='set'||a==='font'){UI[k]=v;commit(true)}
   else if(a==='avtype'){UI.avatar.type=v;commit(true)}
   else if(a==='emoji'){UI.avatar.emoji=v;UI.avatar.type='emoji';commit(true)}
+  else if(a==='avpick'){iconPicker(el,{icon:UI.avatar.emoji,noColor:true,removeLabel:'Predefinito',onPick:m=>{UI.avatar.emoji=m;UI.avatar.type='emoji';commit(true)},onRemove:()=>{UI.avatar.emoji='user';commit(true)}})}
   else if(a==='avcolor'){UI.avatar.color=v;commit(true)}
   else if(a==='avclear'){UI.avatar.image='';UI.avatar.type='initials';commit(true)}
-  else if(a==='preset'){const p=PRESETS[+el.dataset.i];UI.primary=p.primary;UI.colors=structuredClone(p.colors);UI.font=p.font;UI.head=p.head;commit(true)}
+  else if(a==='thsave'){if(UI.savedThemes.length>=24)return;const used=new Set(UI.savedThemes.map(x=>x.n));let n=1;while(used.has('Tema '+n))n++;
+    const id='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);UI.savedThemes.push({id,n:'Tema '+n,t:snapTheme(UI)});thRename=id;thDelArm=null;commit(true);thFocus()}
+  else if(a==='thuse'){const t=UI.savedThemes.find(x=>x.id===el.dataset.id);if(!t)return;const base=structuredClone(UI);base.colorNames={};UI=mergeUI(base,t.t);thDelArm=null;commit(true)}
+  else if(a==='thren'){thRename=el.dataset.id;thDelArm=null;renderSettings();thFocus()}
+  else if(a==='thdel'){const id=el.dataset.id;
+    if(thDelArm!==id){thDelArm=id;renderSettings();setTimeout(()=>{if(thDelArm===id){thDelArm=null;if(settingsOpen()&&!thRename)renderSettings()}},4000);return}
+    thDelArm=null;UI.savedThemes=UI.savedThemes.filter(x=>x.id!==id);commit(true)}
   else if(a==='copy'){const j=$('themeJson'),m=$('jsonMsg');j.select();
     (navigator.clipboard?navigator.clipboard.writeText(j.value):Promise.reject()).then(()=>{m.textContent='Copiato.'}).catch(()=>{m.textContent='Testo selezionato: premi Ctrl+C per copiare.'})}
   else if(a==='import'){const m=$('jsonMsg');try{UI=mergeUI(UI,JSON.parse($('themeJson').value));commit(true);$('jsonMsg').textContent='Tema applicato.'}catch(x){m.textContent='Il testo non è un tema valido.'}}
   else if(a==='reset'){if(!resetArm){resetArm=true;renderSettings();return}
-    resetArm=false;const keepP={name:UI.name,first:UI.first,last:UI.last,phone:UI.phone,email:UI.email,avatar:UI.avatar};UI=Object.assign(structuredClone(DEF_UI),keepP);commit(true)}
+    resetArm=false;const keepP={name:UI.name,first:UI.first,last:UI.last,phone:UI.phone,email:UI.email,avatar:UI.avatar,savedThemes:UI.savedThemes};UI=Object.assign(structuredClone(DEF_UI),keepP);commit(true)}
 });
 document.addEventListener('input',e=>{
   const t=e.target,u=t.dataset&&t.dataset.ui;if(!u)return;const k=t.dataset.k;
@@ -10765,6 +10900,7 @@ document.addEventListener('input',e=>{
     setColor(k,v.toLowerCase());
     const mate=document.querySelector(`[data-ui="${u==='color'?'hex':'color'}"][data-k="${k}"]`);if(mate&&mate.value!==v.toLowerCase())mate.value=v.toLowerCase();
     saveUI();applyUI();refreshJson()}
+  else if(u==='cname'){const sl=t.dataset.s,v=t.value.trim().slice(0,24);if(v)UI.colorNames[sl]=v;else delete UI.colorNames[sl];saveUI();refreshJson()}
   else if(u==='range'){UI[k]=+t.value;const o=$('o_'+k);if(o)o.textContent=t.value+' px';saveUI();applyUI();refreshJson()}
   else if(u==='acc'){let v=t.value;
     if(FERR[k]){v=setClean(t,FERR[k][0]);clearFerr(t)}else v=v.slice(0,40);
@@ -10772,6 +10908,8 @@ document.addEventListener('input',e=>{
   else if(u==='dbtitle'){curPage().title=t.value;save();const d=$('dbTitle');if(d)d.value=curPage().title;renderSidebar();renderCrumbs()}
 });
 document.addEventListener('change',e=>{
+  const sl=e.target.closest&&e.target.closest('[data-ui-sel]');
+  if(sl){const a=sl.dataset.uiSel,k=sl.dataset.k,v=sl.value;if(a==='avtype')UI.avatar.type=v;else UI[k]=v;commit(true);return}
   const t=e.target,u=t.dataset&&t.dataset.ui;if(!u)return;
   if(u==='acc'){if(FERR[t.dataset.k])showFerr(t,t.dataset.k)}
   else if(u==='sel'){UI[t.dataset.k]=t.value;commit(true)}
@@ -11951,7 +12089,6 @@ span.pbtn{cursor:default}
 .aup{position:fixed;top:0;right:0;bottom:0;width:min(380px,100%);z-index:80;background:var(--bg);color:var(--fg);border-left:1px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;padding:16px;gap:12px}
 .auph{display:flex;justify-content:space-between;align-items:center}.auph h3{margin:0;font-size:1.05em;display:flex;gap:8px;align-items:center}
 .auq{border:1px solid var(--line);border-radius:99px;width:20px;height:20px;font-size:12px;line-height:1;color:var(--muted);background:none;cursor:pointer;padding:0}
-.auclose{border:0;background:var(--hover);border-radius:99px;width:28px;height:28px;display:grid;place-items:center;cursor:pointer;color:var(--muted)}
 .aus{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--hover);color:var(--fg);font:inherit}
 .aulist{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px}
 .aucard{position:relative;border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:6px}
@@ -12000,5 +12137,113 @@ span.pbtn{cursor:default}
 .btb .swb{width:22px;height:22px;border-radius:50%;background:var(--c);border:2px solid transparent;padding:0}
 .btb .swb[aria-pressed="true"]{border-color:var(--fg)}
 .pvb.on{background:var(--accent);color:var(--accent-fg)}
+</style>
+
+<style id="ds-uniform">
+/* =====================================================================
+   DESIGN SYSTEM · uniformità grafica  (vedi GUIDA-STILE.md)
+   Questo blocco sta in fondo: le sue regole prevalgono sulle precedenti.
+   ===================================================================== */
+:root{
+  --ds-icon-btn:28px;          /* lato del pulsante-icona standard (.tbi) */
+  --ds-icon:18px;              /* lato dell'icona dentro il pulsante */
+  --ds-card-pad:12px 14px;     /* padding interno di ogni card */
+  --ds-card-gap:8px;           /* distanza verticale tra card */
+}
+/* 1. Pulsante-icona standard (.tbi): chiusura, indietro, aiuto, menu… */
+.tbi{width:var(--ds-icon-btn);height:var(--ds-icon-btn);padding:0;border-radius:var(--radius);color:var(--muted);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer}
+.tbi svg{width:var(--ds-icon);height:var(--ds-icon)}
+.tbi:hover{background:var(--hover);color:var(--fg)}
+.bth button.tbi,.btf button.tbi,.bah button.tbi,.auph button.tbi,.fmh button.tbi,.smh .tbi{padding:0;border-radius:var(--radius)}
+/* 2. Intestazioni di pannello/modale: stessa altezza minima e stessa X a destra */
+.smh,.bth,.auph,.fmh{min-height:48px}
+/* 3. Impostazioni: stile piatto (come Notion). Titolo grande + sottotitolo, sezioni con linea,
+      righe "testo + descrizione a sinistra, controllo a destra". NIENTE card con bordo. */
+.modal{width:min(1040px,100%);height:min(760px,100%)}
+.smain{position:relative}
+.smh{display:block;border-bottom:0;padding:40px max(24px,calc((100% - 700px)/2)) 0}
+.smh h2{font-size:26px;font-weight:600;letter-spacing:-.015em;margin:0}
+.smsub{margin:6px 0 0;font-size:15px;color:var(--fg)}
+.smh .tbi{position:absolute;top:12px;right:14px}
+.smb{padding:8px max(24px,calc((100% - 700px)/2)) 56px}
+.smb .sh{margin:34px 0 6px;padding:0 0 8px;font-size:15px;font-weight:500;border-bottom:1px solid var(--line)}
+.smb .sh:first-child{margin-top:20px}
+.smb h4{margin:18px 0 8px;font-size:13.5px;font-weight:500;color:var(--fg)}
+.sdesc{font-size:12.5px;margin:0 0 10px}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:center;padding:11px 0;border:0;border-radius:0;background:none;margin:0}
+.srow:last-child{border:0}
+.srow>div:first-child>b{display:block;font-weight:500;font-size:13.5px}
+.srow .hint2{font-size:12.5px;margin-top:2px}
+.srow>div:last-child{justify-self:end;text-align:right}
+.srow:has(.avsub,.avline){grid-template-columns:minmax(0,1fr)}
+.srow:has(.avsub,.avline)>div:last-child{justify-self:start;text-align:left}
+.tin{max-width:260px}
+.sbtn,.seg{font-size:13px}
+.sbtn{padding:4px 10px;border-radius:var(--radius);background:var(--bg)}
+.sbtn:hover{background:var(--hover)}
+/* blocchi che prima erano card: ora righe piatte */
+.pcard,.fsbox,.syd,.scard{border:0;border-radius:0;background:none;padding:11px 0;margin:0}
+.pcard,.syd{border-bottom:1px solid var(--line)}
+.pcard:last-of-type,.syd:last-child{border-bottom:0}
+.pcard.pview{padding:11px 0;margin:0}
+.fsbox{padding:8px 0}
+.fsbox .syd{border:0;padding:0}
+.fsopt{border:0;padding:0;margin-top:18px}
+.fsopt .srow{border:0;padding:11px 0;margin:0}
+.fsopt summary{padding:6px 0;font-weight:500}
+/* 4. Barre di ricerca: un solo aspetto (sfondo chiaro, bordo sottile) */
+.search,.sbsearch,.gq,.aus,.psearch,.msearch,.ipsi{background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);color:var(--fg)}
+.ipsi{color:var(--muted)}
+.pop .ipsi input,.ipsi input{border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;padding:6px 0!important}
+.aus{padding:6px 10px}
+/* 5. Elenco a discesa delle impostazioni (sostituisce i gruppi di pulsanti affiancati) */
+.dd{position:relative;display:inline-block;text-align:left}
+.ssel{display:inline-flex;align-items:center;justify-content:space-between;gap:10px;min-width:150px;font-size:13px;padding:5px 8px 5px 10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);color:var(--fg);cursor:pointer}
+.ssel:hover{background:var(--hover)}
+.ssel .ic{width:14px;height:14px;opacity:.65;transition:transform .12s}
+.dd.dd-open .ssel .ic{transform:rotate(180deg)}
+.ddl{position:absolute;right:0;top:calc(100% + 4px);margin:0;min-width:100%;max-height:280px;overflow:auto;margin:0;padding:4px;list-style:none;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);z-index:20}
+.ddl[hidden]{display:none}
+.dd.up .ddl{top:auto;bottom:calc(100% + 4px)}
+.ddl li{padding:6px 10px;border-radius:max(2px,calc(var(--radius) - 3px));cursor:pointer;white-space:nowrap;font-size:13px;text-align:left}
+.ddl li:hover,.ddl li:focus{background:var(--hover);outline:0}
+.ddl li[aria-selected="true"],.ddl li[aria-selected="true"]:hover,.ddl li[aria-selected="true"]:focus{background:var(--accent);color:var(--accent-fg)}
+select{accent-color:var(--accent);border-radius:var(--radius);background:var(--bg);color:var(--fg)}
+option{background:var(--bg);color:var(--fg)}
+.avpick{display:inline-flex;align-items:center;gap:8px}
+.avpick .ic{width:18px;height:18px}
+/* 6. Selettori di colore: sempre cerchi */
+input[type=color]{-webkit-appearance:none;appearance:none;width:32px;height:32px;padding:0;border:1px solid var(--line);border-radius:50%;background:none;overflow:hidden;cursor:pointer}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
+input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
+.crow input[type=color]{width:32px;height:32px;border-radius:50%}
+/* menu laterale: etichette di gruppo e voci compatte */
+.snav{padding:12px 8px;gap:1px}
+.snl{padding:14px 10px 4px;font-size:12px;color:var(--muted)}
+.sn{padding:5px 10px;font-size:13.5px}
+@media (max-width:720px){
+  .smh{padding:28px 16px 0}.smb{padding:8px 16px 40px}
+  .smh .tbi{top:8px;right:8px}
+  .srow{grid-template-columns:minmax(0,1fr)}.srow>div:last-child{justify-self:start;text-align:left}
+  .snl{display:none}
+}
+/* 7. Tutti gli <select> nativi: stesso pulsante chiuso (freccia) e stesso elenco aperto (.ddl.ddl-float, vedi SelDD nel JS) */
+select:not([multiple]):not([size]),#privpre select{-webkit-appearance:none;appearance:none;cursor:pointer;padding-right:26px;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>");
+  background-repeat:no-repeat;background-position:right 8px center;background-size:14px 14px}
+select:not([multiple]):not([size]):hover{background-color:var(--hover)}
+select:not([multiple]):not([size])[aria-expanded="true"]{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='m18 15-6-6-6 6'/></svg>")}
+.ddl.ddl-float{position:fixed;right:auto;bottom:auto;margin:0;z-index:3000;color:var(--fg);background:var(--bg)}
+/* 8. Salva tema: stesse card dei temi, con rinomina/elimina al passaggio */
+.preset.sv{position:relative;background:var(--bg);color:var(--fg);cursor:pointer;border-radius:var(--radius)}
+.preset.sv[aria-current="true"]{border-color:var(--accent)}
+.preset.sv b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.preset.sv .tin{width:100%;max-width:none;font-weight:600;padding:2px 6px}
+.preset.sv .svact{position:absolute;top:4px;right:4px;display:flex;gap:2px;opacity:0;background:var(--bg);border-radius:var(--radius)}
+.preset.sv:hover .svact,.preset.sv:focus-within .svact,.preset.sv.armed .svact{opacity:1}
+.preset.sv .tbi.arm{color:var(--danger)}
+@media(hover:none){.preset.sv .svact{opacity:1}}
+.thempty{margin:10px 0 0}
 </style>
 </body></html>
