@@ -6255,7 +6255,7 @@ function fmEval(src,row){
 function fmCellHTML(r,p){
   if(!p.f)return '';
   try{return FMX.html(FMX.run(p.f,r,0))}
-  catch(e){return `<span class="ph" title="${esc(e&&e.message||'')}">⚠ Errore</span>`}
+  catch(e){return ''}
 }
 const PH_T={files:['File e media','attachment']};
 const TGROUPS=[['text','number','select','multi','status','date','person','files','checkbox','url','phone','email'],['relation','rollup','formula','button','seq','place'],['ctime','etime','cby','eby']];
