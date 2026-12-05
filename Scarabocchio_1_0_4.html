@@ -198,7 +198,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .chk:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .pick{width:100%;text-align:left;min-height:34px;padding:5px 8px;border-radius:0;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .ph{color:var(--muted);opacity:.55}
-.autov{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:34px;padding:var(--pad,7px) 8px;color:var(--muted);cursor:default;user-select:text}
+.autov{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:34px;padding:var(--pad,7px) 8px;color:var(--fg);cursor:default;user-select:text}
 .autov .pchip{color:var(--fg)}
 .open{position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:12px;border:1px solid var(--line);background:var(--bg);opacity:0;padding:1px 8px}
 tr:hover .open,.open:focus-visible{opacity:1}
@@ -5127,7 +5127,7 @@ const $=id=>document.getElementById(id);
 const cleanTel=v=>{v=String(v==null?'':v);const plus=/^\s*\+/.test(v);v=v.replace(/[^\d\s]/g,'').replace(/\s{2,}/g,' ').replace(/^\s+/,'');return (plus?'+':'')+v};
 document.addEventListener('input',e=>{const t=e.target;if(t&&t.tagName==='INPUT'&&t.type==='tel'&&t.dataset&&t.dataset.act==='set'){const c=cleanTel(t.value);if(c!==t.value){const pos=t.selectionStart-(t.value.length-c.length);t.value=c;try{t.setSelectionRange(pos,pos)}catch(_){}}}},true);
 document.addEventListener('keydown',e=>{const t=e.target;if(t&&t.tagName==='INPUT'&&t.type==='tel'&&t.dataset&&t.dataset.act==='set'&&e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!/[\d\s+]/.test(e.key))e.preventDefault()},true);
-function setVal(rid,pid,val){const r=rowById(rid);if(!r)return;if(privBlocked(prop(pid)))return;r.v[pid]=val;save()}
+function setVal(rid,pid,val){const r=rowById(rid);if(!r)return;if(privBlocked(prop(pid)))return;r.v[pid]=val;const changed=S;save();queueFormulaDependents(changed)}
 const reid=o=>{if(Array.isArray(o))o.forEach(reid);else if(o&&typeof o==='object'){if(typeof o.id==='string')o.id=uid();Object.values(o).forEach(reid)}return o};
 const tplDefault=()=>(S.templates||[]).find(t=>t.id===S.defaultTpl)||null;
 function rowFromTpl(tp){
@@ -6159,7 +6159,7 @@ function prop(n,E){
   if(ty==='multi')return Array.isArray(v)?v.slice():[];
   if(ty==='person'||ty==='cby'||ty==='eby'){if(ty!=='person')autoSync(db,r);return personVals(r.v[p.id]).map(x=>({pn:1,name:personName(x),email:x.email||''}))}
   if(ty==='ctime'||ty==='etime'){autoSync(db,r);const d=new Date(r.v[p.id]);return isNaN(d)?null:d}
-  if(ty==='relation'){const t=relDb(p);if(!t||!Array.isArray(v))return [];return v.map(id=>{const rr=(t.rows||[]).find(x=>x.id===id);return rr?{$page:1,db:t,row:rr,name:relTitleOf(t,rr)}:null}).filter(Boolean)}
+  if(ty==='relation'){const t=relDb(p);if(!t||!Array.isArray(v))return [];return v.map(item=>{const id=item&&item.$page&&item.row?item.row.id:item;const rr=(t.rows||[]).find(x=>x.id===id);return rr?{$page:1,db:t,row:rr,name:relTitleOf(t,rr)}:null}).filter(Boolean)}
   if(ty==='formula'){if((E.d||0)>4)er('Riferimento circolare');return run(p.f,r,(E.d||0)+1,db)}
   if(ty==='rollup'){const q=rollFor(db,r,p);return typeof q==='number'||Array.isArray(q)?q:q==null?null:String(q)}
   return v==null?'':String(v);
@@ -6211,7 +6211,7 @@ function call(n,E){
        if(!a[1])er('reduce richiede un’espressione');
        let i=0,acc;
        if(a.length>2){acc=ev(a[2],E)}else{if(!l.length)er('reduce di un elenco vuoto senza valore iniziale');acc=l[0];i=1}
-       for(;i<l.length;i++)acc=ev(a[1],w({current:l[i],index:i,accumulator:acc,previous:acc}));
+       for(;i<l.length;i++)acc=ev(a[1],w({current:l[i],index:i,accumulator:acc,previous:acc,next:l[i+1]===undefined?null:l[i+1]}));
        return acc;
      }
      if(!a[1])er(f+' richiede una condizione o un’espressione');
@@ -7211,6 +7211,30 @@ function renderInstances(id){
     const d=ROOT.dbs[el.dataset.db];if(!d||(d.src||d.id)!==root)return;
     S=d;CTX=el;renderTabs();renderToolbar();renderBody()});
   S=db;if(pc&&pc.isConnected)CTX=pc;
+}
+/* Aggiorna anche i database che leggono quello modificato tramite relazioni.
+   Il refresh è accodato al frame successivo: non interrompe la digitazione e
+   ricalcola formule/rollup prima del successivo paint. */
+let FM_DEP_RAF=0;const FM_DEP_DIRTY=new Set();
+function queueFormulaDependents(changed){
+  if(!changed)return;FM_DEP_DIRTY.add(changed.id);FM_DEP_DIRTY.add(changed.src||changed.id);
+  if(FM_DEP_RAF)return;
+  FM_DEP_RAF=requestAnimationFrame(()=>{
+    FM_DEP_RAF=0;
+    const pending=new Set(FM_DEP_DIRTY);FM_DEP_DIRTY.clear();
+    const affected=new Set(pending);
+    let grew=true;
+    while(grew){grew=false;
+      Object.values(ROOT.dbs).forEach(d=>{
+        if(affected.has(d.id)||affected.has(d.src||d.id))return;
+        const linked=(d.props||[]).some(p=>p.type==='relation'&&p.rdb&&affected.has(p.rdb));
+        if(linked){affected.add(d.id);affected.add(d.src||d.id);grew=true}
+      });
+    }
+    const targets=Object.values(ROOT.dbs).filter(d=>!pending.has(d.id)&&!pending.has(d.src||d.id)&&affected.has(d.id)&&document.querySelector('.dbi[data-db="'+d.id+'"]'));
+    const oldS=S,oldC=CTX;
+    try{targets.forEach(d=>renderInstances(d.id))}finally{S=oldS;CTX=oldC}
+  });
 }
 function applyDbTitle(db){
   const l=db.titleLevel||'';
