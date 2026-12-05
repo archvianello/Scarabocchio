@@ -2272,11 +2272,14 @@ const isAuto=t=>AUTO.includes(t),isTimeT=t=>t==='ctime'||t==='etime',isPerT=t=>t
 const opsFor=t=>t==='rollup'||t==='formula'?OPS.text:OPS[t==='title'||t==='url'||t==='place'||t==='phone'||t==='email'||t==='relation'?'text':t==='status'?'select':isPerT(t)?'multi':t==='seq'?'number':isTimeT(t)?'date':t];
 
 /* ---------- Rollup ---------- */
-const RCALC={original:'Mostra originale',unique:'Mostra valori unici',count_all:'Conta tutto',count_values:'Conta valori',count_unique:'Conta valori unici',count_empty:'Conta vuoti',count_nempty:'Conta non vuoti',pct_empty:'Percentuale vuoti',pct_nempty:'Percentuale non vuoti',sum:'Somma',avg:'Media',median:'Mediana',min:'Minimo',max:'Massimo',range:'Intervallo'};
+const RCALC={original:'Mostra originale',unique:'Mostra valori unici',count_all:'Conta tutto',count_values:'Conta valori',count_unique:'Conta valori unici',count_empty:'Conta vuoti',count_nempty:'Conta non vuoti',pct_empty:'Percentuale vuoti',pct_nempty:'Percentuale non vuoti',sum:'Somma',avg:'Media',median:'Mediana',min:'Minimo',max:'Massimo',range:'Intervallo',date_latest:'Data più recente',date_earliest:'Data più lontana',date_range:'Intervallo date'};
+const RNUM_CALCS=new Set(['count_all','count_values','count_unique','count_empty','count_nempty','pct_empty','pct_nempty','sum','avg','median','min','max','range']);
+const RDATE_CALCS=new Set(['date_latest','date_earliest']);
 const RFMT=[['number','Numero'],['sep','Numero con separatori'],['percent','Percentuale'],['usd','Dollaro USA (USD)'],['eur','Euro (EUR)'],['gbp','Sterlina (GBP)'],['jpy','Yen (JPY)'],['chf','Franco (CHF)']];
 const RCUR={usd:'USD',eur:'EUR',gbp:'GBP',jpy:'JPY',chf:'CHF'};
-const rollIsNum=p=>!!p.calc&&p.calc!=='original'&&p.calc!=='unique';
-const ET=p=>p.type==='rollup'?(rollIsNum(p)?'number':'text'):p.type==='formula'?(p.fk||'text'):p.type;
+const rollIsNum=p=>RNUM_CALCS.has(p.calc||'');
+const rollResultType=p=>RDATE_CALCS.has(p.calc)?'date':p.calc==='date_range'?'text':rollIsNum(p)?'number':(rollParts(S,p).tp||{}).type||'text';
+const ET=p=>p.type==='rollup'?rollResultType(p):p.type==='formula'?(p.fk||'text'):p.type;
 const RSTK=new Set();
 function rollParts(db,p){
   const rel=(db.props||[]).find(x=>x.id===p.rprop&&x.type==='relation'),t=rel?relDb(rel):null,tp=t?(t.props||[]).find(x=>x.id===p.tprop):null;
@@ -2302,6 +2305,7 @@ function rollCompute(db,r,p){
   const rows=ids.map(id=>(t.rows||[]).find(y=>y.id===id)).filter(Boolean);
   const disp=rows.map(x=>rollDisp(t,tp,x)),flat=disp.flat(),n=rows.length,ne=disp.filter(a=>a.length).length;
   const nums=(isNumT(tp.type)||ET(tp)==='number')?rows.map(x=>x.v[tp.id]).filter(v=>v!=null&&v!==''&&isFinite(Number(v))).map(Number):[];
+  const dates=tp.type==='date'||isDateT(tp.type)?rows.map(x=>x.v[tp.id]).filter(v=>v&& !isNaN(new Date(v).getTime())).map(v=>String(v)).sort():[];
   const sum=nums.reduce((a,b)=>a+b,0),srt=[...nums].sort((a,b)=>a-b),m=srt.length>>1;
   switch(p.calc||'original'){
     case 'original':return flat;
@@ -2319,6 +2323,9 @@ function rollCompute(db,r,p){
     case 'min':return nums.length?srt[0]:null;
     case 'max':return nums.length?srt[srt.length-1]:null;
     case 'range':return nums.length?srt[srt.length-1]-srt[0]:null;
+    case 'date_latest':return dates.length?dates[dates.length-1]:null;
+    case 'date_earliest':return dates.length?dates[0]:null;
+    case 'date_range':return dates.length?fmtDate(dates[0])+' – '+fmtDate(dates[dates.length-1]):[];
   }
   return num?null:[];
 }
@@ -2336,6 +2343,16 @@ function fmPlain(v){
   return FMX.txt(v);
 }
 /* i risultati delle formule vengono salvati come valori semplici: così funzionano ordinamento, filtri, raggruppamento, ricerca e calcoli */
+function renameFormulaPropertyRefs(oldName,newName,dbId){
+  if(!oldName||!newName||oldName===newName)return;
+  const escRe=oldName.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const re=new RegExp("(\\.\\s*prop\\s*\\(\\s*|\\bprop\\s*\\(\\s*)([\"'])"+escRe+"\\2","g");
+  const dbs=Object.values(ROOT.dbs||{});
+  if(S&&!dbs.includes(S))dbs.push(S);
+  dbs.forEach(db=>(db.props||[]).filter(q=>q.type==='formula'&&typeof q.f==='string').forEach(q=>{
+    q.f=q.f.replace(re,(m,prefix,quote)=>prefix+quote+newName+quote);
+  }));
+}
 function syncFormulas(db){
   if(db!==S)return;
   (db.props||[]).filter(q=>q.type==='formula').forEach(q=>{
@@ -2371,6 +2388,7 @@ function rollCell(db,p,v){
     if(v==null||v===''||!isFinite(Number(v)))return `<div class="autov rolv">${ph}</div>`;
     return `<div class="autov rolv">${rollOne(p,Number(v))}</div>`;
   }
+  if(RDATE_CALCS.has(p.calc)){if(!v)return `<div class="autov rolv">${ph}</div>`;return `<div class="autov rolv"><span class="rtx">${esc(fmtDate(v))}</span></div>`}
   const a=Array.isArray(v)?v:[];if(!a.length)return `<div class="autov rolv">${ph}</div>`;
   if(tp&&(tp.type==='number'||tp.type==='seq'||(tp.type==='rollup'&&ET(tp)==='number'))&&a.every(x=>x!==''&&isFinite(Number(x))))return `<div class="autov rolv">${a.map(x=>rollOne(p,Number(x))).join('')}</div>`;
   if(tp&&isSel(tp.type)&&tp.type!=='rollup')return `<div class="autov rolv">${a.map(n=>chip(tp,n)).join('')}</div>`;
@@ -6319,10 +6337,11 @@ function propMenu(anchor,pid,startMode){
       const cl=k=>row('rlc_'+k,'',RCALC[k],{on:calc===k});
       if(mode==='rl_rel')return back('Relazione')+(rels.length?rels.map(x=>row('rlr_'+x.id,'arrow-northeast',esc(x.name),{on:x.id===p.rprop})).join(''):'<div class="empty" style="padding:6px 8px">Questo database non ha proprietà Relazione. Aggiungine una da «Nuova proprietà».</div>');
       if(mode==='rl_tgt')return back('Proprietà di destinazione')+(tps.length?tps.map(x=>row('rlt_'+x.id,TI[x.type]||'font',esc(x.name),{on:x.id===p.tprop})).join(''):'<div class="empty" style="padding:6px 8px">Scegli prima una relazione.</div>');
-      if(mode==='rl_calc')return back('Calcola')+cl('original')+cl('unique')+row('m_rl_cnt','','Conta',{sub:1})+row('m_rl_pct','','Percentuale',{sub:1})+((tpp&&(isNumT(tpp.type)||ET(tpp)==='number'))?row('m_rl_more','','Altre opzioni',{sub:1}):'');
+      if(mode==='rl_calc')return back('Calcola')+cl('original')+cl('unique')+row('m_rl_cnt','','Conta',{sub:1})+row('m_rl_pct','','Percentuale',{sub:1})+((tpp&&(isNumT(tpp.type)||ET(tpp)==='number'))?row('m_rl_more','','Altre opzioni',{sub:1}):'')+((tpp&&(tpp.type==='date'||isTimeT(tpp.type)))?row('m_rl_dates','','Calcoli sulle date',{sub:1}):'');
       if(mode==='rl_cnt')return back('Conta')+['count_all','count_values','count_unique','count_empty','count_nempty'].map(cl).join('');
       if(mode==='rl_pct')return back('Percentuale')+['pct_empty','pct_nempty'].map(cl).join('');
       if(mode==='rl_more')return back('Altre opzioni')+['sum','avg','median','min','max','range'].map(cl).join('');
+      if(mode==='rl_dates')return back('Calcoli sulle date')+['date_latest','date_earliest','date_range'].map(cl).join('');
       if(mode==='rl_col'){const cur=rcolOf(p);return back('Colore')+RCOLS.map(c=>`<button type="button" class="it" data-p="rlk_${c}">${c==='accent'?`<span class="chip" style="background:color-mix(in srgb,var(--accent) 18%,var(--bg));color:var(--accent)">${rcolLab(c)}</span>`:`<span class="chip c-${c}">${colLabel(c)}</span>`}${cur===c?CKS:''}</button>`).join('')}
       if(mode==='rl_fmt'){const cur=p.nfmt||(calc.startsWith('pct')?'percent':'number');return back('Formato numero')+RFMT.map(([k,l])=>row('rlf_'+k,'',l,{on:cur===k})).join('')}
       if(mode==='rl_dec'){const cur=p.dec==null?'def':String(p.dec);return back('Posizioni decimali')+[['def','Predefinito'],['0','0'],['1','1'],['2','2'],['3','3'],['4','4']].map(([k,l])=>row('rld_'+k,'',l,{on:cur===k})).join('')}
@@ -6376,10 +6395,10 @@ function propMenu(anchor,pid,startMode){
       if(a==='rdiv'){const n=+el.value;if(n>0){p.div=n;save();render()}return}
       if(a==='idpre'||a==='idsuf'){const pi=d.querySelector('[data-pi="idpre"]'),si=d.querySelector('[data-pi="idsuf"]'),val=cleanPrefix(pi?pi.value:''),sv=cleanSuffix(si?si.value:''),h=d.querySelector('[data-pi="idhint"]'),b=d.querySelector('[data-p="idsave"]'),x=idBtn(val,p.prefix||'',sv,p.suffix||'');
         if(h)h.textContent=seqEx(p,val,sv);if(b){b.disabled=x.dis;b.innerHTML=x.html}return}
-      if(a==='pname'){const n=el.value.trim(),bad=!!n&&propNameTaken(S,n,p.id);pnErr(d,el,bad);if(n&&!bad){p.name=n;save();refreshAll()}}
+      if(a==='pname'){const n=el.value.trim(),bad=!!n&&propNameTaken(S,n,p.id);pnErr(d,el,bad);if(n&&!bad){renameFormulaPropertyRefs(p.name,n,S.id);p.name=n;save();refreshAll()}}
       if(a==='soname2'){const o=p.options[sidx],nn=el.value.trim();if(o&&nn&&nn!==o.name&&renameOpt(p,o,nn)){save();renderBody()}}},
     change:(a,el,d)=>{
-      if(a==='name'){const n=el.value.trim();if(n&&propNameTaken(S,n,p.id))toast('Esiste già una proprietà con questo nome');else if(n){p.name=n;save();refreshAll()}el.value=p.name;pnErr(d,el,false)}
+      if(a==='name'){const n=el.value.trim();if(n&&propNameTaken(S,n,p.id))toast('Esiste già una proprietà con questo nome');else if(n){renameFormulaPropertyRefs(p.name,n,S.id);p.name=n;save();refreshAll()}el.value=p.name;pnErr(d,el,false)}
       if(a==='soname'&&p.type==='status'){const o=p.options[sidx];if(o){if(!renameOpt(p,o,el.value.trim()))el.value=o.name;save();renderBody();return}}
       if(a==='soname2'){const o=p.options[sidx];if(o){if(!el.value.trim()||(el.value.trim()!==o.name&&p.options.some(x=>x!==o&&x.name===el.value.trim())))el.value=o.name;save();renderBody();return}}
       if(a==='oname'){const o=p.options[+el.dataset.i],old=o.name,nn=el.value.trim();if(nn&&nn!==old&&!p.options.some(x=>x.name===nn)){o.name=nn;
