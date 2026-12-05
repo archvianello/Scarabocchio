@@ -1,41 +1,5 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style id="rec-css">
-.blk.recblk{margin:6px 0;padding:14px 16px;border-radius:calc(var(--radius)*1.3)}
-.blk.recblk[data-bg],.blk.recblk:not([data-bg]){border-radius:calc(var(--radius)*1.3)}
-.blk.recblk:not([data-bg]){background:transparent;border:1px solid var(--line)}
-.blk.recblk[data-color] .rbox{color:var(--tc)}
-.recblk :is(.rtime,.rlab,.rcap,.rts,.rnin,.rdel,.rndel){color:var(--fg);opacity:1}
-.blk.recblk[data-color] :is(.rtime,.rlab,.rcap,.rts,.rnin,.rdel,.rndel){color:var(--tc)}
-.blk.recblk>.bh{top:14px}
-.recblk>.bc{display:block}
-.rbox{box-sizing:border-box;width:100%;display:grid;gap:6px}
-.rctl{display:flex;align-items:center;gap:10px;min-height:34px}
-.rbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--btn,var(--accent));background:var(--btn,var(--accent));color:var(--btn-fg,var(--accent-fg));cursor:pointer;font:inherit;font-size:.9em;white-space:nowrap}
-.recblk .rbtn:not(.rrec):not(.rstop):is(:hover,:active,:focus-visible){background:var(--btn,var(--accent));color:var(--btn-fg,var(--accent-fg));border-color:var(--btn,var(--accent));filter:brightness(.92)}
-.rrec:hover,.rstop:hover{filter:none}
-.rctl:has(>.rrec){justify-content:flex-start}
-.rbtn .ic{width:16px;height:16px}
-.rrec{background:transparent;color:#d33;border-color:currentColor}.rrec:hover{background:rgba(221,51,51,.08)}
-.rpause{width:32px;padding:0}
-.rstop{width:32px;padding:0;background:#d33;border-color:#d33;color:#fff}.rstop:hover{background:#b82a2a}
-.rplay{width:32px;padding:0}
-.rdot{width:9px;height:9px;border-radius:50%;background:#d33;animation:rblink 1.1s ease-in-out infinite}
-@keyframes rblink{50%{opacity:.25}}
-.rdot.pa{animation:none;opacity:.4}
-.rtime{font-variant-numeric:tabular-nums;color:var(--muted,#777);font-size:.9em;white-space:nowrap}
-.rlab{color:var(--muted,#777);font-size:.9em}.rsp{flex:1}
-.rbar{flex:1;min-width:60px;accent-color:currentColor;height:4px;cursor:pointer}
-.rcap{color:var(--muted,#777);font-size:.82em;padding:0 2px}
-.rnotes{display:grid;gap:1px}
-.rnotes:empty{display:none}
-.rnote{display:flex;align-items:center;gap:6px}
-.rts{border:0;background:transparent;color:var(--muted,#777);font:inherit;font-size:.85em;font-variant-numeric:tabular-nums;padding:2px 6px;border-radius:6px;cursor:pointer}
-.rts:hover{background:var(--hover,rgba(0,0,0,.05))}
-.rnin{flex:1;min-width:0;border:0;background:transparent;color:inherit;font:inherit;padding:4px 2px}
-.rnin:focus,.rnin:focus-visible{outline:0;box-shadow:none;border-bottom:1px solid var(--line,#ddd)}
-.rndel{opacity:0}.rnote:hover .rndel,.rndel:focus-visible{opacity:.7}
-.app.locked .rrec,.app.locked .rstop,.app.locked .rdel,.app.locked .rndel{pointer-events:none;opacity:.4}
-</style>
-</head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+
 
 
 
@@ -2273,6 +2237,17 @@ const opsFor=t=>t==='rollup'||t==='formula'?OPS.text:OPS[t==='title'||t==='url'|
 
 /* ---------- Rollup ---------- */
 const RCALC={original:'Mostra originale',unique:'Mostra valori unici',count_all:'Conta tutto',count_values:'Conta valori',count_unique:'Conta valori unici',count_empty:'Conta vuoti',count_nempty:'Conta non vuoti',pct_empty:'Percentuale vuoti',pct_nempty:'Percentuale non vuoti',sum:'Somma',avg:'Media',median:'Mediana',min:'Minimo',max:'Massimo',range:'Intervallo',date_latest:'Data più recente',date_earliest:'Data più lontana',date_range:'Intervallo date'};
+function numParse(x){
+  if(typeof x==='number')return Number.isFinite(x)?x:null;
+  if(x==null||typeof x==='boolean')return null;
+  let s=String(x).trim().replace(/[\s\u00a0]|€|\$|£|¥|%|EUR|USD|GBP|CHF|JPY/gi,'');
+  if(!s||!/^[+-]?[\d.,]+$/.test(s)||!/\d/.test(s))return null;
+  const c=s.lastIndexOf(','),d=s.lastIndexOf('.');
+  if(c>=0&&d>=0)s=c>d?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');
+  else if(c>=0)s=(s.match(/,/g)||[]).length>1?s.replace(/,/g,''):s.replace(',','.');
+  else if((s.match(/\./g)||[]).length>1)s=s.replace(/\./g,'');
+  const z=Number(s);return Number.isFinite(z)?z:null;
+}
 const RNUM_CALCS=new Set(['count_all','count_values','count_unique','count_empty','count_nempty','pct_empty','pct_nempty','sum','avg','median','min','max','range']);
 const RDATE_CALCS=new Set(['date_latest','date_earliest']);
 const RFMT=[['number','Numero'],['sep','Numero con separatori'],['percent','Percentuale'],['usd','Dollaro USA (USD)'],['eur','Euro (EUR)'],['gbp','Sterlina (GBP)'],['jpy','Yen (JPY)'],['chf','Franco (CHF)']];
@@ -2304,7 +2279,7 @@ function rollCompute(db,r,p){
   const ids=Array.isArray(r.v[rel.id])?r.v[rel.id]:[];
   const rows=ids.map(id=>(t.rows||[]).find(y=>y.id===id)).filter(Boolean);
   const disp=rows.map(x=>rollDisp(t,tp,x)),flat=disp.flat(),n=rows.length,ne=disp.filter(a=>a.length).length;
-  const nums=(isNumT(tp.type)||ET(tp,t)==='number')?rows.map(x=>x.v[tp.id]).filter(v=>v!=null&&v!==''&&isFinite(Number(v))).map(Number):[];
+  const nums=rows.flatMap(x=>{const v=x.v[tp.id];if(v==null||v===''||typeof v==='boolean')return [];return (Array.isArray(v)?v:[v]).map(numParse).filter(z=>z!=null)});
   const dates=tp.type==='date'||isDateT(tp.type)?rows.map(x=>x.v[tp.id]).filter(v=>v&& !isNaN(new Date(v).getTime())).map(v=>String(v)).sort():[];
   const sum=nums.reduce((a,b)=>a+b,0),srt=[...nums].sort((a,b)=>a-b),m=srt.length>>1;
   switch(p.calc||'original'){
@@ -2354,11 +2329,11 @@ function renameFormulaPropertyRefs(oldName,newName,dbId){
   }));
 }
 function syncFormulas(db){
-  if(db!==S)return;
+  if(!db)return;
   (db.props||[]).filter(q=>q.type==='formula').forEach(q=>{
     let k=null;
     (db.rows||[]).forEach(r=>{
-      let v=null;try{v=q.f?FMX.run(q.f,r,0):null}catch(e){v=null}
+      let v=null;try{v=q.f?FMX.run(q.f,r,0,db):null}catch(e){v=null}
       const pv=fmPlain(v);
       if(k==null&&pv!=null&&pv!=='')k=typeof pv==='number'?'number':typeof pv==='boolean'?'checkbox':(v instanceof Date||(v&&v.rg))?'date':'text';
       r.v[q.id]=pv;
@@ -2366,7 +2341,13 @@ function syncFormulas(db){
     q.fk=k||q.fk||'text';
   });
 }
-function syncRollups(db){const ps=(db.props||[]).filter(q=>q.type==='rollup');if(ps.length)(db.rows||[]).forEach(r=>ps.forEach(q=>rollFor(db,r,q)))}
+function syncRollups(db){
+  const ps=(db.props||[]).filter(q=>q.type==='rollup');
+  if(!ps.length)return;
+  /* prima le formule dei database di destinazione: il rollup deve leggere numeri già calcolati */
+  const seen=new Set();ps.forEach(q=>{const t=rollParts(db,q).t;if(t&&!seen.has(t)){seen.add(t);syncFormulas(t)}});
+  (db.rows||[]).forEach(r=>ps.forEach(q=>rollFor(db,r,q)));
+}
 function rollFmt(p,n){
   const dec=p.dec==null||p.dec==='def'?null:+p.dec,pct=p.calc==='pct_empty'||p.calc==='pct_nempty',f=p.nfmt||(pct?'percent':'number');
   const nf=(g,d,o)=>new Intl.NumberFormat('it-IT',Object.assign({useGrouping:g,minimumFractionDigits:d==null?0:d,maximumFractionDigits:d==null?6:d},o||{})).format(n);
@@ -6081,7 +6062,7 @@ const T=v=>v==null?'sconosciuto':typeof v==='number'?'numero':typeof v==='boolea
 const pad=(n,l=2)=>String(n).padStart(l,'0');
 const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`+((d.getHours()||d.getMinutes()||d.getSeconds())?` ${pad(d.getHours())}:${pad(d.getMinutes())}`:'');
 const X=v=>v==null?'':typeof v==='number'?String(Math.round(v*1e12)/1e12):typeof v==='string'?v:typeof v==='boolean'?String(v):v instanceof Date?iso(v):v.rg?iso(v.s)+' → '+iso(v.e):Array.isArray(v)?v.map(X).join(', '):v.$page?v.name:v.pn?v.name:v.lk?v.label:v.st?v.text:String(v);
-const N=v=>{if(typeof v==='number')return v;if(typeof v==='boolean')return +v;if(v==null)return 0;if(v instanceof Date)return +v;if(typeof v==='string'&&v.trim()!==''&&!isNaN(+v))return +v;er('Atteso un numero')};
+const N=v=>{if(typeof v==='number')return v;if(typeof v==='boolean')return +v;if(v==null)return 0;if(v instanceof Date)return +v;if(Array.isArray(v)&&v.length===1)return N(v[0]);if(typeof v==='string'&&v.trim()!==''){if(!isNaN(+v))return +v;const z=numParse(v);if(z!=null)return z}er('Atteso un numero')};
 const L=v=>Array.isArray(v)?v:er('Atteso un elenco');
 const D=v=>v instanceof Date?v:(v&&v.rg)?v.s:er('Atteso una data');
 const B=v=>Array.isArray(v)?v.length>0:!!v;
@@ -6179,7 +6160,7 @@ function prop(n,E){
   if(ty==='ctime'||ty==='etime'){autoSync(db,r);const d=new Date(r.v[p.id]);return isNaN(d)?null:d}
   if(ty==='relation'){const t=relDb(p);if(!t||!Array.isArray(v))return [];return v.map(item=>{const id=item&&item.$page&&item.row?item.row.id:item;const rr=(t.rows||[]).find(x=>x.id===id);return rr?{$page:1,db:t,row:rr,name:relTitleOf(t,rr)}:null}).filter(Boolean)}
   if(ty==='formula'){if((E.d||0)>4)er('Riferimento circolare');return run(p.f,r,(E.d||0)+1,db)}
-  if(ty==='rollup'){const q=rollFor(db,r,p),rt=rollResultType(p,db);if(q==null||q==='')return null;if(rt==='number'){const cv=x=>{if(x==null||x==='')return null;if(typeof x==='number')return Number.isFinite(x)?x:null;const raw=String(x).trim().replace(/\s/g,'').replace(/,(?=\d{1,})/g,'.');const z=Number(raw);return Number.isFinite(z)?z:null};return Array.isArray(q)?q.map(cv).filter(x=>x!=null):cv(q)}if(rt==='date'){const cv=x=>{if(!x)return null;if(x instanceof Date)return x;const z=new Date(String(x).length===10?String(x)+'T00:00:00':x);return Number.isNaN(z.getTime())?null:z};return Array.isArray(q)?q.map(cv).filter(Boolean):cv(q)}return typeof q==='number'||Array.isArray(q)?q:String(q)}
+  if(ty==='rollup'){const q=rollFor(db,r,p),rt=rollResultType(p,db);if(q==null||q==='')return null;if(rt==='number'){const cv=x=>numParse(x);return Array.isArray(q)?q.map(cv).filter(x=>x!=null):cv(q)}if(rt==='date'){const cv=x=>{if(!x)return null;if(x instanceof Date)return x;const z=new Date(String(x).length===10?String(x)+'T00:00:00':x);return Number.isNaN(z.getTime())?null:z};return Array.isArray(q)?q.map(cv).filter(Boolean):cv(q)}return typeof q==='number'||Array.isArray(q)?q:String(q)}
   return v==null?'':String(v);
 }
 let TR=null;
@@ -12456,4 +12437,5 @@ select:not([multiple]):not([size])[aria-expanded="true"]{background-image:url("d
 @media(hover:none){.preset.sv .svact{opacity:1}}
 .thempty{margin:10px 0 0}
 </style>
+
 </body></html>
