@@ -2255,7 +2255,7 @@ const RCUR={usd:'USD',eur:'EUR',gbp:'GBP',jpy:'JPY',chf:'CHF'};
 const rollIsNum=p=>RNUM_CALCS.has(p.calc||'');
 const rollResultType=(p,db=S)=>RDATE_CALCS.has(p.calc)?'date':p.calc==='date_range'?'text':rollIsNum(p)?'number':(rollParts(db||S,p).tp||{}).type||'text';
 const ET=(p,db=S)=>p.type==='rollup'?rollResultType(p,db):p.type==='formula'?(p.fk||'text'):p.type;
-const RSTK=new Set();
+const RSTK=new Set(),FSYNC=new Set();
 function rollParts(db,p){
   const rel=(db.props||[]).find(x=>x.id===p.rprop&&x.type==='relation'),t=rel?relDb(rel):null,tp=t?(t.props||[]).find(x=>x.id===p.tprop):null;
   return {rel,t,tp};
@@ -2276,10 +2276,20 @@ function rollDisp(t,tp,x){
 function rollCompute(db,r,p){
   const {rel,t,tp}=rollParts(db,p),num=rollIsNum(p);
   if(!rel||!t||!tp)return num?null:[];
+  if(tp.type==='formula'&&!FSYNC.has(t)){FSYNC.add(t);try{syncFormulas(t)}finally{FSYNC.delete(t)}}
   const ids=Array.isArray(r.v[rel.id])?r.v[rel.id]:[];
   const rows=ids.map(id=>(t.rows||[]).find(y=>y.id===id)).filter(Boolean);
   const disp=rows.map(x=>rollDisp(t,tp,x)),flat=disp.flat(),n=rows.length,ne=disp.filter(a=>a.length).length;
-  const nums=rows.flatMap(x=>{const v=x.v[tp.id];if(v==null||v===''||typeof v==='boolean')return [];return (Array.isArray(v)?v:[v]).map(numParse).filter(z=>z!=null)});
+  const numLoose=x=>{let z=numParse(x);if(z!=null||typeof x!=='string')return z;const m=x.trim().match(/^([+-]?\d[\d.,\s]*)\s*[A-Za-zµ°%€$]{1,12}\.?$/);return m?numParse(m[1]):null};
+  const nums=rows.flatMap(x=>{
+    let v=tp.type==='rollup'?rollFor(t,x,tp):x.v[tp.id];
+    if(isDateT(tp.type)||isPerT(tp.type)||tp.type==='relation')return [];
+    if(v==null||v===''||typeof v==='boolean')return [];
+    const a=(Array.isArray(v)?v:[v]).map(numLoose).filter(z=>z!=null);
+    if(a.length)return a;
+    /* ultimo tentativo: il testo mostrato in cella (es. "90 min") */
+    return rollDisp(t,tp,x).map(numLoose).filter(z=>z!=null);
+  });
   const dates=tp.type==='date'||isDateT(tp.type)?rows.map(x=>x.v[tp.id]).filter(v=>v&& !isNaN(new Date(v).getTime())).map(v=>String(v)).sort():[];
   const sum=nums.reduce((a,b)=>a+b,0),srt=[...nums].sort((a,b)=>a-b),m=srt.length>>1;
   switch(p.calc||'original'){
