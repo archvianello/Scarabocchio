@@ -3,7 +3,7 @@
 
 
 
-<title>Database a viste</title>
+<title>Scarabocchio</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
@@ -730,6 +730,26 @@ a.sbhome{text-decoration:none}
 .syd .syt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.syd .syt small{color:var(--muted)}
 .syd .sbtn[disabled]{opacity:.5;cursor:not-allowed}
 .pcd{align-items:flex-start}.pcf{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.pcf input{flex:1 1 160px;min-width:0;padding:6px 9px;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);color:var(--fg);font:inherit}
+
+.fsauto{display:flex;align-items:center;gap:10px;font-size:1em}
+.fsbox{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:var(--radius);background:var(--hover);margin-bottom:4px}
+.fsbox .syt{flex:1;min-width:180px;display:flex;flex-direction:column;gap:2px}.fsbox .syt small{color:var(--muted)}
+.fsbox .syi{width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--line);border-radius:var(--radius);color:var(--muted)}
+.fscl{flex-direction:column;align-items:stretch}.fsrow{display:flex;gap:8px;align-items:center}
+.fsin{flex:1;min-width:0;padding:6px 9px;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);color:var(--fg);font:inherit}.fsin[disabled]{opacity:.7}
+.fshr{border:0;border-top:1px solid var(--line);margin:18px 0 0}
+.fsinfo{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:rgba(0,0,0,.45);padding:16px}
+.fsinfo-b{position:relative;width:min(560px,100%);max-height:85vh;overflow:auto;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:calc(var(--radius)*2);box-shadow:var(--shadow);padding:22px 26px}
+.fsinfo-b h2{margin:0 0 10px;font-size:1.2em}.fsinfo-b ol{padding-left:20px;line-height:1.6}
+.fsinfo-x{position:absolute;top:10px;right:12px;border:0;background:none;color:var(--muted);cursor:pointer;font-size:16px}
+
+.fsstat .fsauto{margin-left:auto}.fsauto span:first-child{font-weight:600}
+.fstabs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.fstab{border:1px solid var(--line);background:var(--bg);color:var(--fg);padding:5px 12px;border-radius:99px;cursor:pointer;font:inherit}
+.fstab[aria-selected=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.fssoon{font-size:.8em;color:var(--muted);margin-left:4px}
+.fsx{align-items:flex-start}.fsx .syt{flex:1 1 240px}
+.fsopt{margin-top:18px}.fsopt summary{cursor:pointer;font-weight:600;padding:6px 0}
 .soonb{font-size:11px;padding:1px 7px;border-radius:99px;background:var(--hover);color:var(--muted)}
 .tlin{position:relative;--lw:0px}.tll{display:none!important}.tlin.wtbl{--lw:200px}.tlin.wtbl .tll{display:flex!important;align-items:center;line-height:1.3}.tll .tlttl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tll>.opn{top:50%;right:6px;transform:translateY(-50%)}
 .tlr{display:flex;border-bottom:0}
@@ -4449,11 +4469,12 @@ const dnOk=s=>OKD.test(s||'')&&dn(s)>=7305&&dn(s)<=54787;
 function todayDn(){const d=new Date();return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)}
 const dLab=(n,o)=>new Date(n*864e5).toLocaleDateString('it-IT',Object.assign({timeZone:'UTC'},o));
 const wd=n=>(n+3)%7;
-const dateProps=()=>S.props.filter(p=>p.type==='date');
+const isDateP=p=>p&&(p.type==='date'||(p.type==='formula'&&p.fk==='date'));
+const dateProps=()=>S.props.filter(isDateP);
 function dateCfg(v){
-  const ds=dateProps();let sp=prop(v.dateProp);if(!sp||sp.type!=='date')sp=ds[0]||null;
+  const ds=dateProps();let sp=prop(v.dateProp);if(!isDateP(sp))sp=ds[0]||null;
   let ep=null;
-  if(v.type==='timeline'&&v.endProp!=='none'){ep=prop(v.endProp);if(!ep||ep.type!=='date'||(sp&&ep.id===sp.id))ep=ds.find(p=>!sp||p.id!==sp.id)||null}
+  if(v.type==='timeline'&&v.endProp!=='none'){ep=prop(v.endProp);if(!isDateP(ep)||(sp&&ep.id===sp.id))ep=ds.find(p=>!sp||p.id!==sp.id)||null}
   return {sp,ep};
 }
 function dateBtn(v){
@@ -4570,7 +4591,7 @@ function datePop(anchor){
 }
 function newAt(str){
   const sp=dateCfg(view()).sp;if(!sp){addRow();return}
-  const r=addRow({[sp.id]:str});openPanel(r.id);const t=$('pt');if(t)t.focus();
+  const r=addRow(sp.type==='formula'?{}:{[sp.id]:str});openPanel(r.id);const t=$('pt');if(t)t.focus();
 }
 function render(){renderInstances(S.id);if(panelId&&PD&&(PD.src||PD.id)===(S.src||S.id))renderPanel();if(isHome())renderHomeCal()}
 const $=id=>document.getElementById(id);
@@ -6337,6 +6358,7 @@ document.addEventListener('dragend',()=>document.querySelectorAll('.day.over').f
 document.addEventListener('drop',e=>{
   const c=calDayAt(e);if(!c||!dragId)return;e.preventDefault();ctxFrom(c);
   const sp=dateCfg(view()).sp;
+  if(sp&&sp.type==='formula'){toast('La data è calcolata dalla formula: non si può spostare');return}
   if(sp){
     const r0=rowById(dragId),old=r0&&dnOk(r0.v[sp.id])?dn(r0.v[sp.id]):null,x0=r0?Object.assign({},DX(r0,sp)):{},ns=dn(c.dataset.date)-dragOff;
     setVal(dragId,sp.id,fromDn(ns));
@@ -6480,7 +6502,7 @@ function mergeUI(base,r){
   return u;
 }
 let UI=(()=>{try{return mergeUI(DEF_UI,JSON.parse(localStorage.getItem(UIKEY)||'null'))}catch(e){return structuredClone(DEF_UI)}})();
-function saveUI(){try{localStorage.setItem(UIKEY,JSON.stringify(UI))}catch(e){}}
+function saveUI(){try{localStorage.setItem(UIKEY,JSON.stringify(UI))}catch(e){}try{if(SYNC.auto&&FSX.ready){SYNC.ver++;fsSoon()}}catch(e){}}
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const lum=h=>{const c=rgb(h).map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2]};
 const toHex=a=>'#'+a.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
@@ -8561,33 +8583,32 @@ function renderSettings(){
       <div class="cgrid">${SLOTS.map((s,i)=>crow('c:'+s,'Colore '+(i+1),UI.colors[s],`<span class="chip c-${s}">${TAGN[i]}</span>`)).join('')}</div>`+
      `<h3 class="sh">Componenti</h3>`+
      row('Stile pulsanti',seg('btnStyle',[['solid','Pieno'],['soft','Tenue'],['outline','Contorno']]))+
-     row('Checkbox',seg('check',[['square','Quadrate'],['round','Angoli tondi'],['circle','Tonde']]),'Caselle di spunta nelle checklist e nei database')+
-     `<h3 class="sh">Esporta e ripristino</h3>`+
-     `<p class="sdesc">Copia il tema per riusarlo altrove, oppure incolla un tema e applicalo. Nome, contatti e icona del profilo non sono inclusi.</p>
-     <textarea id="themeJson" spellcheck="false" aria-label="Tema in formato JSON">${esc(JSON.stringify(themeOnly(),null,2))}</textarea>
-     <div class="sact"><button type="button" class="sbtn" data-ui-act="copy">Copia tema</button><button type="button" class="sbtn" data-ui-act="import">Applica tema incollato</button><span class="jmsg" id="jsonMsg" role="status"></span></div>
-     <h4>Ripristino</h4><p class="sdesc">Riporta font, colori e componenti ai valori iniziali. I dati del database e il tuo profilo non cambiano.</p>
-     <button type="button" class="sbtn ${resetArm?'danger':''}" data-ui-act="reset">${resetArm?'Conferma: ripristina tutto':'Ripristina predefiniti'}</button>`;
+     row('Checkbox',seg('check',[['square','Quadrate'],['round','Angoli tondi'],['circle','Tonde']]),'Caselle di spunta nelle checklist e nei database');
   }else if(sec==='collaboratori'){content=peopleHTML()
   }else if(sec==='sincronizzazione'){
-    const dest=(ic,t,d)=>`<div class="syd"><span class="syi">${ico(ic)}</span><div class="syt"><b>${t}</b><small>${d}</small></div><button type="button" class="sbtn" disabled aria-disabled="true">Collega</button><span class="soonb">Presto</span></div>`;
     const tg=(k,t,d)=>`<div class="srow"><div><b>${t}</b><div class="hint2">${d}</div></div><div><label class="chkline"><input type="checkbox" role="switch" class="tgsw" data-ui-act="fs-opt" data-k="${k}" ${OPT[k]?'checked':''}><span></span></label></div></div>`;
-    content=`<div class="srow" style="margin-bottom:14px"><div><b>Sincronizzazione automatica</b><div class="hint2">${FSX.h?'Attiva: i dati e i file caricati vanno nella cartella con la stessa gerarchia e il browser li tiene in memoria solo finché non sono stati caricati. Spenta: tutto resta salvato in questo browser.':'Collega prima una cartella.'}</div></div><div><label class="chkline"><input type="checkbox" role="switch" class="tgsw" data-ui-act="fs-auto" ${SYNC.auto&&FSX.h?'checked':''} ${FSX.h?'':'disabled'}><span></span></label></div></div>
-     <p class="sdesc">Collega una cartella del computer (Chrome o Edge) oppure un servizio cloud (Dropbox, Google Drive, pCloud) per avere lo stesso database su più browser: apri questo file in ogni browser, collega la stessa cartella e attiva la sincronizzazione.</p>
-     <h3 class="sh">Cartella del computer</h3>
-     ${FSX.h&&!FSX.pc&&!FSX.dbx&&!FSX.gd?`<div class="syd"><span class="syi">${ico('folder')}</span><div class="syt"><b>${esc(FSX.name)}</b><small>Cartella collegata</small></div><button type="button" class="sbtn" data-ui-act="fs-import">Importa .md</button><button type="button" class="sbtn" data-ui-act="fs-unlink">Scollega</button></div>`:`<div class="syd"><span class="syi">${ico('folder')}</span><div class="syt"><b>Cartella locale</b><small>Pagine, sottopagine, database e file caricati vengono scritti nella cartella con la stessa gerarchia.</small></div><button type="button" class="sbtn" data-ui-act="fs-link">Collega cartella</button></div>`}
-     <div class="syd"><span class="syi">${ico('document')}</span><div class="syt"><b>Importa file .md</b><small>Scegli una cartella o dei file .md da importare (sola lettura, funziona ovunque).</small></div><button type="button" class="sbtn" data-ui-act="fs-pick">Scegli cartella…</button><input type="file" id="fsIn" webkitdirectory multiple hidden></div>
+    const cn=fsConn(),loc=!!(FSX.h&&!FSX.pc&&!FSX.dbx&&!FSX.gd),wn=wsName();
+    const cur=FSX.pc?'pc':FSX.dbx?'dbx':FSX.gd?'gd':FSX.h?'loc':'';
+    const sel=FSX.sel||cur||'loc';
+    const TABS=[['loc','Cartella del computer'],['gd','Google Drive'],['dbx','Dropbox'],['pc','pCloud']];
+    let tab;
+    if(cn&&sel!==cur)tab=`<small class="hint2">Ora è connesso ${esc(cn.k)}. Per usare un’altra destinazione scollega prima quella attuale.</small>`;
+    else if(sel==='loc')tab=`<div class="fsrow"><div class="syt" style="flex:1"><b>${loc?esc(FSX.name):'Nessuna cartella collegata'}</b><small>Pagine, sottopagine, database e file caricati vengono scritti nella cartella con la stessa gerarchia (Chrome o Edge).</small></div><button type="button" class="sbtn" data-ui-act="fs-link">${loc?'Cambia cartella':'Collega cartella locale…'}</button></div>`;
+    else tab=cn?`<small class="hint2">Collegato. Puoi cambiare cartella con «Cambia workspace».</small>`:cloudForm(sel);
+    content=`<div class="fsbox fsstat"><span class="syi">${ico(cn?(loc?'folder':'cloud'):'cloud')}</span><div class="syt"><b>${cn?esc(cn.k):'Niente di connesso'}</b><small>${cn?(loc?'Cartella: ':'Cartella su cloud: ')+esc(cn.p):'I dati restano salvati solo in questo browser.'}</small></div>${cn?'<button type="button" class="sbtn" data-ui-act="fs-unlink">Scollega</button>':''}<label class="chkline fsauto" title="${FSX.h?'':'Collega prima una destinazione'}"><span>Sincronizzazione automatica</span><input type="checkbox" role="switch" class="tgsw" data-ui-act="fs-auto" ${SYNC.auto&&FSX.h?'checked':''} ${FSX.h?'':'disabled'}><span></span></label></div>
+     <div class="hint2" style="margin:6px 2px 0">${FSX.h?'Attiva: i dati e i file caricati vanno nella cartella con la stessa gerarchia e il browser li tiene in memoria solo finché non sono stati caricati. Spenta: tutto resta salvato in questo browser.':'Collega una destinazione per poter attivare la sincronizzazione.'}</div>
+     <h3 class="sh">Workspace</h3>
+     <div class="fsbox"><div class="syt" style="flex:1"><input type="text" id="fsWs" class="fsin" placeholder="Scrivi il nome…" value="${esc(cn?wn:wsDraft)}" ${cn?'disabled':''} spellcheck="false" autocomplete="off"><small>${cn?'Il workspace è già creato: il nome resta fisso.':'Sarà il nome della cartella che verrà creata. Una volta creata, il nome resta fisso.'}</small></div>${cn?`<button type="button" class="sbtn" data-ui-act="fs-ws-change">Cambia workspace</button>`:''}</div>
+     <h3 class="sh">Dove salvare</h3>
+     <div class="fstabs" role="tablist">${TABS.map(([k,l])=>`<button type="button" role="tab" class="fstab" data-ui-act="fs-tab" data-k="${k}" aria-selected="${sel===k}">${l}</button>`).join('')}<span class="fssoon">OneDrive · iCloud · WebDAV: presto</span></div>
+     <div class="fsbox fscl">${tab}${sel!=='loc'?`<div class="fsrow"><button type="button" class="sbtn" data-ui-act="fs-info" data-k="${sel}">? Come si collega</button></div>`:''}</div>
+     <h3 class="sh">Scambio file .md</h3>
+     <div class="fsbox fsx"><div class="syt"><b>Importa</b><small>Scegli una cartella o dei file .md (sola lettura, funziona ovunque).</small><div class="fsrow" style="margin-top:6px"><button type="button" class="sbtn" data-ui-act="fs-pick">Scegli cartella…</button>${cn?'<button type="button" class="sbtn" data-ui-act="fs-import">Dal workspace</button>':''}</div><input type="file" id="fsIn" webkitdirectory multiple hidden></div>
+      <div class="syt"><b>Esporta</b><small>Pagine, sottopagine e righe come file .md leggibili, con la stessa gerarchia, più il file radice con profilo e aspetto (senza allegati).</small><div class="fsrow" style="margin-top:6px"><button type="button" class="sbtn" data-ui-act="fs-export">Esporta .md</button></div></div></div>
      <p class="hint2" id="fsMsg" role="status">${esc(FSX.msg)}</p>
-     <h3 class="sh">Servizi cloud</h3>
-     ${gdHTML()}
-     ${dbxHTML()}
-     ${dest('cloud','OneDrive','Sincronizza una cartella OneDrive.')}
-     ${dest('cloud','iCloud Drive','Sincronizza una cartella iCloud.')}
-     ${pcHTML()}
-     ${dest('link','WebDAV / Altro','Collega un server personale (WebDAV, Nextcloud…).')}
-     <h3 class="sh">Opzioni</h3>
+     <details class="fsopt"><summary>Opzioni avanzate</summary>
      ${tg('fm','Proprietà nel frontmatter','Scrive le proprietà di ogni riga del database (stato, data, priorità…) come intestazione YAML del file .md. Spenta: l’intestazione ha solo titolo e id.')}
-     ${tg('imp','Importa file .md nuovi','Crea una pagina per ogni nuovo file .md trovato nella cartella (le sottocartelle diventano pagine padre) e sposta l’originale in «_importati». Spenta: i file nuovi restano dove sono; puoi sempre usare «Importa .md».')}`;
+     ${tg('imp','Importa file .md nuovi','Crea una pagina per ogni nuovo file .md trovato nella cartella (le sottocartelle diventano pagine padre) e sposta l’originale in «_importati». Spenta: i file nuovi restano dove sono; puoi sempre usare «Importa .md».')}</details>`;
   }
   const title=(SECS.find(s=>s[0]===sec)||SECS[0])[1];
   host.innerHTML=`<a class="mscrim" href="#database" aria-label="Chiudi le impostazioni"></a>
@@ -8686,6 +8707,19 @@ const fsFront=o=>'---\n'+Object.entries(o).filter(([k,v])=>v!==''&&v!=null).map(
 
 const fsHash=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return (h>>>0).toString(36)+t.length.toString(36)};
 /* ogni file è un .md leggibile; in fondo porta i dati completi (commento nascosto) così la sincronizzazione non perde nulla */
+function fsUiMd(u){
+  if(!u||typeof u!=='object')return '';
+  const a=u.avatar||{},pr=[['Nome',u.first],['Cognome',u.last],['Telefono',u.phone],['Email',u.email],['Icona',a.type==='emoji'?'emoji '+(a.emoji||''):a.type==='image'?'immagine':'iniziali']].filter(x=>x[1]).map(x=>'- '+x[0]+': '+x[1]).join('\n');
+  const th=structuredClone(u);['name','first','last','phone','email','avatar'].forEach(k=>delete th[k]);
+  return '\n## Profilo\n\n'+pr+'\n\n## Aspetto\n\n```json\n'+JSON.stringify(th,null,2)+'\n```\n';
+}
+/* profilo e aspetto arrivati dalla cartella */
+function fsApplyUI(u){
+  if(!u||typeof u!=='object')return;
+  const n=mergeUI(DEF_UI,u);if(JSON.stringify(n)===JSON.stringify(UI))return;
+  UI=n;try{localStorage.setItem(UIKEY,JSON.stringify(UI))}catch(e){}
+  try{applyUI()}catch(e){}try{if(settingsOpen())renderSettings()}catch(e){}
+}
 function fsMd(w){
   let head,body;
   if(w.kind==='page'){const p=w.page;head=fsFront({title:p.title||'',id:p.id,icon:p.icon||''});body='# '+(p.title||'Senza titolo')+'\n\n'+blocksMd(p.blocks)}
@@ -8694,7 +8728,7 @@ function fsMd(w){
     if(OPT.fm)ps.slice(1).forEach(p=>{const v=r.v&&r.v[p.id];if(v!==''&&v!=null&&typeof v!=='object')fr[p.name]=v;else if(Array.isArray(v)&&v.length&&typeof v[0]!=='object')fr[p.name]=v.join(', ')});
     head=fsFront(fr);body='# '+(title||'Senza titolo')+'\n\n'+blocksMd(r.blocks)}
   else if(w.kind==='db'){head=fsFront({title:w.db.name||'',id:w.db.id});body='# '+(w.db.name||'Database')+'\n\n'+(w.db.props||[]).map(p=>'- '+p.name+' ('+p.type+')').join('\n')+'\n'}
-  else{head=fsFront({title:'Impostazioni condivise'});body='# Impostazioni condivise\n\nHome, collaboratori, tag e modelli. Non modificare a mano.\n'}
+  else{head=fsFront({title:'Impostazioni condivise'});body='# Impostazioni condivise\n\nHome, collaboratori, tag e modelli, profilo e aspetto. Non modificare a mano.\n'+fsUiMd(w.ui)}
   return head+body;
 }
 function fsText(w){const hb=fsMd(w);w.h=fsHash(hb);return hb+'\n<!-- dbv:'+JSON.stringify(w).replace(/--/g,'-\\u002d')+' -->\n'}
@@ -8843,7 +8877,7 @@ class PcFile{
   }
 }
 function pcAttach(c){
-  const pc={token:c.token,region:c.region||'eu',path:c.path||'/NotNotion',proxy:String(c.proxy||'').trim().replace(/\/+$/,''),ok:new Set()};
+  const pc={token:c.token,region:c.region||'eu',path:c.path||'/Scarabocchio',proxy:String(c.proxy||'').trim().replace(/\/+$/,''),ok:new Set()};
   FSX.dbx=FSX.gd=null;FSX.pc={token:pc.token,region:pc.region,path:pc.path,proxy:pc.proxy};
   FSX.h=new PcDir(pc,pc.path,'pCloud');FSX.name='pCloud · '+pc.path;
 }
@@ -8857,7 +8891,7 @@ async function pcLink(token,path,proxy){
   }
   if(!token)throw new PcErr('Incolla il token di accesso pCloud.');
   path='/'+String(path||'').split('/').map(x=>x.trim()).filter(Boolean).join('/');
-  if(path==='/')path='/NotNotion';
+  if(path==='/')path='/Scarabocchio';
   let reg=null;
   for(const r of ['eu','us']){
     try{await pcCall({token,region:r},'userinfo');reg=r;break}catch(e){if(e.name==='NetworkError')throw e}
@@ -8866,17 +8900,70 @@ async function pcLink(token,path,proxy){
   await pcCall({token,region:reg},'createfolderifnotexists',{path});
   return {token,region:reg,path,proxy};
 }
+
+/* ---- menu Sincronizzazione: stato e funzioni di supporto ---- */
+let wsDraft='';try{wsDraft=localStorage.getItem('nn_fs_ws')||''}catch(e){}
+FSX.sel='';
+const wsClean=t=>String(t||'').trim()?fsSafe(t):'';
+const wsPath=()=>'/'+(wsClean(wsDraft)||'Scarabocchio');
+function fsConn(){return FSX.pc?{k:'pCloud',p:FSX.pc.path}:FSX.dbx?{k:'Dropbox',p:FSX.dbx.path}:FSX.gd?{k:'Google Drive',p:FSX.gd.path}:FSX.h?{k:'Cartella locale',p:FSX.name}:null}
+function wsName(){const c=fsConn();if(!c)return wsClean(wsDraft);return c.k==='Cartella locale'?c.p:(String(c.p).split('/').filter(Boolean).pop()||'')}
+function cloudForm(k){
+  const inp=(id,t,ty)=>`<input type="${ty||'text'}" id="${id}" placeholder="${t}" autocomplete="off" spellcheck="false">`;
+  if(k==='pc')return `<div class="pcf">${inp('pcTok','Token di accesso pCloud','password')}${inp('pcProxy','Indirizzo proxy (https://…workers.dev) — facoltativo')}</div><div class="fsrow"><button type="button" class="sbtn" data-ui-act="fs-pc-link">Collega pCloud</button></div>`;
+  if(k==='dbx')return `<div class="pcf">${inp('dbxKey','Chiave dell’app Dropbox')}${inp('dbxTok','oppure token di accesso','password')}</div><div class="fsrow"><button type="button" class="sbtn" data-ui-act="fs-dbx-link">Collega Dropbox</button></div>`;
+  if(k==='gd'){try{if(/^https?:$/.test(location.protocol))gdGis().catch(()=>{})}catch(e){}return `<div class="pcf">${inp('gdCid','ID client OAuth (…apps.googleusercontent.com)')}</div><div class="fsrow"><button type="button" class="sbtn" data-ui-act="fs-gd-link">Collega Google Drive</button></div>`}
+  return '';
+}
+function cloudInfo(k){
+  const web=/^https?:$/.test(location.protocol),o=esc(location.origin+location.pathname);
+  if(k==='gd')return ['Google Drive',`<p>Accesso con Google Identity Services. L’app vede solo i file che crea lei.</p><ol><li>Nella console Google Cloud crea un <b>ID client OAuth</b> di tipo «Applicazione web».</li><li>Abilita l’API Google Drive.</li><li>Aggiungi <b>${esc(location.origin)}</b> tra le origini JavaScript autorizzate.</li><li>Incolla l’ID client nel menu Sincronizzazione e premi «Collega Google Drive».</li></ol>${web?'':'<p><b>Nota:</b> serve aprire la pagina da un indirizzo https:// o http://localhost.</p>'}`];
+  if(k==='dbx')return ['Dropbox',web?`<ol><li>Crea un’app su dropbox.com/developers (accesso «App folder» o «Full Dropbox»).</li><li>Abilita i permessi files.content.read/write e files.metadata.read/write.</li><li>Aggiungi <b>${o}</b> tra gli URI di reindirizzamento.</li><li>Incolla la chiave dell’app: l’accesso si rinnova da solo.</li></ol>`:`<p>Questa pagina è aperta da un file locale: incolla un token di accesso generato nella console dell’app Dropbox (vale poche ore). Per l’accesso automatico apri la pagina da un indirizzo https:// o http://localhost.</p>`];
+  if(k==='pc')return ['pCloud',`<ol><li>Su my.pcloud.com → impostazioni sviluppatore / app OAuth, genera un <b>token di accesso</b> e incollalo nel menu.</li><li>Senza proxy pCloud è in <b>sola scrittura</b> (non permette di rileggere i file da una pagina web).</li><li>Con un proxy (indirizzo https://…workers.dev) la sincronizzazione va nei due sensi.</li></ol>`];
+  return ['Cloud','<p>Scegli un servizio.</p>'];
+}
+function fsInfo(k){
+  const [t,h]=cloudInfo(k);
+  const old=document.getElementById('fsInfo');if(old)old.remove();
+  const d=document.createElement('div');d.id='fsInfo';d.className='fsinfo';
+  d.innerHTML=`<div class="fsinfo-b" role="dialog" aria-modal="true" aria-label="Come collegare ${esc(t)}"><button type="button" class="x fsinfo-x" aria-label="Chiudi">✕</button><h2>Collegare ${esc(t)}</h2>${h}<p class="hint2">Il token e le chiavi restano solo in questo browser. La cartella usata è quella del <b>Nome Workspace</b>.</p></div>`;
+  d.addEventListener('click',e=>{if(e.target===d||e.target.closest('.fsinfo-x'))d.remove()});
+  document.body.appendChild(d);
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const d=document.getElementById('fsInfo');if(d){d.remove();e.stopPropagation()}}},true);
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.id==='fsCloudSel'){FSX.sel=t.value;renderSettings()}});
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.id==='fsWs'){wsDraft=t.value;try{localStorage.setItem('nn_fs_ws',wsDraft)}catch(x){}}});
+/* esportazione .md leggibile (senza il blocco dati nascosto) */
+async function fsExport(){
+  const {want}=fsBuild(),clean=t=>t.replace(/\n<!-- dbv:[\s\S]*-->\n$/,'\n');
+  const items=Object.values(want).map(w=>({path:w.path,text:clean(w.text)}));
+  if(!items.length){fsMsg('Non c’è nulla da esportare.');return}
+  if(typeof window.showDirectoryPicker==='function'){
+    try{
+      const root=await window.showDirectoryPicker({mode:'readwrite'});
+      for(const it of items){
+        const parts=it.path.split('/');let d=root;
+        for(const seg of parts.slice(0,-1))d=await d.getDirectoryHandle(seg,{create:true});
+        const f=await d.getFileHandle(parts[parts.length-1],{create:true}),w=await f.createWritable();await w.write(it.text);await w.close();
+      }
+      fsMsg('Esportati '+items.length+' file .md nella cartella «'+root.name+'».');return;
+    }catch(e){if(e&&e.name==='AbortError')return;if(!(e&&(e.name==='SecurityError'||/cross origin|sub ?frame/i.test(e.message||''))))throw e}
+  }
+  const all=items.map(it=>'<!-- file: '+it.path+' -->\n'+it.text).join('\n\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([all],{type:'text/markdown'}));a.download='Esportazione.md';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+  fsMsg('Esportazione scaricata come unico file .md ('+items.length+' pagine).');
+}
 function pcHTML(){
   const ic=ico('cloud');
   if(FSX.pc)return `<div class="syd"><span class="syi">${ic}</span><div class="syt"><b>pCloud</b><small>Collegato · cartella ${esc(FSX.pc.path)} (account ${FSX.pc.region==='us'?'USA':'Europa'}) · ${FSX.pc.proxy?'sincronizzazione nei due sensi (proxy)':'sola scrittura'}</small></div><button type="button" class="sbtn" data-ui-act="fs-import">Importa .md</button><button type="button" class="sbtn" data-ui-act="fs-unlink">Scollega</button></div>`;
   return `<div class="syd pcd"><span class="syi">${ic}</span><div class="syt"><b>pCloud</b><small>Salva i file .md in una cartella del tuo pCloud, senza installare nulla (senza proxy è solo scrittura, perché pCloud non permette di rileggere i file da una pagina web; con il proxy la sincronizzazione va nei due sensi). Incolla un token di accesso (my.pcloud.com → impostazioni sviluppatore / app OAuth) e scegli la cartella.</small>
-   <div class="pcf"><input type="password" id="pcTok" placeholder="Token di accesso pCloud" autocomplete="off" spellcheck="false"><input type="text" id="pcPath" placeholder="Cartella su pCloud" value="/NotNotion" spellcheck="false"><input type="url" id="pcProxy" style="flex:1 1 100%" placeholder="Indirizzo proxy (https://…workers.dev) — facoltativo: senza, pCloud è solo in scrittura" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div><button type="button" class="sbtn" data-ui-act="fs-pc-link">Collega pCloud</button></div>`;
+   <div class="pcf"><input type="password" id="pcTok" placeholder="Token di accesso pCloud" autocomplete="off" spellcheck="false"><input type="text" id="pcPath" placeholder="Cartella su pCloud" spellcheck="false"><input type="url" id="pcProxy" style="flex:1 1 100%" placeholder="Indirizzo proxy (https://…workers.dev) — facoltativo: senza, pCloud è solo in scrittura" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div><button type="button" class="sbtn" data-ui-act="fs-pc-link">Collega pCloud</button></div>`;
 }
 /* ---- Dropbox e Google Drive: stessi adattatori di pCloud (interfaccia delle cartelle del browser) ---- */
 class CloudErr extends Error{constructor(m,n){super(m);this.name=n||'CloudError'}}
 const cloudWait=ms=>new Promise(r=>setTimeout(r,ms));
 const cloudB64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-const cloudPath=p=>{p='/'+String(p||'').split('/').map(x=>x.trim()).filter(Boolean).join('/');return p==='/'?'/NotNotion':p};
+const cloudPath=p=>{p='/'+String(p||'').split('/').map(x=>x.trim()).filter(Boolean).join('/');return p==='/'?'/Scarabocchio':p};
 async function fsClearCloud(){for(const k of ['pc','dbx','gd','pcseen']){try{await fsIdb('del',0,k)}catch(e){}}}
 /* risposta del popup OAuth (la pagina di ritorno la scrive in localStorage, vedi lo script in testa al file) */
 async function cloudOAuthWait(state,win){
@@ -8959,7 +9046,7 @@ class DbxFile{
   }
 }
 function dbxAttach(c){
-  const d={key:c.key||'',refresh:c.refresh||'',token:c.token||'',exp:c.exp||0,path:c.path||'/NotNotion',ok:new Set()};
+  const d={key:c.key||'',refresh:c.refresh||'',token:c.token||'',exp:c.exp||0,path:c.path||'/Scarabocchio',ok:new Set()};
   FSX.pc=FSX.gd=null;FSX.dbx={path:d.path,oauth:!!d.refresh};
   FSX.h=new DbxDir(d,d.path,'Dropbox');FSX.name='Dropbox · '+d.path;
 }
@@ -8993,7 +9080,7 @@ function dbxHTML(){
   if(FSX.dbx)return `<div class="syd"><span class="syi">${ic}</span><div class="syt"><b>Dropbox</b><small>Collegato · cartella ${esc(FSX.dbx.path)}${FSX.dbx.oauth?'':' (token manuale: scade dopo qualche ora)'}</small></div><button type="button" class="sbtn" data-ui-act="fs-import">Importa .md</button><button type="button" class="sbtn" data-ui-act="fs-unlink">Scollega</button></div>`;
   const web=/^https?:$/.test(location.protocol);
   return `<div class="syd pcd"><span class="syi">${ic}</span><div class="syt"><b>Dropbox</b><small>${web?`Crea un’app su dropbox.com/developers (accesso «App folder» o «Full Dropbox», permessi files.content.read/write e files.metadata.read/write), aggiungi <b>${esc(location.origin+location.pathname)}</b> tra gli URI di reindirizzamento e incolla qui la chiave dell’app: l’accesso si rinnova da solo.`:'Questa pagina è aperta da un file locale: incolla un token di accesso generato nella console dell’app Dropbox (vale poche ore). Per l’accesso automatico apri la pagina da un indirizzo https:// o http://localhost.'}</small>
-   <div class="pcf"><input type="text" id="dbxKey" placeholder="Chiave dell’app Dropbox" autocomplete="off" spellcheck="false"><input type="password" id="dbxTok" placeholder="oppure token di accesso" autocomplete="off" spellcheck="false"><input type="text" id="dbxPath" placeholder="Cartella su Dropbox" value="/NotNotion" spellcheck="false"></div></div><button type="button" class="sbtn" data-ui-act="fs-dbx-link">Collega Dropbox</button></div>`;
+   <div class="pcf"><input type="text" id="dbxKey" placeholder="Chiave dell’app Dropbox" autocomplete="off" spellcheck="false"><input type="password" id="dbxTok" placeholder="oppure token di accesso" autocomplete="off" spellcheck="false"><input type="text" id="dbxPath" placeholder="Cartella su Dropbox" spellcheck="false"></div></div><button type="button" class="sbtn" data-ui-act="fs-dbx-link">Collega Dropbox</button></div>`;
 }
 /* ======== Google Drive ========
    Accesso con Google Identity Services (scope drive.file: l’app vede solo i file che crea lei). Serve un ID client OAuth di tipo «Applicazione web»
@@ -9101,7 +9188,7 @@ class GdFile{
   }
 }
 function gdAttach(c){
-  const g={clientId:c.clientId,path:c.path||'/NotNotion',token:c.token||'',exp:c.exp||0,dirs:new Map(),pend:null};
+  const g={clientId:c.clientId,path:c.path||'/Scarabocchio',token:c.token||'',exp:c.exp||0,dirs:new Map(),pend:null};
   FSX.pc=FSX.dbx=null;FSX.gd={clientId:g.clientId,path:g.path};
   FSX.h=new GdDir(g,null,g.path,'Google Drive',g.path.split('/').filter(Boolean));FSX.name='Google Drive · '+g.path;
 }
@@ -9119,13 +9206,13 @@ function gdHTML(){
   if(FSX.gd)return `<div class="syd"><span class="syi">${ic}</span><div class="syt"><b>Google Drive</b><small>Collegato · cartella ${esc(FSX.gd.path)}</small></div><button type="button" class="sbtn" data-ui-act="fs-import">Importa .md</button><button type="button" class="sbtn" data-ui-act="fs-unlink">Scollega</button></div>`;
   try{if(/^https?:$/.test(location.protocol))gdGis().catch(()=>{})}catch(e){}
   return `<div class="syd pcd"><span class="syi">${ic}</span><div class="syt"><b>Google Drive</b><small>Nella console Google Cloud crea un ID client OAuth «Applicazione web», abilita l’API Google Drive e aggiungi <b>${esc(location.origin)}</b> tra le origini JavaScript autorizzate. L’app vede solo i file che crea lei.${/^https?:$/.test(location.protocol)?'':' Serve aprire la pagina da un indirizzo https:// o http://localhost.'}</small>
-   <div class="pcf"><input type="text" id="gdCid" placeholder="ID client OAuth (…apps.googleusercontent.com)" autocomplete="off" spellcheck="false"><input type="text" id="gdPath" placeholder="Cartella su Drive" value="/NotNotion" spellcheck="false"></div></div><button type="button" class="sbtn" data-ui-act="fs-gd-link">Collega Google Drive</button></div>`;
+   <div class="pcf"><input type="text" id="gdCid" placeholder="ID client OAuth (…apps.googleusercontent.com)" autocomplete="off" spellcheck="false"><input type="text" id="gdPath" placeholder="Cartella su Drive" spellcheck="false"></div></div><button type="button" class="sbtn" data-ui-act="fs-gd-link">Collega Google Drive</button></div>`;
 }
 /* file .md già presenti nella cartella: diventano pagine, con le cartelle come pagine padre; gli originali vanno in _importati/ */
 function fsPlain(sc){
   const att=new Set(Object.values(FSX.floc));
   Object.values(sc.F).forEach(r=>{const o=r.obj;if(!o.files)return;const dir=o.kind==='row'?fsDirOf(r.path)+'Allegati/':fsDirOf(r.path);Object.values(o.files).forEach(n=>att.add(dir+n))});
-  return (sc.plain||[]).filter(p=>!att.has(p.path)&&!/(^|\/)Allegati\//.test(p.path)&&!/^(Database)\//.test(p.path)&&!/(^|\/)_importati\//.test(p.path));
+  return (sc.plain||[]).filter(p=>!att.has(p.path)&&!/(^|\/)Allegati\//.test(p.path)&&!/^(Database)\//.test(p.path)&&!/(^|\/)_importati\//.test(p.path)&&p.path!=='_radice.md');
 }
 function fsImportPlain(list){
   const empty=p=>!p.blocks||p.blocks.every(b=>!(b.text||'').trim()&&!b.kids);
@@ -9208,7 +9295,7 @@ function fsBuild(){
     return m;
   };
   const rootO={};Object.keys(ROOT).forEach(k=>{if(!FS_LOCAL.includes(k))rootO[k]=ROOT[k]});
-  want.root={path:'_radice.md',text:fsText({dbv:FS_VER,kind:'root',root:rootO})};
+  want.root={path:'_radice.md',text:fsText({dbv:FS_VER,kind:'root',root:rootO,ui:structuredClone(UI)})};
   pages.forEach((p,i)=>{const dir=pdir[p.id],m=place(p.blocks,dir);want['p:'+p.id]={path:dir+fsLast(dir)+'.md',text:fsText({dbv:FS_VER,kind:'page',o:i,files:m,page:p})}});
   const dtk=new Set();
   Object.keys(ROOT.dbs).forEach((id,i)=>{
@@ -9282,6 +9369,7 @@ function fsLoadAll(sc){
   if(!Object.keys(o.dbs).length)o.dbs=seedRoot().dbs;
   fixRoot(o);
   Object.keys(ROOT).forEach(k=>delete ROOT[k]);Object.assign(ROOT,o);
+  fsApplyUI(F.root.obj.ui);
   FSX.base={};
   Object.values(F).forEach(r=>{FSX.base[r.id]={path:r.path,text:r.text};fsNote(r,sc.fileSet)});
   fsAfterApply();
@@ -9294,7 +9382,7 @@ function fsAfterApply(){
 /* applica le sole modifiche arrivate dalla cartella */
 function fsApply(sc,adopt,del){
   const F=sc.F,idsOf=(l,c)=>l.filter(i=>i.startsWith(c+':')).map(i=>i.slice(c.length+1));
-  if(adopt.includes('root')){const r=F.root.obj.root;Object.keys(ROOT).forEach(k=>{if(!FS_LOCAL.includes(k)&&!(k in r))delete ROOT[k]});Object.assign(ROOT,r)}
+  if(adopt.includes('root')){const r=F.root.obj.root;Object.keys(ROOT).forEach(k=>{if(!FS_LOCAL.includes(k)&&!(k in r))delete ROOT[k]});Object.assign(ROOT,r);fsApplyUI(F.root.obj.ui)}
   const pg=new Map(ROOT.pages.map(p=>[p.id,p])),po={};ROOT.pages.forEach((p,i)=>po[p.id]=i);
   adopt.filter(i=>i.startsWith('p:')).forEach(i=>{const o=F[i].obj;pg.set(o.page.id,o.page);po[o.page.id]=o.o});
   idsOf(del,'p').forEach(i=>pg.delete(i));
@@ -9485,16 +9573,31 @@ document.addEventListener('click',async e=>{
 });
 async function fsAct(a,el){
   try{
+    if(/^fs-(pc|dbx|gd)-link$/.test(a)&&!wsClean(wsDraft)){fsMsg('Scrivi prima il nome del Workspace: sarà il nome della cartella.');renderSettings();return}
+    if(a==='fs-tab'){FSX.sel=el.dataset.k;renderSettings();return}
+    if(a==='fs-info'){if(el.dataset.k)fsInfo(el.dataset.k);return}
+    if(a==='fs-export'){await fsExport();return}
+    if(a==='fs-ws-change'){
+      const c=FSX.pc||FSX.dbx||FSX.gd;
+      if(!c){await fsAct('fs-link',el);return}
+      const n=wsClean(prompt('Nuovo nome del workspace (cartella sul cloud). Il token resta collegato.',wsName()));
+      if(!n)return;
+      if(SYNC.auto)await fsDetach();
+      c.path='/'+n;wsDraft=n;try{localStorage.setItem('nn_fs_ws',n)}catch(e){}
+      try{if(FSX.pc){pcAttach(c);await fsIdb('put',c,'pc')}else if(FSX.dbx){dbxAttach(c);await fsIdb('put',dbxSave(c),'dbx')}else{gdAttach(c);await fsIdb('put',c,'gd')}}catch(e){}
+      fsMsg('Workspace cambiato: cartella '+c.path+'. Attiva la sincronizzazione automatica per usarla.');renderSettings();return;
+    }
     if(a==='fs-link'){
       if(typeof window.showDirectoryPicker!=='function'){fsMsg('Questo browser non permette di collegare una cartella (serve Chrome o Edge). Puoi comunque usare “Importa file .md”.');renderSettings();return}
-      const h=await window.showDirectoryPicker({mode:'readwrite'});
+      let h=await window.showDirectoryPicker({mode:'readwrite'});
+      const wn=wsClean(wsDraft);if(wn&&!FSX.h)h=await h.getDirectoryHandle(wn,{create:true});
       if(SYNC.auto)await fsDetach();
       FSX.h=h;FSX.name=h.name;FSX.pc=FSX.dbx=FSX.gd=null;try{await fsIdb('put',h);await fsClearCloud()}catch(e){}
       fsMsg('Cartella “'+h.name+'” collegata. Attiva la sincronizzazione automatica per usarla.');renderSettings();return;
     }
     if(a==='fs-unlink'){if(SYNC.auto)await fsDetach();FSX.h=null;FSX.pc=FSX.dbx=FSX.gd=null;FSX.name='';try{await fsIdb('del');await fsClearCloud()}catch(e){}fsMsg('Cartella scollegata.');renderSettings();return}
     if(a==='fs-pc-link'){
-      const tk=($('pcTok')||{}).value,pp=($('pcPath')||{}).value;
+      const tk=($('pcTok')||{}).value,pp=wsPath();
       fsMsg('Collegamento a pCloud…');
       const c=await pcLink(tk,pp,($('pcProxy')||{}).value);
       if(SYNC.auto)await fsDetach();
@@ -9510,14 +9613,14 @@ async function fsAct(a,el){
     }
     if(a==='fs-dbx-link'){
       fsMsg('Collegamento a Dropbox…');
-      const c=await dbxLink({key:($('dbxKey')||{}).value,token:($('dbxTok')||{}).value,path:($('dbxPath')||{}).value});
+      const c=await dbxLink({key:($('dbxKey')||{}).value,token:($('dbxTok')||{}).value,path:wsPath()});
       if(SYNC.auto)await fsDetach();
       dbxAttach(c);try{await fsClearCloud();await fsIdb('put',dbxSave(c),'dbx');await fsIdb('del')}catch(e){}
       fsMsg('Dropbox collegato (cartella '+c.path+'). Attiva la sincronizzazione automatica per usarla.');renderSettings();return;
     }
     if(a==='fs-gd-link'){
       fsMsg('Collegamento a Google Drive…');
-      const c=await gdLink({clientId:($('gdCid')||{}).value,path:($('gdPath')||{}).value});
+      const c=await gdLink({clientId:($('gdCid')||{}).value,path:wsPath()});
       if(SYNC.auto)await fsDetach();
       gdAttach(c);try{await fsClearCloud();await fsIdb('put',c,'gd');await fsIdb('del')}catch(e){}
       fsMsg('Google Drive collegato (cartella '+c.path+'). Attiva la sincronizzazione automatica per usarla.');renderSettings();return;
