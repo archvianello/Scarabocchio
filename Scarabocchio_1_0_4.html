@@ -1511,7 +1511,7 @@ body:has(#gs) .pop{z-index:120}
    <section class="sbs" id="sbfav" hidden><h6>Preferiti</h6><div class="sbfl" role="tree" aria-label="Preferiti"></div></section>
    <section class="sbs"><div class="sbst"><h6>Pagine</h6><button type="button" data-sb="newroot" aria-label="Nuova pagina"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-add"/></svg></button></div><div id="sbtree" role="tree" aria-label="Pagine"></div></section>
   </div>
-  <div class="sbfoot"><a class="tbi sbgear" href="#impostazioni" aria-label="Impostazioni" title="Impostazioni"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-gear"/></svg></a></div>
+  <div class="sbfoot"><a class="tbi sbgear" href="#impostazioni" aria-label="Impostazioni" title="Impostazioni"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-gear"/></svg></a><button type="button" class="tbi sbgear sbtrash" id="sbtrash" aria-label="Cestino" title="Cestino"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-sys-delete"/></svg></button></div>
   <div class="sbresize" role="separator" aria-orientation="vertical" aria-label="Larghezza della barra laterale"></div>
  </aside>
  <aside id="inboxp" class="inbp" aria-label="Inbox" hidden></aside>
@@ -2550,6 +2550,7 @@ function fixRoot(o){
   o.pages.forEach(p=>{if(p.parent&&!ids.has(p.parent))p.parent=null});
   fixHome(o);if(o.cur==='home'&&!o.home.enabled)o.cur=o.pages[0].id;if(o.cur==='graph'&&!o.gp.enabled)o.cur=o.pages[0].id;if(o.cur!=='home'&&o.cur!=='graph'&&!ids.has(o.cur))o.cur=o.pages[0].id;
   o.sb=o.sb&&typeof o.sb==='object'?o.sb:{};
+  o.trash=(Array.isArray(o.trash)?o.trash:[]).filter(x=>x&&typeof x==='object'&&typeof x.id==='string'&&['page','db','row'].includes(x.kind)&&typeof x.at==='number').map(x=>{x.pages=Array.isArray(x.pages)?x.pages:[];x.dbs=x.dbs&&typeof x.dbs==='object'?x.dbs:{};return x});
   o.sb.w=Math.max(200,Math.min(420,Number(o.sb.w)||264));o.sb.closed=!!o.sb.closed;
   const _pn=x=>[x.first,x.last].map(q=>String(q||'').trim()).filter(Boolean).join(' ')||'Collaboratore';
   o.ptags=(Array.isArray(o.ptags)?o.ptags:[]).filter(x=>x&&typeof x==='object'&&typeof x.id==='string').map(x=>({id:x.id,name:String(x.name||'').slice(0,40),color:ICOL_SLOTS.includes(x.color)?x.color:'blue'}));
@@ -5157,6 +5158,8 @@ function addRow(pre){
   return r;
 }
 function deleteRow(id){if((S.templates||[]).some(t=>t.id===id)){S.templates=S.templates.filter(t=>t.id!==id);if(S.defaultTpl===id)S.defaultTpl=null;save();closePanel();return}
+  {const rr=S.rows.find(r=>r.id===id);if(rr){const rd=ROOT.dbs[rootOf(S)]||S,tp=rd.props&&rd.props[0];
+    trashAdd({id:'tr_'+uid(),kind:'row',title:tp&&rr.v?String(rr.v[tp.id]||''):'',icon:'',at:Date.now(),by:acctId(),db:rootOf(S),dbName:rd.name||'',row:structuredClone(rr),pages:[],dbs:{}})}}
   S.rows=S.rows.filter(r=>r.id!==id);relPurge(rootOf(S),id);save();closePanel();renderInstances(S.id);Object.values(ROOT.dbs).forEach(d=>{if(!d.src&&d.id!==rootOf(S)&&(d.props||[]).some(q=>q.type==='relation'&&q.rdb===rootOf(S)))renderInstances(d.id)});if(typeof renderSidebar==='function')renderSidebar()}
 
 /* ---------- pannello riga ---------- */
@@ -8681,9 +8684,10 @@ function stripDbBlocks(ids){
 function purgeDb(id,seen,acc){
   if(seen.has(id))return;seen.add(id);
   const d=ROOT.dbs[id];if(!d||dbRefs(id)>0)return;
-  if(d.src){delete ROOT.dbs[id];return}                       /* vista collegata: i dati restano nell'originale */
+  if(d.src){if(trashCtx)trashCtx.dbs[id]=structuredClone(d);delete ROOT.dbs[id];return}                       /* vista collegata: i dati restano nell'originale */
   const rows=(d.rows||[]).slice(),tpls=(d.templates||[]).slice();
   const links=Object.keys(ROOT.dbs).filter(k=>ROOT.dbs[k]&&ROOT.dbs[k].src===id);
+  if(trashCtx){trashCtx.dbs[id]=structuredClone(d);links.forEach(k=>{trashCtx.dbs[k]=structuredClone(ROOT.dbs[k])})}
   delete ROOT.dbs[id];                                          /* da qui in poi le sue righe non contano più come riferimenti */
   rows.forEach(r=>relPurge(id,r.id));                           /* toglie le righe dalle relazioni degli altri database */
   acc.rows+=rows.length;acc.dbs++;
@@ -8692,10 +8696,15 @@ function purgeDb(id,seen,acc){
   rows.concat(tpls).forEach(r=>eachBlock(r.blocks,b=>{if(isDbBlk(b))nested.add(b.db)}));
   nested.forEach(k=>purgeDb(k,seen,acc));                       /* database dentro le pagine eliminate */
 }
+/* Cestino: purgeDb copia in trashCtx i database che sta per eliminare, così non si perdono dati */
+let trashCtx=null;
 function dropDbsOf(blocks){
+  const own=!trashCtx,ctx=own?{id:'tr_'+uid(),kind:'db',title:'',icon:'',at:Date.now(),by:acctId(),pages:[],dbs:{}}:null;
+  if(own)trashCtx=ctx;
   const acc={rows:0,dbs:0,links:0},seen=new Set(),ids=new Set();
-  eachBlock(blocks,b=>{if(isDbBlk(b))ids.add(b.db)});
-  ids.forEach(k=>purgeDb(k,seen,acc));
+  try{eachBlock(blocks,b=>{if(isDbBlk(b))ids.add(b.db)});ids.forEach(k=>purgeDb(k,seen,acc))}finally{if(own)trashCtx=null}
+  if(own){const roots=[...ids].filter(k=>ctx.dbs[k]&&!ctx.dbs[k].src);
+    if(roots.length){ctx.roots=roots;ctx.title=roots.length===1?(ctx.dbs[roots[0]].name||'Database senza titolo'):roots.length+' database';trashAdd(ctx)}}
   if(acc.dbs||acc.links){
     try{if(PD&&!ROOT.dbs[PD.id])closePanel()}catch(e){}
     try{renderSidebar()}catch(e){}
@@ -9588,9 +9597,11 @@ function deletePage(id){
   const p=pageById(id);if(!p||(isCollab()&&p.tplFor))return;
   const gone=new Set([id,...descIds(id)]);
   const par=p.parent&&!gone.has(p.parent)?p.parent:null;
-  const goneBlocks=ROOT.pages.filter(x=>gone.has(x.id)).flatMap(x=>x.blocks||[]);
+  const gonePages=ROOT.pages.filter(x=>gone.has(x.id)),goneBlocks=gonePages.flatMap(x=>x.blocks||[]);
+  const ent={id:'tr_'+uid(),kind:'page',title:p.title||'',icon:p.icon||'',iconColor:p.iconColor||'',at:Date.now(),by:acctId(),from:par&&pageById(par)?(pageById(par).title||'Senza titolo'):'',root:id,pages:structuredClone(gonePages),dbs:{}};
   ROOT.pages=ROOT.pages.filter(x=>!gone.has(x.id));
-  dropDbsOf(goneBlocks);
+  trashCtx=ent;try{dropDbsOf(goneBlocks)}finally{trashCtx=null}
+  trashAdd(ent);
   if(gone.has(ROOT.cur)){const next=(par&&pageById(par))||ROOT.pages[0];ROOT.cur=next.id}
   save();renderPage();
 }
@@ -9834,6 +9845,79 @@ document.addEventListener('keydown',e=>{
   else if((e.key==='ArrowDown'||e.key==='ArrowUp')){e.preventDefault();if(!open){ddOpen(d);return}const n=Math.max(0,Math.min(items.length-1,i+(e.key==='ArrowDown'?1:-1)));items[n].focus({preventScroll:true});ddShow(d.querySelector('.ddl'),items[n])}
   else if((e.key==='Enter'||e.key===' ')&&i>=0){e.preventDefault();items[i].click()}
 },true);
+/* ---------- Cestino ----------
+   Pagine, database (anche inline) e righe di database eliminati finiscono in ROOT.trash. Con la sincronizzazione attiva
+   ogni elemento è un .md in «Trash/» nella cartella dei file (con gli allegati). Dopo 30 giorni vengono eliminati anche lì.
+   I blocchi normali non passano dal cestino. */
+const TRASH_DAYS=30,TRASH_MS=TRASH_DAYS*864e5;
+let trQ='',trType='all',trArm=null;
+function trashAdd(e){if(!Array.isArray(ROOT.trash))ROOT.trash=[];ROOT.trash.push(e)}
+function trashDrop(t){if(SYNC.auto)return;try{fsFids(t,[]).forEach(f=>{try{Promise.resolve(FDB.del(f.fid)).catch(()=>{})}catch(e){}})}catch(e){}}
+function trashPurgeOld(){
+  if(!Array.isArray(ROOT.trash)||!ROOT.trash.length)return false;
+  if(SYNC.auto&&!FSX.ready)return false;
+  const lim=Date.now()-TRASH_MS,keep=ROOT.trash.filter(t=>t.at>=lim);
+  if(keep.length===ROOT.trash.length)return false;
+  ROOT.trash.filter(t=>t.at<lim).forEach(trashDrop);ROOT.trash=keep;save();return true;
+}
+function trashRestore(id){
+  const L=ROOT.trash||[],t=L.find(x=>x.id===id);if(!t)return false;
+  if(t.kind==='row'){
+    const d=ROOT.dbs[t.db];
+    if(!d||d.src){toast('Il database di questa pagina non esiste più: ripristina prima il database');return false}
+    if(!(d.rows||[]).some(r=>r.id===t.row.id))d.rows.push(structuredClone(t.row));
+  }else{
+    Object.entries(t.dbs||{}).forEach(([k,d])=>{if(!ROOT.dbs[k])ROOT.dbs[k]=structuredClone(d)});
+    Object.keys(ROOT.dbs).forEach(k=>{const d=ROOT.dbs[k];if(d&&d.src&&!ROOT.dbs[d.src])delete ROOT.dbs[k]});
+    if(t.kind==='page'){
+      const have=new Set(ROOT.pages.map(p=>p.id)),ps=structuredClone(t.pages).filter(p=>!have.has(p.id)),mine=new Set(ps.map(p=>p.id));
+      ps.forEach(p=>{if(p.parent&&!have.has(p.parent)&&!mine.has(p.parent))p.parent=null});
+      ps.forEach(p=>ROOT.pages.push(p));
+      const miss=new Set();ps.forEach(p=>eachBlock(p.blocks,b=>{if(isDbBlk(b)&&!ROOT.dbs[b.db])miss.add(b.db)}));
+      if(miss.size)stripDbBlocks(miss);
+    }else{
+      (t.roots||[]).forEach(k=>{const d=ROOT.dbs[k];if(!d||d.src)return;
+        if(dbRefs(k)===0)ROOT.pages.push({id:'pg_'+uid(),title:d.name||'',icon:'',parent:null,open:true,fav:false,by:acctId(),blocks:[{id:uid(),type:'database',db:k,text:'',checked:false},B('text','')]})});
+    }
+  }
+  ROOT.trash=L.filter(x=>x.id!==id);save();
+  try{renderSidebar()}catch(e){}try{renderPage(true)}catch(e){}
+  toast('«'+(t.title||'Senza titolo')+'» ripristinato');return true;
+}
+function trashDestroy(id){const t=(ROOT.trash||[]).find(x=>x.id===id);if(!t)return;trashDrop(t);ROOT.trash=ROOT.trash.filter(x=>x.id!==id);save()}
+const trDate=ts=>new Date(ts).toLocaleDateString('it-IT',{day:'numeric',month:'short'});
+function trashList(){
+  const q=trQ.trim().toLowerCase(),now=Date.now();
+  const L=(ROOT.trash||[]).slice().sort((a,b)=>b.at-a.at).filter(t=>(trType==='all'||(trType==='db'?t.kind==='db':t.kind!=='db'))&&(!q||(t.title||'Senza titolo').toLowerCase().includes(q)));
+  if(!L.length)return `<p class="trempty">${(ROOT.trash||[]).length?'Nessun risultato':'Il cestino è vuoto'}</p>`;
+  return L.map(t=>{
+    const left=Math.max(0,Math.ceil((t.at+TRASH_MS-now)/864e5)),arm=trArm===t.id;
+    const sub=(t.kind==='db'?'Database':t.kind==='row'?'Pagina di «'+(t.dbName||'database')+'»':'Pagina'+(t.from?' in «'+t.from+'»':''))+' · '+trDate(t.at)+' · '+(left===1?'ancora 1 giorno':'ancora '+left+' giorni');
+    const ic=t.kind==='db'?ico('database'):ico(t.icon&&ICONS[t.icon]?t.icon:'document');
+    return `<div class="tri"><span class="tric">${ic}</span><span class="trt"><b>${esc(t.title||'Senza titolo')}</b><small>${esc(sub)}</small></span>`+
+      `<button type="button" class="tbi" data-p="trres" data-id="${esc(t.id)}" aria-label="Ripristina" title="Ripristina">${ico('undo')}</button>`+
+      `<button type="button" class="tbi${arm?' arm':''}" data-p="trdel" data-id="${esc(t.id)}" aria-label="${arm?'Clicca ancora per eliminare definitivamente':'Elimina definitivamente'}" title="${arm?'Clicca ancora per eliminare definitivamente':'Elimina definitivamente'}">${ico('delete')}</button></div>`}).join('');
+}
+function trashOpen(anchor){
+  trashPurgeOld();trArm=null;
+  popup(anchor,{width:'420px',cls:'trashpop',
+    build:()=>`<div class="trh"><div class="ipsi">${ico('search')}<input type="text" data-pi="trq" placeholder="Cerca nel cestino" value="${esc(trQ)}" aria-label="Cerca nel cestino" autocomplete="off"></div>`+
+      `<select data-pc="trtype" aria-label="Tipo"><option value="all"${trType==='all'?' selected':''}>Tutto</option><option value="page"${trType==='page'?' selected':''}>Pagine</option><option value="db"${trType==='db'?' selected':''}>Database</option></select></div>`+
+      `<div class="trl">${trashList()}</div><div class="trf">Dopo ${TRASH_DAYS} giorni gli elementi vengono eliminati definitivamente, anche dalla cartella dei file .md.</div>`,
+    click:(a,el,d)=>{
+      const lst=()=>{const l=d.querySelector('.trl');if(l)l.innerHTML=trashList()};
+      if(a==='trres'){trArm=null;trashRestore(el.dataset.id);lst()}
+      else if(a==='trdel'){const id=el.dataset.id;
+        if(trArm!==id){trArm=id;lst();setTimeout(()=>{if(trArm===id){trArm=null;if(d.isConnected)lst()}},4000);return}
+        trArm=null;trashDestroy(id);lst()}
+    },
+    input:(k,t,d)=>{if(k==='trq'){trQ=t.value;trArm=null;const l=d.querySelector('.trl');if(l)l.innerHTML=trashList()}},
+    change:(k,t,d)=>{if(k==='trtype'){trType=t.value;trArm=null;const l=d.querySelector('.trl');if(l)l.innerHTML=trashList()}}});
+}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#sbtrash');if(b){e.preventDefault();trashOpen(b)}});
+setInterval(()=>{try{trashPurgeOld()}catch(e){}},30*60*1000);
+setTimeout(()=>{try{trashPurgeOld()}catch(e){}},6000);
+
 /* Elenco a discesa unico: ogni <select> nativo (tag, filtri, automazioni, formule…) apre lo stesso elenco
    personalizzato delle impostazioni (.ddl). Il <select> resta nel DOM: gli cambiamo valore e lanciamo input/change,
    così tutti i gestori esistenti continuano a funzionare. L'elenco è fixed sul body, quindi non viene tagliato
@@ -10009,7 +10093,7 @@ function refreshJson(){const j=$('themeJson');if(j&&document.activeElement!==j)j
 const FSX={pc:null,dbx:null,gd:null,lastScan:0,h:null,name:'',msg:'',busy:false,again:false,ready:false,first:false,base:{},fmap:{},floc:{},mem:new Map(),seen:{},st:'',hp:null,okVer:-1,t:0,typingSince:0};
 /* opzioni della sincronizzazione (valgono per questo browser): proprietà nell'intestazione dei file, importazione dei .md nuovi */
 const OPT=(()=>{let o={};try{o=JSON.parse(localStorage.getItem('nn_fs_opt')||'{}')||{}}catch(e){}return {fm:o.fm!==false,imp:o.imp!==false}})();
-const FS_VER=1,FS_LOCAL=['pages','dbs','cur','sb','acct'];
+const FS_VER=1,FS_LOCAL=['pages','dbs','cur','sb','acct','trash'];
 const fsIdb=(m,v,k)=>new Promise((res,rej)=>{k=k||'dir';const r=indexedDB.open('nn_fs',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>{const t=r.result.transaction('k',m==='get'?'readonly':'readwrite'),s=t.objectStore('k'),q=m==='get'?s.get(k):m==='put'?s.put(v,k):s.delete(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)};r.onerror=()=>rej(r.error)});
 async function fsLoad(){try{const h=await fsIdb('get');if(h){FSX.h=h;FSX.name=h.name;FSX.pc=FSX.dbx=FSX.gd=null}else{const c=await fsIdb('get',0,'pc');if(c&&c.token)pcAttach(c);else{const d=await fsIdb('get',0,'dbx');if(d&&(d.token||d.refresh))dbxAttach(d);else{const g=await fsIdb('get',0,'gd');if(g&&g.clientId)gdAttach(g)}}}}catch(e){}if(settingsOpen())renderSettings()}
 const fsMsg=t=>{FSX.msg=t;const m=$('fsMsg');if(m)m.textContent=t};
@@ -10105,6 +10189,10 @@ function fsMd(w){
     const d=ROOT.dbs[w.db],ps=(d&&d.props)||[],tp=ps[0],r=w.row,title=tp&&r.v?String(r.v[tp.id]||''):'',fr={title,id:r.id};
     if(OPT.fm)ps.slice(1).forEach(p=>{const v=r.v&&r.v[p.id];if(v!==''&&v!=null&&typeof v!=='object')fr[p.name]=v;else if(Array.isArray(v)&&v.length&&typeof v[0]!=='object')fr[p.name]=v.join(', ')});
     head=fsFront(fr);body='# '+(title||'Senza titolo')+'\n\n'+blocksMd(r.blocks)}
+  else if(w.kind==='trash'){const t=w.trash,rp=(t.pages||[]).find(x=>x.id===t.root)||(t.pages||[])[0];
+    head=fsFront({title:t.title||'',id:t.id,tipo:t.kind==='page'?'pagina':t.kind==='db'?'database':'riga di database',eliminato:new Date(t.at).toISOString()});
+    let bd='';try{bd=t.kind==='page'&&rp?blocksMd(rp.blocks):t.kind==='row'&&t.row?blocksMd(t.row.blocks):Object.values(t.dbs||{}).filter(d=>!d.src).map(d=>'## '+(d.name||'Database')+'\n\n'+(d.props||[]).map(q=>'- '+q.name+' ('+q.type+')').join('\n')+'\n').join('\n')}catch(e){}
+    body='# '+(t.title||'Senza titolo')+'\n\n> Nel cestino dal '+new Date(t.at).toLocaleDateString('it-IT')+'. Dopo 30 giorni viene eliminato anche da questa cartella.\n\n'+bd}
   else if(w.kind==='db'){head=fsFront({title:w.db.name||'',id:w.db.id});body='# '+(w.db.name||'Database')+'\n\n'+(w.db.props||[]).map(p=>'- '+p.name+' ('+p.type+')').join('\n')+'\n'}
   else{head=fsFront({title:'Impostazioni condivise'});body='# Impostazioni condivise\n\nHome, collaboratori, tag e modelli, profilo e aspetto. Non modificare a mano.\n'+fsUiMd(w.ui)}
   return head+body;
@@ -10688,6 +10776,11 @@ function fsBuild(){
       want[rid]={path:dir+seg+'.md',text:fsText({dbv:FS_VER,kind:'row',db:id,o:j,files:m,row:r})};
     });
   });
+  const ttk=new Set();
+  (ROOT.trash||[]).forEach(t=>{
+    const seg=fsName(t.title||'Senza titolo',ttk,prevSeg('t:'+t.id)),dir='Trash/'+seg+'/';dn[dir]=new Set([(seg+'.md').toLowerCase()]);
+    const m=place(t,dir);
+    want['t:'+t.id]={path:dir+seg+'.md',text:fsText({dbv:FS_VER,kind:'trash',o:t.at,files:m,trash:t})}});
   return {want,files};
 }
 /* legge la cartella: solo i file cambiati vengono riletti */
@@ -10705,7 +10798,7 @@ async function fsScan(){
   const walkU=async(dir,pre)=>{for await(const [n,h] of dir.entries()){if(n[0]==='.'||n[0]==='~'||nu>1000)continue;if(h.kind==='directory')await walkU(h,pre+n+'/');else if(/\.md$/i.test(n)){nu++;ents.push({path:pre+n,h})}}};
   for await(const [n,h] of FSX.h.entries()){
     if(n==='_radice.md'&&h.kind==='file')ents.push({path:n,h});
-    else if(h.kind==='directory'&&(n==='Pagine'||n==='Database'))await walk(h,n+'/');
+    else if(h.kind==='directory'&&(n==='Pagine'||n==='Database'||n==='Trash'))await walk(h,n+'/');
     else if(n[0]!=='.'&&n[0]!=='~'&&n!=='_importati'){
       /* file .md già presenti nella cartella (non creati dall'app): si importano come pagine */
       if(h.kind==='file'&&/\.md$/i.test(n)&&nu++<1000)ents.push({path:n,h});
@@ -10719,8 +10812,8 @@ async function fsScan(){
     if(s.text===null){fileSet[e.path]=s;continue}
     const o=fsUnmd(s.text);
     if(o===undefined){bad.add(e.path);continue}
-    if(o===null){fileSet[e.path]=s;plain.push({path:e.path,text:s.text});continue}
-    const id=o.kind==='root'?'root':o.kind==='page'&&o.page?'p:'+o.page.id:o.kind==='db'&&o.db?'d:'+o.db.id:o.kind==='row'&&o.row?'r:'+o.db+':'+o.row.id:null;
+    if(o===null){fileSet[e.path]=s;if(!e.path.startsWith('Trash/'))plain.push({path:e.path,text:s.text});continue}
+    const id=o.kind==='root'?'root':o.kind==='page'&&o.page?'p:'+o.page.id:o.kind==='db'&&o.db?'d:'+o.db.id:o.kind==='row'&&o.row?'r:'+o.db+':'+o.row.id:o.kind==='trash'&&o.trash?'t:'+o.trash.id:null;
     if(!id)continue;
     const rec={id,path:e.path,text:s.text,obj:o,lm:s.lm};
     if(!F[id]||rec.lm>F[id].lm)F[id]=rec;
@@ -10743,6 +10836,7 @@ function fsLoadAll(sc){
   by('db').sort((a,b)=>a.obj.o-b.obj.o).forEach(r=>{const d=Object.assign({},r.obj.db);if(!d.src)d.rows=[];o.dbs[d.id]=d});
   by('row').sort((a,b)=>a.obj.o-b.obj.o).forEach(r=>{const d=o.dbs[r.obj.db];if(d&&!d.src)d.rows.push(r.obj.row)});
   FS_LOCAL.forEach(k=>{if(k!=='pages'&&k!=='dbs'&&ROOT[k]!==undefined)o[k]=ROOT[k]});
+  o.trash=by('trash').sort((a,b)=>a.obj.o-b.obj.o).map(r=>r.obj.trash);
   if(!o.pages.length)o.pages=seedRoot().pages;
   if(!Object.keys(o.dbs).length)o.dbs=seedRoot().dbs;
   fixRoot(o);
@@ -10767,6 +10861,7 @@ function fsApply(sc,adopt,del){
   const ids=new Set(pg.keys());
   ROOT.pages=[...pg.values()].sort((a,b)=>(po[a.id]??1e9)-(po[b.id]??1e9));
   ROOT.pages.forEach(p=>{if(p.parent&&!ids.has(p.parent))p.parent=null});
+  {const tr=new Map((ROOT.trash||[]).map(t=>[t.id,t]));adopt.filter(i=>i.startsWith('t:')).forEach(i=>{const o=F[i].obj;if(o&&o.trash)tr.set(o.trash.id,o.trash)});idsOf(del,'t').forEach(i=>tr.delete(i));ROOT.trash=[...tr.values()].sort((a,b)=>a.at-b.at)}
   const dbs=ROOT.dbs;
   adopt.filter(i=>i.startsWith('d:')).forEach(i=>{const o=F[i].obj.db,old=dbs[o.id],nd=Object.assign({},o);if(!nd.src)nd.rows=old&&!old.src?old.rows:[];dbs[o.id]=nd.src?mkLink(nd,dbs):nd});
   idsOf(del,'d').forEach(i=>delete dbs[i]);
@@ -12446,6 +12541,21 @@ select:not([multiple]):not([size])[aria-expanded="true"]{background-image:url("d
 .preset.sv .tbi.arm{color:var(--danger)}
 @media(hover:none){.preset.sv .svact{opacity:1}}
 .thempty{margin:10px 0 0}
+/* 9. Cestino */
+.pop.trashpop{padding:0;overflow:hidden;display:flex;flex-direction:column;max-width:min(calc(94vw/var(--zm,1)),420px)}
+.trashpop .trh{display:flex;gap:8px;align-items:center;padding:10px 10px 6px}
+.trashpop .trh .ipsi{flex:1}
+.trashpop .trl{overflow:auto;flex:1;min-height:90px;padding:4px 6px}
+.trashpop .tri{display:flex;align-items:center;gap:8px;padding:6px 6px;border-radius:var(--radius)}
+.trashpop .tri:hover{background:var(--hover)}
+.trashpop .tric{flex:none;width:20px;display:grid;place-items:center;color:var(--muted)}
+.trashpop .trt{flex:1;min-width:0;display:flex;flex-direction:column}
+.trashpop .trt b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trashpop .trt small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trashpop .tri .tbi.arm{color:var(--danger)}
+.trashpop .trempty{color:var(--muted);text-align:center;margin:28px 12px}
+.trashpop .trf{border-top:1px solid var(--line);padding:8px 12px;font-size:12px;color:var(--muted)}
+.app[data-acct="collab"] .sbtrash{display:none}
 </style>
 
 </body></html>
