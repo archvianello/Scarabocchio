@@ -8032,7 +8032,7 @@ const homeTitle=()=>((ROOT.home&&ROOT.home.title)||'').trim()||'Home';
 const HCOL=['blue','green','orange','purple','pink','red','yellow','brown'];
 let HN={};
 function hDateProp(db,x){
-  const ds=db.props.filter(q=>q.type==='date');
+  const ds=db.props.filter(isDateP);
   return ds.find(q=>q.id===(x&&x.prop))||ds.find(q=>/scad|due|deadline/i.test(q.name))||ds[0]||null;
 }
 function homeEvents(){
@@ -8253,7 +8253,7 @@ document.addEventListener('change',e=>{
 function homeDbsPop(anchor){
   popup(anchor,{width:'310px',
     build:()=>'<h5>Database nel calendario</h5>'+Object.values(ROOT.dbs).filter(d=>!d.src).map(db=>{
-      const ds=db.props.filter(q=>q.type==='date'),x=ROOT.home.src.find(y=>y.db===db.id);
+      const ds=db.props.filter(isDateP),x=ROOT.home.src.find(y=>y.db===db.id);
       return `<button class="it ${x?'on':''}" data-p="tog" data-id="${db.id}"${ds.length?'':' disabled'}><span class="ti">${ico('database')}</span>${esc(db.name||'Database')}${ds.length?'':' <small>(nessuna data)</small>'}${x?'<span class="ck">✓</span>':''}</button>`+
         (x&&ds.length>1?`<div class="hsub">Data: <select data-pc="prop" data-id="${db.id}" aria-label="Proprietà data di ${esc(db.name||'Database')}">${ds.map(q=>opt(q.id,q.name,hDateProp(db,x).id===q.id)).join('')}</select></div>`:'');
     }).join(''),
