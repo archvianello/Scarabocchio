@@ -2930,11 +2930,14 @@ function dtDescribe(c){
   return op;
 }
 const AU_TYPES=['select','status','multi','checkbox','number','date'];
-const AU_OPS=t=>t==='select'||t==='status'?[['any','viene modificata'],['is','è'],['isnot','non è'],['empty','è vuota'],['notempty','non è vuota']]
-  :t==='multi'?[['any','viene modificata'],['has','contiene'],['hasnot','non contiene'],['empty','è vuota'],['notempty','non è vuota']]
+const AU_SKIP=['formula','rollup','ctime','etime','cby','eby','button','seq'];
+const AU_OPS=t=>t==='select'||t==='status'?[['any','viene modificata'],['is','è impostata su…'],['isnot','non è impostata su…'],['empty','è vuota'],['notempty','non è vuota']]
+  :t==='multi'?[['any','viene modificata'],['has','contiene…'],['hasnot','non contiene…'],['empty','è vuota'],['notempty','non è vuota']]
   :t==='checkbox'?[['any','viene modificata'],['on','è spuntata'],['off','non è spuntata']]
-  :t==='number'?[['any','viene modificata'],['eq','è uguale a'],['gt','è maggiore di'],['lt','è minore di'],['empty','è vuota'],['notempty','non è vuota']]
+  :t==='number'?[['any','viene modificata'],['eq','è uguale a…'],['gt','è maggiore di…'],['lt','è minore di…'],['empty','è vuota'],['notempty','non è vuota']]
   :[['any','viene modificata'],['empty','è vuota'],['notempty','è impostata']];
+const AU_OPL={any:'viene modificata',is:'è',isnot:'non è',has:'contiene',hasnot:'non contiene',on:'è spuntata',off:'non è spuntata',eq:'è uguale a',gt:'è maggiore di',lt:'è minore di',empty:'è vuota',notempty:'non è vuota'};
+const AU_NEEDV=['is','isnot','has','hasnot','eq','gt','lt'];
 const auEmpty=v=>v==null||v===''||(Array.isArray(v)&&!v.length);
 function auCond(t,v){
   const op=t.op||'any',n=Number(v);
@@ -2954,165 +2957,360 @@ function auCond(t,v){
   }
   return false;
 }
+/* struttura: db.autos=[{id,name,on,mode:'any'|'all',trigs:[…],acts:[…]}]
+   trigger: {kind:'prop',prop,op,val} · {kind:'any'} · {kind:'add'} · {kind:'every',freq,time,dow,dom} · {kind:'date',prop,op,ref,date,…}
+   azioni:  {t:'set',prop,op,val} · {t:'add',db,title,link} · {t:'rel',rel,prop,op,val} · {t:'editin',db,fprop,fop,fval,prop,op,val} */
+function auNorm(db){
+  (db.autos||[]).forEach(a=>{
+    if(!Array.isArray(a.trigs)){
+      const t=a.trig;a.trigs=t?[Object.assign({},t,{kind:t.kind==='time'?'date':'prop'})]:[];delete a.trig;
+      a.acts=(a.acts||[]).map(x=>x.t?x:Object.assign({t:'set'},x));
+    }
+    if(!Array.isArray(a.acts))a.acts=[];
+    a.mode=a.mode==='all'?'all':'any';
+  });
+}
 const AUS=new Map();let AU_BUSY=false;
-const auKey=(db,r,pid)=>db.id+'|'+r.id+'|'+pid;
 const auSnap=x=>JSON.stringify(x===undefined?null:x);
-const auIsTime=a=>!!(a&&a.trig&&a.trig.kind==='time');
-/* controlla le automazioni: «alla modifica» confronta i valori con quelli precedenti; «a data» scatta quando la condizione sulla data diventa vera.
-   Restituisce true se qualcosa è cambiato (da salvare). */
+function auResnap(db){
+  const known=new Set();
+  (db.rows||[]).forEach(r=>{if(r.tpl)return;known.add(r.id);const m={};db.props.forEach(p=>{if(!AU_SKIP.includes(p.type))m[p.id]=auSnap(r.v[p.id])});AUS.set('r|'+db.id+'|'+r.id,m)});
+  AUS.set('rows:'+db.id,known);AUS.set('init:'+db.id,1);
+}
+/* ultima esecuzione programmata (≤ adesso) successiva a «last»? */
+function auDue(tr,last,now){
+  const [hh,mm]=String(tr.time||'09:00').split(':').map(Number),f=tr.freq||'day',n=new Date(now),d=new Date(now);
+  d.setHours(hh||0,mm||0,0,0);
+  if(f==='day'){if(d>n)d.setDate(d.getDate()-1)}
+  else if(f==='week'){const dow=tr.dow==null?1:+tr.dow;d.setDate(d.getDate()-((d.getDay()-dow+7)%7));if(d>n)d.setDate(d.getDate()-7)}
+  else{const dom=Math.min(28,Math.max(1,+tr.dom||1));d.setDate(dom);if(d>n){d.setMonth(d.getMonth()-1);d.setDate(dom)}}
+  return d.getTime()>last;
+}
+function auNewRow(t,title,db,r,link){
+  const nr={id:uid(),body:'',v:{},by:acctId(),ct:Date.now()};
+  t.props.forEach(q=>{nr.v[q.id]=q.type==='multi'||q.type==='person'?[]:q.type==='checkbox'?false:null;
+    if(q.type==='status'){try{stNorm(q)}catch(e){}if(q.def)nr.v[q.id]=q.def}
+    if(q.type==='seq')nr.v[q.id]=nextSeq(t,q)});
+  nr.v[t.props[0].id]=title||'Nuova pagina';
+  autoSync(t,nr);t.rows.push(nr);
+  if(link&&r){const q=t.props.find(x=>x.type==='relation'&&x.rdb===db.id);if(q)relSet(t,nr,q,[r.id])}
+}
+function auAct(db,r,x,touched){
+  const dm=r||{id:'',v:{}};
+  if(!x.t||x.t==='set'){if(r)btnApply(db,r,db.props.find(p=>p.id===x.prop),x)}
+  else if(x.t==='add'){const t=ROOT.dbs[x.db];if(!t||t.src||!t.props.length)return;auNewRow(t,btnInterp(db,dm,x.title,false),db,r,x.link!==false);touched.add(t.id)}
+  else if(x.t==='rel'){
+    if(!r)return;const rp=db.props.find(p=>p.id===x.rel&&p.type==='relation'),t=rp&&relDb(rp);if(!t)return;
+    (Array.isArray(r.v[rp.id])?r.v[rp.id]:[]).forEach(id=>{const y=t.rows.find(z=>z.id===id);if(y)btnApply(t,y,t.props.find(q=>q.id===x.prop),x)});touched.add(t.id)}
+  else if(x.t==='editin'){
+    const t=ROOT.dbs[x.db];if(!t||t.src)return;
+    t.rows.forEach(y=>{if(y.tpl)return;if(x.fprop&&!auCond({op:x.fop||'any',val:x.fval},y.v[x.fprop]))return;btnApply(t,y,t.props.find(q=>q.id===x.prop),x)});touched.add(t.id)}
+}
+/* controlla le automazioni a ogni salvataggio (e ogni minuto). Restituisce true se qualcosa è cambiato. */
 function autoScan(){
   if(AU_BUSY||typeof ROOT==='undefined'||!ROOT||!ROOT.dbs)return false;
-  const fired=new Set();let changed=false;const t=todayDn();
+  const fired=new Set(),touched=new Set();let changed=false;const now=Date.now(),t=todayDn();
   AU_BUSY=true;
   try{
     Object.values(ROOT.dbs).forEach(db=>{
       if(!db||db.src||!Array.isArray(db.autos)||!db.autos.length)return;
-      const all=db.autos.filter(a=>a&&a.on!==false&&a.trig&&db.props.some(p=>p.id===a.trig.prop));
-      const as=all.filter(a=>!auIsTime(a)),ts=all.filter(auIsTime);
-      if(as.length){
-        const init=AUS.has('init:'+db.id),todo=[];
-        if(init)(db.rows||[]).forEach(r=>{
-          if(r.tpl)return;
-          as.forEach(a=>{
-            const k=auKey(db,r,a.trig.prop);if(!AUS.has(k))return;
-            if(AUS.get(k)!==auSnap(r.v[a.trig.prop])&&auCond(a.trig,r.v[a.trig.prop]))todo.push([r,a]);
+      auNorm(db);
+      const as=db.autos.filter(a=>a.on!==false&&a.trigs.length&&a.acts.length);
+      if(!as.length)return;
+      as.forEach(a=>{
+        const ev=a.trigs.find(x=>x.kind==='every');if(!ev)return;
+        if(!a.last){a.last=now;changed=true}
+        else if(auDue(ev,a.last,now)){a.last=now;changed=true;a.acts.forEach(x=>auAct(db,null,x,touched));fired.add(db.id)}
+      });
+      const rowAs=as.filter(a=>!a.trigs.some(x=>x.kind==='every'));
+      const init=AUS.has('init:'+db.id),known=AUS.get('rows:'+db.id)||new Set(),firstSet=new Set(),todo=[];
+      rowAs.forEach(a=>{if(!a.st){a.st={};firstSet.add(a.id);changed=true}});
+      const watch=db.props.filter(p=>!AU_SKIP.includes(p.type));
+      (db.rows||[]).forEach(r=>{
+        if(r.tpl)return;
+        const prev=AUS.get('r|'+db.id+'|'+r.id),isNew=init&&!known.has(r.id);
+        rowAs.forEach(a=>{
+          const evs=a.trigs.map((tr,i)=>{
+            if(tr.kind==='add')return isNew;
+            if(tr.kind==='any')return !!prev&&watch.some(p=>prev[p.id]!==undefined&&prev[p.id]!==auSnap(r.v[p.id]));
+            if(tr.kind==='prop')return !!prev&&prev[tr.prop]!==undefined&&prev[tr.prop]!==auSnap(r.v[tr.prop])&&auCond(tr,r.v[tr.prop]);
+            if(tr.kind==='date'){const k=r.id+':'+i,ok=dtMatch(tr,r.v[tr.prop],t)?1:0,was=a.st[k];if(was===ok)return false;a.st[k]=ok;changed=true;return ok===1&&!firstSet.has(a.id)}
+            return false;
           });
-        });
-        todo.forEach(([r,a])=>{(a.acts||[]).forEach(x=>btnApply(db,r,db.props.find(p=>p.id===x.prop),x));fired.add(db.id)});
-        (db.rows||[]).forEach(r=>{if(!r.tpl)as.forEach(a=>AUS.set(auKey(db,r,a.trig.prop),auSnap(r.v[a.trig.prop])))});
-        AUS.set('init:'+db.id,1);
-      }
-      ts.forEach(a=>{
-        const first=!a.st;if(first){a.st={};changed=true}
-        (db.rows||[]).forEach(r=>{
-          if(r.tpl)return;
-          const ok=dtMatch(a.trig,r.v[a.trig.prop],t)?1:0;
-          if(a.st[r.id]===ok)return;
-          a.st[r.id]=ok;changed=true;
-          if(ok&&!first){(a.acts||[]).forEach(x=>btnApply(db,r,db.props.find(p=>p.id===x.prop),x));fired.add(db.id)}
+          if(a.mode==='all'?evs.every(Boolean):evs.some(Boolean))todo.push([r,a]);
         });
       });
+      todo.forEach(([r,a])=>{a.acts.forEach(x=>auAct(db,r,x,touched));fired.add(db.id)});
+      auResnap(db);
     });
+    touched.forEach(id=>{const d=ROOT.dbs[id];if(d&&!d.src){auResnap(d);fired.add(id)}});
   }finally{AU_BUSY=false}
   if(fired.size)setTimeout(()=>{fired.forEach(id=>{try{renderInstances(id)}catch(e){}});try{if(panelId&&PD)renderPanel()}catch(e){}try{if(isHome())renderHomeCal()}catch(e){}},0);
   return changed||fired.size>0;
 }
-/* le automazioni a data si controllano anche con l'app aperta (ogni minuto, e quando si torna sulla scheda) */
 function auTick(){try{if(SYNC.auto&&!FSX.ready)return;if(autoScan())save()}catch(e){}}
 setTimeout(auTick,1500);setInterval(auTick,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)auTick()});
-function auSummary(db,a){
-  const q=db.props.find(p=>p.id===(a.trig&&a.trig.prop));if(!q)return 'Proprietà non trovata';
-  if(auIsTime(a))return 'Quando oggi, «'+q.name+'» '+dtDescribe(a.trig)+' → '+(a.acts||[]).length+((a.acts||[]).length===1?' azione':' azioni');
-  const op=AU_OPS(q.type).find(o=>o[0]===a.trig.op),needV=['is','isnot','has','hasnot','eq','gt','lt'].includes(a.trig.op);
-  const n=(a.acts||[]).length;
-  return 'Se «'+q.name+'» '+(op?op[1]:'')+(needV?' «'+(a.trig.val==null?'':a.trig.val)+'»':'')+' → '+n+(n===1?' azione':' azioni');
+
+/* ---------- testi descrittivi ---------- */
+const AU_DOW=['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'];
+function auEveryText(tr){
+  const tm=' alle '+(tr.time||'09:00'),f=tr.freq||'day';
+  return f==='day'?'ogni giorno'+tm:f==='week'?'ogni '+AU_DOW[tr.dow==null?1:+tr.dow]+tm:'ogni mese il giorno '+(Math.min(28,Math.max(1,+tr.dom||1)))+tm;
 }
-function autoPop(anchor){
+function auTrigText(db,tr){
+  if(tr.kind==='any')return 'viene modificata una proprietà';
+  if(tr.kind==='add')return 'viene aggiunta una pagina';
+  if(tr.kind==='every')return auEveryText(tr);
+  const q=db.props.find(p=>p.id===tr.prop);if(!q)return 'proprietà non trovata';
+  if(tr.kind==='date')return 'oggi «'+q.name+'» '+dtDescribe(tr);
+  return '«'+q.name+'» '+(AU_OPL[tr.op]||'')+(AU_NEEDV.includes(tr.op)?' «'+(tr.val==null?'':tr.val)+'»':'');
+}
+function auActText(db,x){
+  const tdb=x.t==='rel'?(()=>{const rp=db.props.find(p=>p.id===x.rel);return rp&&relDb(rp)})():x.t==='editin'?ROOT.dbs[x.db]:db;
+  if(x.t==='add')return 'aggiungi una pagina a «'+((ROOT.dbs[x.db]&&dbLabel(ROOT.dbs[x.db]))||'?')+'»';
+  const q=tdb&&tdb.props.find(p=>p.id===x.prop);if(!q)return 'azione non valida';
+  const op=x.op||'set',v=x.val==null?'':x.val,pre=x.t==='rel'?'nelle pagine collegate, ':x.t==='editin'?'in «'+dbLabel(tdb)+'», ':'';
+  let s;
+  if(q.type==='checkbox')s=(op==='off'?'deseleziona':op==='toggle'?'inverti':'seleziona')+' «'+q.name+'»';
+  else if(op==='clear')s='svuota «'+q.name+'»';
+  else if(q.type==='number')s=(op==='inc'?'aumenta':op==='dec'?'diminuisci':'imposta')+' «'+q.name+'» '+(op==='inc'||op==='dec'?'di ':'a ')+v;
+  else if(q.type==='multi')s=(op==='add'?'aggiungi «'+v+'» a':op==='rm'?'rimuovi «'+v+'» da':'imposta solo «'+v+'» in')+' «'+q.name+'»';
+  else if(q.type==='date')s='imposta «'+q.name+'» '+(op==='today'?'a oggi':op==='plus'?'a oggi + '+v+' giorni':'al '+v);
+  else if(q.type==='person')s='imposta «'+q.name+'»';
+  else s='imposta «'+q.name+'» su «'+v+'»';
+  return pre+s;
+}
+const auDesc=(db,a)=>{auNorm(db);return 'Quando '+(a.trigs.map(t=>auTrigText(db,t)).join(a.mode==='all'?' e ':' o ')||'…')+', '+(a.acts.map(x=>auActText(db,x)).join(', ')||'…')};
+const auTitle=(db,a)=>a.name||((a.acts[0]&&(()=>{const x=a.acts[0],d=x.t==='editin'?ROOT.dbs[x.db]:x.t==='add'?null:db,q=d&&d.props.find(p=>p.id===x.prop);return q?q.name:x.t==='add'?'Nuova pagina':''})())||'Automazione');
+const auTrigIcon=(db,tr)=>tr.kind==='add'?'add':tr.kind==='every'?'clock':tr.kind==='any'?'pencil':tr.kind==='date'?'calendar':((db.props.find(p=>p.id===tr.prop)||{}).type?TI[(db.props.find(p=>p.id===tr.prop)).type]||'pencil':'pencil');
+const auActIcon=x=>x.t==='add'?'add':'pencil';
+
+/* ---------- pannello laterale (icona fulmine) ---------- */
+let AUQ='';
+function auPanelClose(){const e=document.getElementById('aupanel');if(e)e.remove()}
+function auPanelList(db){
+  auNorm(db);const q=AUQ.trim().toLowerCase();
+  const L=(db.autos||[]).filter(a=>!q||(auTitle(db,a)+' '+auDesc(db,a)).toLowerCase().includes(q));
+  return L.length?L.map(a=>{const tr=a.trigs[0],x=a.acts[0];
+    return `<div class="aucard${a.on===false?' paused':''}" data-au="${a.id}" role="button" tabindex="0"><div class="auic"><span class="auib">${tr?ico(auTrigIcon(db,tr)):''}</span><span class="auar">→</span><span class="auib alt">${x?ico(auActIcon(x)):''}</span></div><b>${esc(auTitle(db,a))}${a.on===false?' <span class="aupz">In pausa</span>':''}</b><small>${esc(auDesc(db,a))}</small><button type="button" class="aumore" data-aum="${a.id}" aria-label="Altro">⋯</button></div>`}).join('')
+   :`<p class="hint2" style="padding:6px 2px">${(db.autos||[]).length?'Nessun risultato.':'Nessuna automazione. Creane una con il pulsante qui sotto.'}</p>`;
+}
+function auPanel(){
   const db=S;if(!db)return;
   if(db.src){toast('Le automazioni si gestiscono nel database originale');return}
-  popup(anchor,{width:'340px',
-    build:()=>{
-      const L=db.autos||[];
-      return '<h5>Automazioni</h5>'+(L.length?L.map(a=>`<div class="auit"><label class="chkline" title="Attiva / sospendi"><input type="checkbox" role="switch" class="tgsw" data-p="tog" data-id="${a.id}" ${a.on!==false?'checked':''} aria-label="Attiva"><span></span></label><button type="button" class="it" data-p="edit" data-id="${a.id}"><span class="aut"><b>${esc(a.name||'Automazione')}</b><small>${esc(auSummary(db,a))}</small></span></button><button type="button" class="it auitd" data-p="del" data-id="${a.id}" aria-label="Elimina">${ico('delete')}</button></div>`).join(''):'<div class="empty" style="padding:6px 10px">Nessuna automazione.</div>')
-        +'<div class="sep"></div><button type="button" class="it" data-p="new"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-add"/></svg> Nuova automazione</button>';
-    },
-    click:async(k,el,d)=>{
-      const a=(db.autos||[]).find(x=>x.id===el.dataset.id);
-      if(k==='new'){
-        const q=db.props.find(p=>AU_TYPES.includes(p.type));
-        if(!q){toast('Serve una proprietà selezione, stato, casella, numero o data');return}
-        const na={id:'au_'+uid(),name:'',on:true,trig:auTrigDef(q),acts:[]};
-        (db.autos=db.autos||[]).push(na);save();closePop();openAutoEditor(db,na);return}
-      if(k==='edit'&&a){closePop();openAutoEditor(db,a);return}
-      if(k==='tog'&&a){a.on=!!el.checked;save();return}
-      if(k==='del'&&a){if(await btnConfirm('Eliminare l’automazione «'+(a.name||'Automazione')+'»?','Elimina')){db.autos=db.autos.filter(x=>x!==a);save();if(popEl)d.refresh()}}
-    }});
+  if(document.getElementById('aupanel')){auPanelClose();return}
+  closePop();AUQ='';
+  const el=document.createElement('aside');el.id='aupanel';el.className='aup';el.setAttribute('aria-label','Automazioni');
+  el.innerHTML=`<div class="auph"><h3>Automazioni <button type="button" class="auq" data-aup="help" aria-label="Come funzionano" title="Come funzionano">?</button></h3><button type="button" class="auclose" data-aup="close" aria-label="Chiudi">${ico('close')}</button></div>
+    <input class="aus" type="search" data-aq="1" placeholder="Cerca automazioni…" aria-label="Cerca automazioni" autocomplete="off"><div class="aulist" id="aulist">${auPanelList(db)}</div>
+    <button type="button" class="aunewb" data-aup="new">+ Nuova automazione</button>`;
+  document.body.appendChild(el);
+  const redraw=()=>{const l=el.querySelector('#aulist');if(l)l.innerHTML=auPanelList(db)};
+  el._redraw=redraw;el._db=db;
+  el.addEventListener('input',e=>{if(e.target.dataset.aq){AUQ=e.target.value;redraw()}});
+  el.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('aucard')){e.preventDefault();e.target.click()}});
+  el.addEventListener('click',async e=>{
+    const m=e.target.closest('[data-aum]');
+    if(m){e.stopPropagation();const a=db.autos.find(x=>x.id===m.dataset.aum);if(!a)return;
+      popup(m,{width:'200px',cls:'aupop',build:()=>`<button type="button" class="it" data-p="edit">${ico('pencil')} Modifica</button><button type="button" class="it" data-p="tog">${a.on===false?'Riattiva':'Sospendi'}</button><button type="button" class="it" data-p="del">${ico('delete')} Elimina</button>`,
+        click:async(k,b,d)=>{closePop();
+          if(k==='edit')openAutoEditor(db,a);
+          else if(k==='tog'){a.on=a.on===false;delete a.last;save();redraw()}
+          else if(k==='del'&&await btnConfirm('Eliminare l’automazione «'+auTitle(db,a)+'»?','Elimina')){db.autos=db.autos.filter(x=>x!==a);save();redraw()}}});return}
+    const c=e.target.closest('[data-au]');
+    if(c){const a=db.autos.find(x=>x.id===c.dataset.au);if(a)openAutoEditor(db,a);return}
+    const b=e.target.closest('[data-aup]');if(!b)return;
+    const k=b.dataset.aup;
+    if(k==='close')auPanelClose();
+    else if(k==='new')openAutoEditor(db,null);
+    else if(k==='help')popup(b,{width:'300px',cls:'aupop',build:()=>'<div style="padding:8px 10px;line-height:1.5"><b>Come funzionano</b><br>Un’automazione ha uno o più <b>trigger</b> («Quando») e una o più <b>azioni</b> («Fai»). Scatta quando una proprietà cambia, quando viene aggiunta una pagina, quando oggi si raggiunge una data o a orari fissi. Le azioni non fanno scattare altre automazioni.</div>'});
+  });
 }
-const auTrigDef=q=>({prop:q.id,op:q.type==='select'||q.type==='status'?'is':q.type==='multi'?'has':q.type==='checkbox'?'on':'any',val:isSel(q.type)?((q.options||[])[0]||{}).name||'':undefined});
-function openAutoEditor(db,a){
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('aupanel')&&!popEl&&!document.getElementById('auted'))auPanelClose()});
+
+/* ---------- editor (finestra al centro) ---------- */
+function openAutoEditor(db,orig){
   closePop();const old=document.getElementById('auted');if(old)old.remove();
-  const ov=document.createElement('div');ov.id='auted';ov.className='btnov';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label','Modifica automazione');
+  auNorm(db);
+  const isNew=!orig,W=orig?structuredClone(orig):{id:'au_'+uid(),name:'',on:true,mode:'any',trigs:[],acts:[]};
+  const ov=document.createElement('div');ov.id='auted';ov.className='btnov';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label','Automazione');
   document.body.appendChild(ov);
-  a.acts=Array.isArray(a.acts)?a.acts:[];
-  const setProps=()=>db.props.filter(q=>q.type==='title'||BTN_SET.includes(q.type));
+  const setProps=d=>d.props.filter(q=>q.type==='title'||BTN_SET.includes(q.type));
+  const rootDbs=()=>Object.values(ROOT.dbs).filter(d=>d&&!d.src);
   const defOp=q=>({checkbox:'on',number:'set',multi:'add',date:'today',person:'me'})[q&&q.type]||'set';
   const defVal=q=>q&&isSel(q.type)?(((q.options||[])[0])||{}).name||'':undefined;
+  const isEvery=()=>W.trigs.some(x=>x.kind==='every');
   const o2=(v,l,cur)=>`<option value="${esc(v)}"${String(cur)===String(v)?' selected':''}>${esc(l)}</option>`;
   const fld=(l,h)=>`<label class="bfl"><span>${l}</span>${h}</label>`;
   const sel=(k,i,opts,cur)=>`<select class="tin" data-af="${k}" data-i="${i}">${opts.map(o=>o2(o[0],o[1],cur)).join('')}</select>`;
   const inp=(k,i,cur,ph,type)=>`<input class="tin" type="${type||'text'}" data-af="${k}" data-i="${i}" value="${esc(cur==null?'':cur)}" placeholder="${esc(ph||'')}" autocomplete="off">`;
-  const trigHTML=()=>{
-    const t=a.trig,q=db.props.find(p=>p.id===t.prop),qs=db.props.filter(p=>AU_TYPES.includes(p.type)),isT=t.kind==='time';
-    let h=fld('Quando',sel('kind','t',[['edit','Una proprietà viene modificata'],['time','Oggi rispetto a una data']],isT?'time':'edit'));
-    if(isT){
-      const ds=db.props.filter(isDateP);
-      h+=fld('Proprietà data',sel('prop','t',ds.map(p=>[p.id,p.name]),t.prop))+fld('Condizione',sel('op','t',DT_OPS,t.op));
-      const rf=(k,kd,l)=>fld(l,sel(k,'t',DT_REFS,t[k]))+(t[k]==='custom'?fld('Data',inp(kd,'t',t[kd],'','date')):'');
-      if(['is','before','after','onorbefore','onorafter'].includes(t.op))h+=rf('ref','date','Data');
-      else if(t.op==='between')h+=rf('ref','date','Dal')+rf('ref2','date2','Al');
-      else if(t.op==='relative')h+=fld('Periodo',sel('dir','t',DT_DIRS,t.dir))+fld('Unità',sel('unit','t',DT_UNITS,t.unit));
-      return h;
-    }
-    h+=fld('Proprietà',sel('prop','t',qs.map(p=>[p.id,p.name]),t.prop));
-    if(!q)return h;
-    h+=fld('Condizione',sel('op','t',AU_OPS(q.type),t.op));
-    if(['is','isnot','has','hasnot'].includes(t.op))h+=fld('Valore',sel('val','t',(q.options||[]).map(x=>[x.name,x.name]),t.val));
-    else if(['eq','gt','lt'].includes(t.op))h+=fld('Numero',inp('val','t',t.val,'0','number'));
-    return h;
+  const tdbOf=x=>x.t==='rel'?(()=>{const rp=db.props.find(p=>p.id===x.rel);return rp&&relDb(rp)})():x.t==='editin'?ROOT.dbs[x.db]:db;
+  const valHTML=(x,i,pk,ok,vk)=>{
+    const d=tdbOf(x),q=d&&d.props.find(p=>p.id===x[pk]);if(!q)return '';const t=q.type,op=x[ok]||defOp(q);
+    const vo=()=>sel(vk,i,(q.options||[]).map(o=>[o.name,o.name]),x[vk]);
+    if(t==='checkbox')return fld('Azione',sel(ok,i,[['on','Seleziona'],['off','Deseleziona'],['toggle','Inverti']],op));
+    if(t==='number')return fld('Azione',sel(ok,i,[['set','Imposta a'],['inc','Aumenta di'],['dec','Diminuisci di'],['clear','Svuota']],op))+(op==='clear'?'':fld('Valore',inp(vk,i,x[vk],'0','number')));
+    if(t==='select'||t==='status')return fld('Azione',sel(ok,i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
+    if(t==='multi')return fld('Azione',sel(ok,i,[['add','Aggiungi'],['rm','Rimuovi'],['set','Imposta solo'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
+    if(t==='date')return fld('Azione',sel(ok,i,[['today','Imposta a oggi'],['plus','Oggi + giorni'],['set','Data fissa'],['clear','Svuota']],op))+(op==='plus'?fld('Giorni',inp(vk,i,x[vk],'es. 7','number')):op==='set'?fld('Data',inp(vk,i,x[vk],'','date')):'');
+    if(t==='person')return fld('Azione',sel(ok,i,[['me','Chi ha fatto la modifica'],['set','Una persona…'],['clear','Svuota']],op))+(op==='set'?fld('Persona',sel(vk,i,[['','Scegli…']].concat(allPeople().map(z=>[z.id,personName(z)||'Senza nome'])),x[vk])):'');
+    return fld('Azione',sel(ok,i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Testo',inp(vk,i,x[vk],'Testo; puoi usare {Nome proprietà}')));
   };
-  const valHTML=(x,i)=>{
-    const q=db.props.find(p=>p.id===x.prop);if(!q)return '';const t=q.type,op=x.op||defOp(q);
-    const vo=()=>sel('val',i,(q.options||[]).map(o=>[o.name,o.name]),x.val);
-    if(t==='checkbox')return fld('Azione',sel('op',i,[['on','Seleziona'],['off','Deseleziona'],['toggle','Inverti']],op));
-    if(t==='number')return fld('Azione',sel('op',i,[['set','Imposta a'],['inc','Aumenta di'],['dec','Diminuisci di'],['clear','Svuota']],op))+(op==='clear'?'':fld('Valore',inp('val',i,x.val,'0','number')));
-    if(t==='select'||t==='status')return fld('Azione',sel('op',i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
-    if(t==='multi')return fld('Azione',sel('op',i,[['add','Aggiungi'],['rm','Rimuovi'],['set','Imposta solo'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
-    if(t==='date')return fld('Azione',sel('op',i,[['today','Imposta a oggi'],['plus','Oggi + giorni'],['set','Data fissa'],['clear','Svuota']],op))+(op==='plus'?fld('Giorni',inp('val',i,x.val,'es. 7','number')):op==='set'?fld('Data',inp('val',i,x.val,'','date')):'');
-    if(t==='person')return fld('Azione',sel('op',i,[['me','Chi ha fatto la modifica'],['set','Una persona…'],['clear','Svuota']],op))+(op==='set'?fld('Persona',sel('val',i,[['','Scegli…']].concat(allPeople().map(z=>[z.id,personName(z)||'Senza nome'])),x.val)):'');
-    return fld('Azione',sel('op',i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Testo',inp('val',i,x.val,'Testo; puoi usare {Nome proprietà}')));
+  const actLabel={set:'Modifica proprietà',add:'Aggiungi pagina a…',rel:'Modifica pagine collegate',editin:'Modifica pagine in…'};
+  const actBody=(x,i)=>{
+    if(x.t==='add'){const t=ROOT.dbs[x.db],can=t&&t.props.some(q=>q.type==='relation'&&q.rdb===db.id);
+      return fld('Database',sel('db',i,rootDbs().map(d=>[d.id,dbLabel(d)]),x.db))+fld('Titolo della nuova pagina',inp('title',i,x.title,'Nuova pagina; puoi usare {Nome}'))+(can&&!isEvery()?`<label class="bchk"><input type="checkbox" data-af="link" data-i="${i}"${x.link!==false?' checked':''}> Collega alla pagina corrente</label>`:'')}
+    if(x.t==='rel'){const rps=db.props.filter(q=>q.type==='relation'&&relDb(q));
+      if(!rps.length)return '<div class="empty">Questo database non ha proprietà di tipo relazione.</div>';
+      const rt=tdbOf(x);return fld('Relazione',sel('rel',i,rps.map(q=>[q.id,q.name]),x.rel))+(rt?fld('Proprietà di «'+esc(dbLabel(rt))+'»',sel('prop',i,setProps(rt).map(q=>[q.id,q.name]),x.prop))+valHTML(x,i,'prop','op','val'):'')}
+    if(x.t==='editin'){const t=ROOT.dbs[x.db];if(!t)return '';
+      const fq=t.props.filter(q=>AU_TYPES.includes(q.type)),fp=t.props.find(q=>q.id===x.fprop);
+      let h=fld('Database',sel('db',i,rootDbs().map(d=>[d.id,dbLabel(d)]),x.db))+fld('Solo le pagine dove',sel('fprop',i,[['','Tutte le pagine']].concat(fq.map(q=>[q.id,q.name])),x.fprop||''));
+      if(fp){h+=fld('Condizione',sel('fop',i,AU_OPS(fp.type).filter(o=>o[0]!=='any').map(o=>[o[0],o[1].replace('…','')]),x.fop));
+        if(['is','isnot','has','hasnot'].includes(x.fop))h+=fld('Valore',sel('fval',i,(fp.options||[]).map(o=>[o.name,o.name]),x.fval));else if(['eq','gt','lt'].includes(x.fop))h+=fld('Numero',inp('fval',i,x.fval,'0','number'))}
+      return h+fld('Proprietà da modificare',sel('prop',i,setProps(t).map(q=>[q.id,q.name]),x.prop))+valHTML(x,i,'prop','op','val')}
+    return fld('Proprietà',sel('prop',i,setProps(db).map(q=>[q.id,q.name]),x.prop))+valHTML(x,i,'prop','op','val');
   };
-  const actHTML=(x,i)=>`<div class="bact"><div class="bah"><span class="vi">${ico('pencil')}</span><b>Modifica proprietà</b><span class="sp"></span><button type="button" data-ax="del" data-i="${i}" aria-label="Elimina azione">${ico('delete')}</button></div><div class="bab">${fld('Proprietà',sel('prop',i,setProps().map(q=>[q.id,q.name]),x.prop))}${valHTML(x,i)}</div></div>`;
+  const trigRow=(tr,i)=>`<div class="autr" data-ax="trigedit" data-i="${i}" role="button" tabindex="0"><span class="vi">${ico(auTrigIcon(db,tr))}</span><span class="autx">${esc(auTrigText(db,tr).replace(/^./,c=>c.toUpperCase()))}</span><button type="button" data-ax="trigdel" data-i="${i}" aria-label="Rimuovi trigger">${ico('close')}</button></div>`;
+  const actCard=(x,i)=>`<div class="bact"><div class="bah"><span class="vi">${ico(auActIcon(x))}</span><b>${actLabel[x.t||'set']}</b><span class="sp"></span><button type="button" data-ax="actdel" data-i="${i}" aria-label="Rimuovi azione">${ico('close')}</button></div><div class="bab">${actBody(x,i)}</div></div>`;
   const draw=()=>{
-    ov.innerHTML=`<div class="btnbox btned"><div class="bth"><h3>Modifica automazione</h3><button type="button" data-ax="close" aria-label="Chiudi">${ico('close')}</button></div>
-      <div class="btb">${fld('Nome (facoltativo)',`<input class="tin" data-af="name" data-i="n" value="${esc(a.name||'')}" maxlength="60" autocomplete="off">`)}
-        <div class="bacts-h"><b>Se…</b><small>«Oggi rispetto a una data» scatta una volta, quando la condizione diventa vera (controllo ogni minuto con l’app aperta).</small></div>
-        <div class="bact"><div class="bab">${trigHTML()}</div></div>
-        <div class="bacts-h"><b>Allora…</b><small>Si eseguono in ordine, sulla stessa riga.</small></div>
-        ${a.acts.map(actHTML).join('')||'<div class="empty" style="padding:6px 2px">Nessuna azione: aggiungine una qui sotto.</div>'}
-        <button type="button" class="sbtn" data-ax="add">+ Aggiungi azione</button>
-      </div><div class="btf"><span class="sp"></span><button type="button" class="pri" data-ax="close">Fatto</button></div></div>`;
+    const ok=W.trigs.length&&W.acts.length&&W.acts.every(x=>x.t==='add'||x.prop);
+    ov.innerHTML=`<div class="btnbox btned auedit"><div class="bth"><input class="autitle" data-af="name" data-i="n" value="${esc(W.name||'')}" placeholder="Automazione di ${esc(personName(mainPerson())||'questo database')}" maxlength="60" autocomplete="off" aria-label="Nome"><button type="button" data-ax="cancel" aria-label="Chiudi">${ico('close')}</button></div>
+      <div class="ausub">Per tutte le pagine in <b>${esc(dbLabel(db))}</b></div>
+      <div class="btb"><div class="auh2">Quando</div>
+        ${W.trigs.map(trigRow).join('')}
+        ${W.trigs.length>1&&!isEvery()?`<label class="bfl aumode"><span>Deve scattare</span>${sel('mode','m',[['any','Uno qualsiasi dei trigger'],['all','Tutti i trigger insieme']],W.mode)}</label>`:''}
+        ${isEvery()?'':'<button type="button" class="aunew" data-ax="newtrig">+ Nuovo trigger</button>'}
+        <div class="auh2">Fai</div>
+        ${W.acts.map(actCard).join('')}
+        <button type="button" class="aunew" data-ax="newact">+ Nuova azione</button>
+      </div><div class="btf"><button type="button" class="sbtn" data-ax="cancel">Annulla</button><span class="sp"></span><button type="button" class="pri" data-ax="save"${ok?'':' disabled'}>${isNew?'Abilita':'Salva'}</button></div></div>`;
   };
-  const close=()=>{document.removeEventListener('keydown',kd,true);ov.remove();a.acts=a.acts.filter(x=>x.prop);save()};
-  const kd=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}};
+  const close=()=>{document.removeEventListener('keydown',kd,true);ov.remove()};
+  const kd=e=>{if(e.key==='Escape'&&!popEl){e.preventDefault();e.stopPropagation();close()}};
   document.addEventListener('keydown',kd,true);
+  const done=()=>{closePop();draw()};
+  /* ----- menu dei trigger ----- */
+  function trigMenu(anchor,idx){
+    const TM={q:'',step:'main',prop:null,tr:null,idx,stack:[]};
+    const q0=idx!=null?W.trigs[idx]:null;
+    if(q0){TM.tr=Object.assign({},q0);if(q0.kind==='every'){TM.step='every';TM.stack=['main']}else if(q0.kind==='prop'||q0.kind==='date'){TM.prop=db.props.find(p=>p.id===q0.prop);TM.step=q0.kind==='date'?'dtops':'ops';TM.stack=['main']}}
+    const add=()=>{const tr=Object.assign({},TM.tr);if(TM.idx!=null)W.trigs[TM.idx]=tr;else W.trigs.push(tr);if(tr.kind==='every'){W.trigs=[tr];W.acts=W.acts.filter(x=>x.t!=='set'&&x.t!=='rel')}done()};
+    const back=l=>`<button type="button" class="it aubk" data-p="back">‹ ${esc(l)}</button>`;
+    const it=(k,id,ic,l,chev,dis)=>`<button type="button" class="it" data-p="${k}" data-id="${esc(id==null?'':id)}"${dis?' disabled':''}><span class="ti">${ic?ico(ic):''}</span>${esc(l)}${chev?'<span class="mar" style="margin-left:auto">›</span>':''}</button>`;
+    const list=()=>{
+      const q=TM.q.trim().toLowerCase(),has=s=>!q||s.toLowerCase().includes(q);
+      if(TM.step==='main'){
+        let h='';const canEvery=W.trigs.length===0||(W.trigs.length===1&&TM.idx===0),every=isEvery();
+        const ev=[['any','pencil','Qualsiasi proprietà modificata'],['add','add','Pagina aggiunta'],['every','clock','Ogni…']].filter(e=>has(e[2])&&(every?e[0]==='every':(e[0]!=='every'||canEvery)));
+        if(ev.length)h+='<div class="aus2">Evento</div>'+ev.map(e=>it('ev',e[0],e[1],e[2])).join('');
+        const ps=isEvery()?[]:db.props.filter(p=>AU_TYPES.includes(p.type)&&has(p.name));
+        if(ps.length)h+='<div class="aus2">Proprietà</div>'+ps.map(p=>it('prop',p.id,TI[p.type],p.name,1)).join('');
+        return h||'<div class="empty" style="padding:8px 10px">Nessun risultato.</div>';
+      }
+      if(TM.step==='ops'){const p=TM.prop;
+        let ops=AU_OPS(p.type).map(o=>it('op',o[0],'',p.name+' '+o[1],AU_NEEDV.includes(o[0])));
+        if(p.type==='date')ops.push(it('dt','','calendar','Oggi rispetto a questa data…',1));
+        return back(p.name)+ops.join('');}
+      if(TM.step==='val'){const p=TM.prop;return back('Condizione')+(p.options||[]).map(o=>it('val',o.name,'',o.name)).join('')||'';}
+      if(TM.step==='num')return back('Condizione')+`<div style="padding:6px 8px;display:flex;gap:6px"><input class="psearch" data-pi="num" type="number" step="any" value="${esc(TM.tr.val==null?'':TM.tr.val)}" placeholder="Numero"><button type="button" class="sbtn" data-p="numok">OK</button></div>`;
+      if(TM.step==='dtops')return back(TM.prop.name)+DT_OPS.map(o=>it('dtop',o[0],'',o[1],['is','before','after','onorbefore','onorafter','between','relative'].includes(o[0]))).join('');
+      if(TM.step==='ref'||TM.step==='ref2')return back('Condizione')+DT_REFS.map(o=>it('ref',o[0],'',o[1])).join('');
+      if(TM.step==='refdate'){const k=TM.second?'date2':'date';return back('Data')+`<div style="padding:6px 8px;display:flex;gap:6px"><input class="psearch" data-pi="refdate" type="date" value="${esc(TM.tr[k]||'')}"><button type="button" class="sbtn" data-p="refok">OK</button></div>`;}
+      if(TM.step==='rel')return back('Condizione')+`<div style="padding:6px 8px;display:grid;gap:6px"><select class="tin" data-pc="dir">${DT_DIRS.map(o=>o2(o[0],o[1],TM.tr.dir)).join('')}</select><select class="tin" data-pc="unit">${DT_UNITS.map(o=>o2(o[0],o[1],TM.tr.unit)).join('')}</select><button type="button" class="sbtn" data-p="relok">OK</button></div>`;
+      if(TM.step==='every'){const e=TM.tr;return back('Evento')+`<div style="padding:6px 8px;display:grid;gap:6px"><select class="tin" data-pc="freq">${[['day','Ogni giorno'],['week','Ogni settimana'],['month','Ogni mese']].map(o=>o2(o[0],o[1],e.freq)).join('')}</select>${e.freq==='week'?`<select class="tin" data-pc="dow">${[1,2,3,4,5,6,0].map(n=>o2(n,AU_DOW[n],e.dow)).join('')}</select>`:''}${e.freq==='month'?`<input class="tin" data-pc="dom" type="number" min="1" max="28" value="${esc(e.dom||1)}" aria-label="Giorno del mese">`:''}<input class="tin" data-pc="time" type="time" value="${esc(e.time||'09:00')}"><button type="button" class="sbtn" data-p="everyok">OK</button></div>`;}
+      return '';
+    };
+    const search=()=>TM.step==='main'?`<input class="psearch" data-pi="q" placeholder="Cerca trigger…" aria-label="Cerca trigger" autocomplete="off" value="${esc(TM.q)}">`:'';
+    const d=popup(anchor,{width:'300px',cls:'aupop',
+      build:()=>search()+`<div class="aulst">${list()}</div>`,
+      input:(k,el,pd)=>{if(k==='q'){TM.q=el.value;pd.querySelector('.aulst').innerHTML=list()}else if(k==='num')TM.tr.val=el.value;else if(k==='refdate')TM.tr[TM.second?'date2':'date']=el.value},
+      change:(k,el,pd)=>{if(k==='freq'){TM.tr.freq=el.value;if(el.value==='week'&&TM.tr.dow==null)TM.tr.dow=1;pd.refresh()}else TM.tr[k]=el.value},
+      click:(k,el,pd)=>{
+        const go=s=>{TM.stack.push(TM.step);TM.step=s;pd.refresh();const i=pd.querySelector('input');if(i)i.focus()};
+        const id=el.dataset.id;
+        if(k==='back'){TM.step=TM.stack.pop()||'main';pd.refresh();const i=pd.querySelector('input');if(i)i.focus();return}
+        if(k==='ev'){if(id==='every'){TM.tr={kind:'every',freq:'day',time:'09:00',dow:1,dom:1};go('every')}else{TM.tr={kind:id};add()}return}
+        if(k==='prop'){TM.prop=db.props.find(p=>p.id===id);TM.tr={kind:'prop',prop:id,op:'any'};go('ops');return}
+        if(k==='op'){TM.tr.kind='prop';TM.tr.op=id;if(['is','isnot','has','hasnot'].includes(id)){TM.tr.val=defVal(TM.prop);go('val')}else if(['eq','gt','lt'].includes(id)){go('num')}else{delete TM.tr.val;add()}return}
+        if(k==='val'){TM.tr.val=id;add();return}
+        if(k==='numok'){if(TM.tr.val===''||TM.tr.val==null||isNaN(Number(TM.tr.val)))return;add();return}
+        if(k==='dt'){TM.tr={kind:'date',prop:TM.prop.id,op:'is',ref:'today',date:'',ref2:'today',date2:'',dir:'this',unit:'week'};go('dtops');return}
+        if(k==='dtop'){if(!TM.tr||TM.tr.kind!=='date')TM.tr={kind:'date',prop:TM.prop.id,ref:'today',date:'',ref2:'today',date2:'',dir:'this',unit:'week'};TM.tr.op=id;TM.second=false;
+          if(id==='relative')go('rel');else if(['is','before','after','onorbefore','onorafter','between'].includes(id))go('ref');else add();return}
+        if(k==='ref'){const second=TM.step==='ref2';TM.second=second;TM.tr[second?'ref2':'ref']=id;
+          if(id==='custom')go('refdate');else if(TM.tr.op==='between'&&!second)go('ref2');else add();return}
+        if(k==='refok'){if(TM.tr.op==='between'&&!TM.second){TM.second=true;go('ref2')}else add();return}
+        if(k==='relok'){add();return}
+        if(k==='everyok'){add();return}
+      }});
+    if(d){const i=d.querySelector('input');if(i)i.focus()}
+  }
+  /* ----- menu delle azioni ----- */
+  function actMenu(anchor){
+    const AM={q:'',step:'main'};
+    const it=(k,id,ic,l,chev,dis,badge)=>`<button type="button" class="it" data-p="${k}" data-id="${esc(id==null?'':id)}"${dis?' disabled':''}><span class="ti">${ic?ico(ic):''}</span>${esc(l)}${badge?`<span class="soonb" style="margin-left:auto">${badge}</span>`:''}${chev?'<span class="mar" style="margin-left:auto">›</span>':''}</button>`;
+    const list=()=>{
+      const q=AM.q.trim().toLowerCase(),has=s=>!q||s.toLowerCase().includes(q),ev=isEvery();
+      if(AM.step==='props')return `<button type="button" class="it aubk" data-p="back">‹ Modifica proprietà</button>`+setProps(db).map(p=>it('setp',p.id,TI[p.type]||'pencil',p.name)).join('');
+      const hasRel=db.props.some(p=>p.type==='relation'&&relDb(p));
+      const items=[];
+      if(!ev&&has('Modifica proprietà…'))items.push(it('props','','sliders-horizontal','Modifica proprietà…',1));
+      if(has('Aggiungi pagina a…'))items.push(it('add','','add','Aggiungi pagina a…'));
+      if(has('Modifica pagine in…'))items.push(it('editin','','pencil','Modifica pagine in…'));
+      if(!ev&&hasRel&&has('Modifica pagine collegate…'))items.push(it('rel','','arrow-northeast','Modifica pagine collegate…'));
+      [['bell','Invia notifica a…'],['mail','Invia mail…'],['link','Invia webhook'],['cloud','Invia notifica Slack a…'],['description','Definisci variabili']].forEach(x=>{if(has(x[1]))items.push(it('x','',x[0],x[1],0,1,'Presto'))});
+      return items.join('')||'<div class="empty" style="padding:8px 10px">Nessun risultato.</div>';
+    };
+    const d=popup(anchor,{width:'300px',cls:'aupop',
+      build:()=>(AM.step==='main'?`<input class="psearch" data-pi="q" placeholder="Cerca azioni…" aria-label="Cerca azioni" autocomplete="off" value="${esc(AM.q)}">`:'')+`<div class="aulst">${list()}</div>`,
+      input:(k,el,pd)=>{if(k==='q'){AM.q=el.value;pd.querySelector('.aulst').innerHTML=list()}},
+      click:(k,el,pd)=>{
+        const id=el.dataset.id,push=x=>{W.acts.push(x);done()};
+        if(k==='props'){AM.step='props';pd.refresh();return}
+        if(k==='back'){AM.step='main';pd.refresh();return}
+        if(k==='setp'){const q=db.props.find(p=>p.id===id);push({t:'set',prop:id,op:defOp(q),val:defVal(q)});return}
+        if(k==='add'){const t=rootDbs()[0];push({t:'add',db:t?t.id:'',title:'Nuova pagina',link:true});return}
+        if(k==='editin'){const t=rootDbs()[0],q=t&&setProps(t)[0];push({t:'editin',db:t?t.id:'',fprop:'',prop:q?q.id:'',op:defOp(q),val:defVal(q)});return}
+        if(k==='rel'){const rp=db.props.find(p=>p.type==='relation'&&relDb(p)),rt=rp&&relDb(rp),q=rt&&setProps(rt)[0];push({t:'rel',rel:rp.id,prop:q?q.id:'',op:defOp(q),val:defVal(q)});return}
+      }});
+    if(d){const i=d.querySelector('input');if(i)i.focus()}
+  }
+  const A=t=>t.dataset.i==='m'||t.dataset.i==='n'?W:W.acts[+t.dataset.i];
   ov.addEventListener('click',e=>{
     if(e.target===ov){close();return}
-    const x=e.target.closest('[data-ax]');if(!x)return;
+    const x=e.target.closest('[data-ax]');if(!x||x.tagName==='SELECT')return;
     const k=x.dataset.ax,i=+x.dataset.i;
-    if(k==='close')close();
-    else if(k==='del'){a.acts.splice(i,1);save();draw()}
-    else if(k==='add'){const q=setProps().find(p=>p.id!==a.trig.prop)||setProps()[0];if(!q){toast('Nessuna proprietà modificabile');return}a.acts.push({prop:q.id,op:defOp(q),val:defVal(q)});save();draw()}});
+    if(k==='cancel')close();
+    else if(k==='save'){if(x.disabled)return;
+      W.acts=W.acts.filter(y=>y.t==='add'||y.prop);
+      if(isNew)(db.autos=db.autos||[]).push(W);else{const j=db.autos.findIndex(z=>z.id===W.id);if(j>=0)db.autos[j]=W;else db.autos.push(W)}
+      delete W.last;W.st=undefined;delete W.st;
+      close();save();const pn=document.getElementById('aupanel');if(pn&&pn._redraw)pn._redraw();toast(isNew?'Automazione abilitata':'Automazione salvata')}
+    else if(k==='trigdel'){e.stopPropagation();W.trigs.splice(i,1);draw()}
+    else if(k==='trigedit')trigMenu(x,i);
+    else if(k==='actdel'){W.acts.splice(i,1);draw()}
+    else if(k==='newtrig')trigMenu(x,null);
+    else if(k==='newact')actMenu(x)});
+  ov.addEventListener('keydown',e=>{const x=e.target.closest&&e.target.closest('.autr');if(x&&(e.key==='Enter'||e.key===' ')&&e.target===x){e.preventDefault();trigMenu(x,+x.dataset.i)}});
   ov.addEventListener('input',e=>{
-    const t=e.target,f=t.dataset&&t.dataset.af;if(!f||t.tagName==='SELECT')return;
-    if(t.dataset.i==='n'){a.name=t.value;save();return}
-    const o=t.dataset.i==='t'?a.trig:a.acts[+t.dataset.i];if(o){o[f]=t.value;if(t.dataset.i==='t')delete a.st;save()}});
+    const t=e.target,f=t.dataset&&t.dataset.af;if(!f||t.tagName==='SELECT'||t.type==='checkbox')return;
+    const o=A(t);if(o){o[f]=t.value;const b=ov.querySelector('[data-ax="save"]');if(b){const ok=W.trigs.length&&W.acts.length&&W.acts.every(x=>x.t==='add'||x.prop);b.disabled=!ok}}});
   ov.addEventListener('change',e=>{
-    const t=e.target,f=t.dataset&&t.dataset.af;if(!f||t.tagName!=='SELECT')return;
-    const tr=t.dataset.i==='t',o=tr?a.trig:a.acts[+t.dataset.i];if(!o)return;
-    if(tr&&f==='kind'){
-      let fresh;
-      if(t.value==='time'){const d0=db.props.find(isDateP);if(!d0){toast('Serve una proprietà data');draw();return}fresh={kind:'time',prop:d0.id,op:'is',ref:'today',date:'',ref2:'today',date2:'',dir:'this',unit:'week'}}
-      else{const q0=db.props.find(p=>AU_TYPES.includes(p.type));if(!q0){draw();return}fresh=auTrigDef(q0)}
-      Object.keys(a.trig).forEach(k=>delete a.trig[k]);Object.assign(a.trig,fresh);delete a.st;save();draw();return}
-    o[f]=t.value;
-    if(tr&&o.kind==='time'){delete a.st;save();draw();return}
-    const q=db.props.find(p=>p.id===o.prop);
-    if(f==='prop'){if(tr)Object.assign(o,auTrigDef(q));else{o.op=defOp(q);o.val=defVal(q)}}
-    else if(f==='op'){
-      if(tr){if(!['is','isnot','has','hasnot'].includes(o.op)&&!['eq','gt','lt'].includes(o.op))o.val=undefined;else if(q&&isSel(q.type)&&!o.val)o.val=defVal(q);else if(q&&q.type==='number'&&['eq','gt','lt'].includes(o.op)&&isNaN(Number(o.val)))o.val=0}
-      else if(!q||!isSel(q.type))o.val=undefined;else if(!o.val)o.val=defVal(q)}
-    save();draw()});
+    const t=e.target,f=t.dataset&&t.dataset.af;if(!f)return;
+    if(t.dataset.i==='m'){W.mode=t.value;return}
+    const x=A(t);if(!x)return;
+    if(t.type==='checkbox'){x[f]=t.checked;return}
+    x[f]=t.value;
+    const d=tdbOf(x);
+    if(f==='db'){
+      if(x.t==='editin'){const tt=ROOT.dbs[x.db],q=tt&&setProps(tt)[0];x.fprop='';x.prop=q?q.id:'';x.op=defOp(q);x.val=defVal(q)}}
+    else if(f==='rel'){const rt=tdbOf(x),q=rt&&setProps(rt)[0];x.prop=q?q.id:'';x.op=defOp(q);x.val=defVal(q)}
+    else if(f==='prop'){const q=d&&d.props.find(p=>p.id===x.prop);x.op=defOp(q);x.val=defVal(q)}
+    else if(f==='op'){const q=d&&d.props.find(p=>p.id===x.prop);if(!q||!isSel(q.type))x.val=undefined;else if(!x.val)x.val=defVal(q)}
+    else if(f==='fprop'){const fp=d&&d.props.find(p=>p.id===x.fprop);if(fp){const o=AU_OPS(fp.type).find(z=>z[0]!=='any');x.fop=fp.type==='select'||fp.type==='status'?'is':fp.type==='multi'?'has':fp.type==='checkbox'?'on':(o?o[0]:'notempty');x.fval=defVal(fp)}else{delete x.fop;delete x.fval}}
+    draw()});
   draw();
 }
 function openBtnEditor(pid){
@@ -3601,7 +3799,7 @@ function fbarHTML(v,b){
   }
   return h?`<div class="fbar">${h}</div>`:'';
 }
-function renderToolbar(){if(!CTX)return;
+function renderToolbar(){if(!CTX)return;const _ap=document.getElementById('aupanel');if(_ap&&_ap._db&&_ap._db!==S)_ap.remove();
   const v=view(),b=BAR[v.id]||{},so=SRCHO.has(S.id)||!!QS[S.id];
   const tb=CTX.querySelector('.toolbar');tb.classList.toggle('min',!!S.tbMin);
   if(S.tbMin){tb.innerHTML=tbi('tmin',ico('chevrons-left'),'Mostra strumenti','tbmin');
@@ -6279,7 +6477,7 @@ document.addEventListener('click',e=>{
   if(a==='vmore'){vmorePop(el);return}
   if(a==='tmin'){closePop();S.tbMin=!S.tbMin;save();renderToolbar();return}
   if(a==='tpls'){tplPop(el);return}
-  if(a==='tauto'){autoPop(el);return}
+  if(a==='tauto'){auPanel();return}
   if(a==='tfilter'){toggleBar('f');return}
   if(a==='tsort'){toggleBar('s');return}
   if(a==='tsearch'){if(SRCHO.has(S.id)||QS[S.id]){SRCHO.delete(S.id);QS[S.id]='';renderToolbar();renderBody()}else{SRCHO.add(S.id);renderToolbar();const q=CTX.querySelector('.search');if(q)q.focus()}return}
@@ -11130,6 +11328,30 @@ span.pbtn{cursor:default}
 .auit{display:flex;align-items:center;gap:4px;padding:0 6px}.auit .it:first-of-type{flex:1;min-width:0}.auit .auitd{flex:none;width:auto}
 .aut{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-width:0}.aut small{color:var(--muted);white-space:normal}
 #auted .bab{display:flex;flex-direction:column;gap:8px;padding:10px 12px}
+
+.aup{position:fixed;top:0;right:0;bottom:0;width:min(380px,100%);z-index:80;background:var(--bg);color:var(--fg);border-left:1px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;padding:16px;gap:12px}
+.auph{display:flex;justify-content:space-between;align-items:center}.auph h3{margin:0;font-size:1.05em;display:flex;gap:8px;align-items:center}
+.auq{border:1px solid var(--line);border-radius:99px;width:20px;height:20px;font-size:12px;line-height:1;color:var(--muted);background:none;cursor:pointer;padding:0}
+.auclose{border:0;background:var(--hover);border-radius:99px;width:28px;height:28px;display:grid;place-items:center;cursor:pointer;color:var(--muted)}
+.aus{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--hover);color:var(--fg);font:inherit}
+.aulist{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.aucard{position:relative;border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.aucard:hover{background:var(--hover)}.aucard.paused{opacity:.6}.aucard b{padding-right:26px}
+.auic{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.auib{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.auib.alt{background:color-mix(in srgb,var(--h-orange) 22%,transparent);color:var(--h-orange)}.auar{color:var(--muted)}
+.aucard small{color:var(--muted);line-height:1.4}
+.aumore{position:absolute;top:8px;right:8px;border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:var(--muted);border-radius:6px;padding:4px 6px}.aumore:hover{background:var(--hover)}
+.aupz{font-size:11px;font-weight:400;background:var(--hover);padding:1px 7px;border-radius:99px;color:var(--muted)}
+.aunewb{border:0;background:var(--accent);color:var(--accent-fg);padding:10px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
+.pop.aupop{z-index:100}
+.auedit{width:min(560px,100%)}
+.autitle{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:1.15em;font-weight:600;color:var(--fg);outline:none}
+.ausub{padding:0 16px 10px;color:var(--muted);border-bottom:1px solid var(--line)}
+.auh2{color:var(--muted);font-size:.85em;margin-top:4px}
+.autr{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}.autr:hover{background:var(--hover)}.autr .autx{flex:1}.autr button{border:0;background:none;cursor:pointer;color:var(--muted)}
+.aunew{text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--muted);font:inherit;cursor:pointer}.aunew:hover{background:var(--hover)}
+.aus2{padding:8px 10px 2px;color:var(--muted);font-size:.8em}.aubk{color:var(--muted)}
 .btnov{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:rgba(0,0,0,.4)}
 .btnbox{width:min(520px,100%);max-height:100%;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
 .btnbox.sm{width:min(380px,100%);padding:18px 18px 12px}
