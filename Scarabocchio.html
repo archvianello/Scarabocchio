@@ -1627,6 +1627,7 @@ body:has(#gs) .pop{z-index:120}
    <button type="button" class="sbhome" data-home="gohome" aria-current="false"><span id="sbhomeI"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-home"/></svg></span> <span id="sbhomeT">Home</span></button>
    <button type="button" class="sbhome sbcal" data-home="gocal" aria-current="false"><span id="sbcalI"></span> <span id="sbcalT">Calendario</span></button>
    <button type="button" class="sbhome sbgraph" data-home="gograph" aria-current="false"><span id="sbgraphI"></span> <span id="sbgraphT">Grafo</span></button>
+   <button type="button" class="sbhome sbmail" data-home="gomail" aria-current="false"><span id="sbmailI"></span> <span id="sbmailT">Email</span></button>
    <section class="sbs" id="sbfav" hidden><h6>Preferiti</h6><div class="sbfl" role="tree" aria-label="Preferiti"></div></section>
    <section class="sbs"><div class="sbst"><h6>Pagine</h6><button type="button" data-sb="newroot" aria-label="Nuova pagina"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-add"/></svg></button></div><div id="sbtree" role="tree" aria-label="Pagine"></div></section>
   </div>
@@ -1643,6 +1644,7 @@ body:has(#gs) .pop{z-index:120}
    <div id="homeview" class="pg" hidden></div>
    <div id="graphview" class="pg" hidden></div>
    <div id="calview" class="pg" hidden></div>
+   <div id="mailview" class="pg" hidden></div>
    <div id="dbview" class="pg">
     <div class="pcw" id="pCover"></div>
     <div class="ptitle"><button type="button" class="picon" id="pIcon" data-sb="pageicon" aria-label="Icona della pagina"></button><h1><input id="dbTitle" class="title-in" placeholder="Senza titolo" aria-label="Titolo della pagina"></h1></div>
@@ -1652,8 +1654,94 @@ body:has(#gs) .pop{z-index:120}
   </div>
  </main>
  <aside id="calside" class="calside" aria-label="Barra laterale del calendario" hidden></aside>
+ <aside id="mailside" class="calside mailside" aria-label="Barra laterale della posta" hidden></aside>
  <div class="csscrim" data-cs="close"></div>
 </div>
+<style id="mail-css">
+#mailview[hidden]{display:none}
+html:has(#mailview:not([hidden])){scrollbar-gutter:stable}
+.tbi[data-tb="cside"]{margin-right:calc(var(--pgscroll,0px) - .25px)}
+#mailview{padding-bottom:24px}
+.sbmail{margin-top:-4px}
+.mailside .msw{position:relative}
+.mailside .msearch{width:100%;box-sizing:border-box;margin:0;padding:7px 10px 7px 30px;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);outline:0}
+.mailside .msearch:focus{border-color:var(--accent)}
+.mailside .msw .ic{position:absolute;left:9px;top:50%;width:14px;height:14px;margin-top:-7px;color:var(--muted)}
+.mailside .mcompose{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:7px 10px;border-radius:var(--radius);background:var(--btn,var(--accent));color:var(--btn-fg,var(--accent-fg));border:0;font:inherit;font-weight:500;cursor:pointer}
+.mailside .mcompose:hover{filter:brightness(.93)}
+.mailside .mcompose .ic{width:15px;height:15px}
+.mailside h6{margin:0 0 4px;padding:0 4px;font-size:.85em;color:var(--muted);font-weight:600}
+.mailside .msr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:6px 8px;border-radius:var(--radius);color:var(--fg);border:0;background:none;font:inherit;cursor:pointer}
+.mailside .msr:hover{background:var(--hover)}
+.mailside .msr.on{background:var(--hover);font-weight:600}
+.mailside .msr .ic{width:17px;height:17px;color:var(--muted);flex:none}
+.mailside .msr.on .ic{color:var(--accent)}
+.mailside .msr>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mailside .msr small{color:var(--muted);font-size:11.5px}
+.mailside .msr.mm{color:var(--muted)}
+.mailside .msresize{position:absolute;top:0;left:-3px;bottom:0;width:6px;cursor:col-resize;touch-action:none}
+.mailside .msresize:hover{background:var(--accent);opacity:.35}
+#mailview .mbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 6px}
+#mailview .mfold{display:flex;align-items:center;gap:8px;font-weight:600;min-width:0}
+#mailview .mfold .ic{width:17px;height:17px;color:var(--accent);flex:none}
+#mailview .mfold small{color:var(--muted);font-weight:400}
+#mailview .mtools{display:flex;align-items:center;gap:4px}
+#mailview .mtools .tbi{width:28px;height:28px;color:var(--muted)}
+#mailview .mauto{display:inline-flex;align-items:center;gap:6px;padding:0 10px;height:28px;border-radius:var(--radius);color:var(--muted);border:0;background:none;font:inherit;font-size:.93em;cursor:pointer}
+#mailview .mauto:hover{background:var(--hover);color:var(--fg)}
+#mailview .mauto .ic{width:15px;height:15px}
+#mailview .mgrp{padding:20px 8px 6px;font-size:12.5px;font-weight:600;color:var(--muted);border-bottom:1px solid var(--line);margin-bottom:2px}
+#mailview .mgrp:first-child{padding-top:8px}
+#mailview .mrow{position:relative;display:grid;grid-template-columns:22px 170px minmax(0,1fr) 64px;align-items:center;gap:12px;padding:0 8px 0 14px;min-height:38px;border-radius:var(--radius);cursor:pointer;font-size:13.5px}
+#mailview .mrow:hover{background:var(--hover)}
+#mailview .mrow.unread .mfrom,#mailview .mrow.unread .msub{font-weight:600}
+#mailview .mrow.unread::before{content:'';position:absolute;left:3px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--accent)}
+.mchk{display:flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;background:none;cursor:pointer}
+.mchk i{display:block;width:14px;height:14px;border:1.5px solid var(--muted);border-radius:50%;box-sizing:border-box}
+.mchk:hover i{border-color:var(--accent)}
+#mailview .mfrom{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#mailview .mfrom small{color:var(--muted);font-weight:400;margin-left:4px}
+#mailview .mfrom em{font-style:normal;color:var(--danger);margin-left:4px;font-weight:400}
+#mailview .mmid{display:flex;align-items:center;gap:10px;min-width:0}
+#mailview .msub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:0 1 auto}
+.mlab{display:flex;gap:6px;flex:none}
+.mc{display:inline-block;padding:0 7px;border-radius:4px;line-height:20px;font-size:12px;white-space:nowrap;background:color-mix(in srgb,var(--cc,var(--muted)) 20%,var(--bg));color:var(--fg)}
+#mailview .mdate{text-align:right;color:var(--muted);font-size:12.5px;white-space:nowrap}
+#mailview .macts{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:none;align-items:center;gap:2px;padding:2px;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+#mailview .mrow:hover .macts,#mailview .mrow:focus-within .macts{display:flex}
+#mailview .macts .tbi{width:26px;height:26px;color:var(--muted)}
+#mailview .macts .tbi:hover{color:var(--fg);background:var(--hover)}
+#mailview .macts .tbi[aria-pressed="true"]{color:var(--h-yellow)}
+#mailview .mempty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:64px 0;color:var(--muted)}
+#mailview .mempty .ic{width:32px;height:32px}
+.mdet{max-width:none}
+#mailview .mdbar{display:flex;align-items:center;gap:4px;margin:4px 0 14px}
+#mailview .mdbar .sp{flex:1}
+#mailview .mdbar .tbi{width:28px;height:28px;color:var(--muted)}
+.mdmeta{display:flex;align-items:center;gap:10px;margin-bottom:18px;color:var(--muted)}
+.mdmeta b{color:var(--fg)}
+.mdav{width:32px;height:32px;border-radius:50%;background:color-mix(in srgb,var(--accent) 18%,var(--bg));color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:600;flex:none}
+.mdbody{line-height:1.6;margin-bottom:22px}
+.mdbody p{margin:0 0 12px}
+.mdact{display:flex;gap:8px}
+.mdact button{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:var(--radius);border:1px solid var(--line);background:none;color:var(--fg);font:inherit;cursor:pointer}
+.mdact button:hover{background:var(--hover)}
+.mdact .ic{width:15px;height:15px}
+.mailpanel .mdt{font-size:28px;font-weight:700;margin:8px 0 14px;line-height:1.25}
+.mailpanel[data-mode="full"] .mdt{font-size:32px}
+.mailpanel .pbar .tbr{display:flex;align-items:center;gap:2px}
+.mailpanel .pbar .tbr .tbi{width:28px;height:28px;color:var(--muted)}
+.mailpanel .pbar .tbr .tbi[aria-pressed="true"]{color:var(--h-yellow)}
+.mailpanel .led{color:var(--muted);font-size:12.5px;margin-right:6px;white-space:nowrap}
+#panelHost[data-ms] #panel.mailpanel[data-mode="full"]{right:calc(var(--pgscroll,0px) + var(--csw,0px))}
+@media (max-width:820px){
+  .mailside{position:fixed;right:0;top:0;z-index:30;box-shadow:var(--shadow)}
+}
+@media (max-width:600px){
+  #mailview .mrow{grid-template-columns:22px 110px minmax(0,1fr) 48px;gap:8px}
+  .mlab{display:none}
+}
+</style>
 <style id="lay-css">
 .lygrid{display:block}
 #panel .lygrid.so{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:0 24px}
@@ -2637,6 +2725,7 @@ function fixHome(o){
   fixHomeLayout(o);
   fixGraphPg(o);
   fixCalPg(o);
+  fixMailPg(o);
 }
 function fixCalPg(o){
   const c=o.cp&&typeof o.cp==='object'?o.cp:(o.cp={}),COLS=['accent','blue','green','orange','purple','pink','red','yellow','brown'];
@@ -2650,6 +2739,55 @@ function fixCalPg(o){
   c.tz=typeof c.tz==='string'?c.tz.slice(0,60):'';c.tzx=(Array.isArray(c.tzx)?c.tzx:[]).filter((x,i,a)=>typeof x==='string'&&x&&a.indexOf(x)===i).map(x=>x.slice(0,60)).slice(0,4);c.side=!!c.side;c.sw=Number.isFinite(c.sw)?Math.max(240,Math.min(480,Math.round(c.sw))):0;c.hide=(Array.isArray(c.hide)?c.hide:[]).filter(x=>typeof x==='string').slice(0,80);
   c.events=(Array.isArray(c.events)?c.events:[]).filter(e=>e&&typeof e.id==='string'&&typeof e.d==='string'&&dnOk(e.d)&&Number.isFinite(e.s)&&Number.isFinite(e.e))
     .map(e=>({id:e.id.slice(0,40),t:String(e.t==null?'':e.t).slice(0,200),d:e.d,s:Math.max(0,Math.min(1410,Math.round(e.s))),e:Math.max(30,Math.min(1440,Math.round(e.e))),col:COLS.includes(e.col)?e.col:'accent',db:typeof e.db==='string'&&typeof e.row==='string'?e.db.slice(0,60):'',row:typeof e.db==='string'&&typeof e.row==='string'?e.row.slice(0,60):'',sid:typeof e.sid==='string'&&typeof e.row==='string'?e.sid.slice(0,80):''})).filter(e=>e.e>e.s);
+  return c;
+}
+function mailSeed(){
+  const D=864e5,n=Date.now();
+  const M=(i,from,subj,snip,ago,box,labels,o)=>Object.assign({id:'ml_'+i,from,subj,snip,ts:Math.round(n-ago*D),box,labels:labels||[],read:true,fav:false,n:1},o||{});
+  return [
+    M(1,'Marta Esempio','Riunione di aggiornamento questa settimana?','Ciao! Ti va di sentirci per fare il punto sul progetto?',0.05,'inbox',['todo','net'],{read:false}),
+    M(2,'Team Prodotto','Le novità della settimana (email di esempio)','Questo è un messaggio segnaposto con le novità di prodotto.',0.3,'inbox',[],{read:false}),
+    M(3,'Luca Bianchi','Preventivo da rivedere entro venerdì','Ti allego il preventivo: fammi sapere se va bene così.',1.2,'inbox',['todo'],{read:false}),
+    M(4,'Assistenza Esempio','Risposta alla tua richiesta n. 1042','Abbiamo ricevuto la tua segnalazione e ce ne stiamo occupando.',2,'inbox',['todo','sup'],{n:2}),
+    M(5,'Sara Verdi, io','Re: Bozza del documento','Ho aggiunto alcuni commenti nella seconda sezione.',3,'inbox',['todo'],{read:false,n:3}),
+    M(6,'Notifiche','Errore nell’automazione «Esempio»','L’ultima esecuzione dell’automazione non è andata a buon fine.',5,'inbox',['todo','sys'],{read:false}),
+    M(7,'Notifiche','Stai raggiungendo il limite del piano','Hai utilizzato quasi tutte le operazioni disponibili questo mese.',6,'inbox',['todo','sys']),
+    M(8,'Giulia Neri','Un caffè questa settimana?','Sono in zona giovedì, ci vediamo?',9,'inbox',['todo','net']),
+    M(9,'Fatturazione Esempio','Fattura n. 0001 disponibile','La tua fattura è pronta per il download.',12,'inbox',['inv']),
+    M(10,'Paolo Gialli','Studio di ricerca: ti va di partecipare?','Stiamo cercando partecipanti per una breve intervista.',16,'inbox',['todo']),
+    M(11,'Team Esempio','Sei stato invitato in uno spazio di lavoro','Clicca per accettare l’invito e iniziare a collaborare.',20,'inbox',['todo']),
+    M(12,'io, Chiara','Re: Assistenza — aggiornamento','Grazie, risolto! Chiudo pure la richiesta.',24,'inbox',['todo','sup'],{n:7}),
+    M(13,'Notifiche','Il riepilogo mensile è pronto','Il tuo riepilogo di attività è disponibile.',28,'inbox',['sys']),
+    M(14,'Mario Rossi','Appunti dall’ultima call','Ti riassumo i punti principali emersi ieri.',41,'inbox',[]),
+    M(15,'Zoe dal Team','Benvenuto! Da dove iniziare','Qualche consiglio per prendere confidenza con lo spazio di lavoro.',53,'inbox',[]),
+    M(16,'Newsletter Esempio','Le letture del mese','Una selezione di articoli segnaposto da leggere con calma.',72,'inbox',[]),
+    M(17,'Anna Blu','Foto della giornata','Ti giro le foto che abbiamo scattato.',15,'archive'),
+    M(18,'Ufficio Esempio','Conferma dell’appuntamento','Il tuo appuntamento è stato confermato.',30,'archive',['inv']),
+    M(19,'Davide Viola','Re: Idee per il progetto','Mi piace molto la direzione che stai prendendo.',46,'archive',[],{n:4}),
+    M(20,'Team Esempio','Ricevuta di pagamento','Grazie per il pagamento, in allegato la ricevuta.',61,'archive',['inv']),
+    M(21,'A: Marta Esempio','Re: Riunione di aggiornamento','Va bene giovedì pomeriggio, a presto!',0.8,'sent'),
+    M(22,'A: Luca Bianchi','Re: Preventivo','Grazie, lo guardo e ti rispondo domani.',1.5,'sent'),
+    M(23,'A: Assistenza Esempio','Segnalazione di un problema','Descrizione del problema riscontrato (testo segnaposto).',4,'sent'),
+    M(24,'Bozza','Idee per la presentazione','Testo della bozza segnaposto…',2,'drafts'),
+    M(25,'Bozza','(Senza oggetto)','Testo della bozza segnaposto…',7,'drafts'),
+    M(26,'Bozza','Ringraziamenti','Testo della bozza segnaposto…',19,'drafts'),
+    M(27,'Offerte Imperdibili','Solo per oggi: sconto esclusivo!','Messaggio di spam segnaposto.',3,'spam',[],{read:false}),
+    M(28,'Sconosciuto','Hai vinto un premio','Messaggio di spam segnaposto.',11,'spam'),
+    M(29,'Vecchio Mittente','Messaggio eliminato di esempio','Questo messaggio è nel cestino.',8,'trash'),
+    M(30,'Newsletter Esempio','Edizione precedente','Questo messaggio è nel cestino.',33,'trash')
+  ];
+}
+function fixMailPg(o){
+  const c=o.mp&&typeof o.mp==='object'?o.mp:(o.mp={}),FOLD=['inbox','action','read','archive','all','sent','drafts','spam','trash'],BOX=['inbox','archive','sent','drafts','spam','trash'];
+  c.enabled=c.enabled!==false;
+  c.title=typeof c.title==='string'?c.title:'Email';
+  c.icon=typeof c.icon==='string'?c.icon:'';
+  c.iconColor=typeof c.iconColor==='string'?c.iconColor:'';
+  c.side=c.side!==false;
+  c.sw=Number.isFinite(c.sw)?Math.max(240,Math.min(480,Math.round(c.sw))):0;
+  c.folder=FOLD.includes(c.folder)?c.folder:'inbox';
+  if(!c.seeded||!Array.isArray(c.mails)){c.mails=mailSeed();c.seeded=true}
+  c.mails=c.mails.filter(m=>m&&typeof m.id==='string'&&Number.isFinite(m.ts)).map(m=>({id:m.id.slice(0,40),from:String(m.from||'').slice(0,120),subj:String(m.subj||'').slice(0,300),snip:String(m.snip||'').slice(0,600),ts:m.ts,box:BOX.includes(m.box)?m.box:'inbox',labels:(Array.isArray(m.labels)?m.labels:[]).filter(x=>typeof x==='string').slice(0,6),read:!!m.read,fav:!!m.fav,n:Number.isInteger(m.n)&&m.n>0?Math.min(m.n,99):1}));
   return c;
 }
 function fixGraphPg(o){
@@ -2695,7 +2833,7 @@ function fixRoot(o){
   o.pages.forEach(p=>{if(!Array.isArray(p.blocks)||!p.blocks.length)p.blocks=[B('text','')];if(typeof p.title!=='string')p.title='';p.icon=typeof p.icon==='string'?(ICONS[p.icon]?p.icon:(EMOMAP[p.icon]||'')):'';p.parent=p.parent||null;p.open=p.open!==false;p.fav=!!p.fav;if(typeof p.tplFor!=='string'||!p.tplFor)delete p.tplFor});
   const ids=new Set(o.pages.map(p=>p.id));
   o.pages.forEach(p=>{if(p.parent&&!ids.has(p.parent))p.parent=null});
-  fixHome(o);if(o.cur==='home'&&!o.home.enabled)o.cur=o.pages[0].id;if(o.cur==='graph'&&!o.gp.enabled)o.cur=o.pages[0].id;if(o.cur==='cal'&&!o.cp.enabled)o.cur=o.pages[0].id;if(o.cur!=='home'&&o.cur!=='graph'&&o.cur!=='cal'&&!ids.has(o.cur))o.cur=o.pages[0].id;
+  fixHome(o);if(o.cur==='home'&&!o.home.enabled)o.cur=o.pages[0].id;if(o.cur==='graph'&&!o.gp.enabled)o.cur=o.pages[0].id;if(o.cur==='cal'&&!o.cp.enabled)o.cur=o.pages[0].id;if(o.cur==='mail'&&!o.mp.enabled)o.cur=o.pages[0].id;if(o.cur!=='home'&&o.cur!=='graph'&&o.cur!=='cal'&&o.cur!=='mail'&&!ids.has(o.cur))o.cur=o.pages[0].id;
   o.sb=o.sb&&typeof o.sb==='object'?o.sb:{};
   o.trash=(Array.isArray(o.trash)?o.trash:[]).filter(x=>x&&typeof x==='object'&&typeof x.id==='string'&&['page','db','row'].includes(x.kind)&&typeof x.at==='number').map(x=>{x.pages=Array.isArray(x.pages)?x.pages:[];x.dbs=x.dbs&&typeof x.dbs==='object'?x.dbs:{};return x});
   o.sb.w=Math.max(200,Math.min(420,Number(o.sb.w)||264));o.sb.closed=!!o.sb.closed;
@@ -9762,15 +9900,16 @@ function crumbLevel(i){const e=PSTACK[i];if(!e)return;PSTACK.length=i;panelId=nu
 function renderCrumbs(){
   const c=$('crumbs');if(!c)return;
   const open=!!(panelId&&PD),sep='<span class="crsep" aria-hidden="true">'+ico('chevron-right')+'</span>';
-  const special=isHome()||isGraph()||isCal();
+  const special=isHome()||isGraph()||isCal()||isMail();
   if(special&&!open){
-    const k=isHome()?[homeIconHTML(),homeTitle()]:isGraph()?[graphIconHTML(),graphTitle()]:[calIconHTML(),calTitle()];
+    if(isMail()&&MS.open&&MS.mode==='full'){const mm=mailPg().mails.find(x=>x.id===MS.open);if(mm){c.innerHTML='<button type="button" class="crumb" data-ml="close" title="'+esc(mailTitle())+'">'+mailIconHTML()+'<span>'+esc(mailTitle())+'</span></button>'+sep+'<span class="crumb" aria-current="page"><span>'+esc(mm.subj||'(Senza oggetto)')+'</span></span>';return}}
+    const k=isHome()?[homeIconHTML(),homeTitle()]:isGraph()?[graphIconHTML(),graphTitle()]:isMail()?[mailIconHTML(),mailTitle()]:[calIconHTML(),calTitle()];
     c.innerHTML='<span class="crumb" aria-current="page">'+k[0]+'<span>'+esc(k[1])+'</span></span>';return;
   }
   const pagePath=pg=>{const path=[];let p=pg;while(p){path.unshift(p);p=p.parent?pageById(p.parent):null}
     return path.map(x=>({act:'crumb',id:x.id,icon:iconHTML(x),label:pTitle(x)}))};
   let items=[];
-  if(special)items=[{act:'crumb',id:ROOT.cur,icon:isHome()?homeIconHTML():isGraph()?graphIconHTML():calIconHTML(),label:isHome()?homeTitle():isGraph()?graphTitle():calTitle()}];
+  if(special)items=[{act:'crumb',id:ROOT.cur,icon:isHome()?homeIconHTML():isGraph()?graphIconHTML():isMail()?mailIconHTML():calIconHTML(),label:isHome()?homeTitle():isGraph()?graphTitle():isMail()?mailTitle():calTitle()}];
   else items=pagePath(curPage());
   if(open){
     const lv=PSTACK.concat([{id:panelId,db:PD}]);
@@ -10001,7 +10140,8 @@ inboxBadge();renderInbox();
 /* ---------- home ---------- */
 const isHome=()=>ROOT.cur==='home';
 const isGraph=()=>ROOT.cur==='graph';
-const isSpecial=()=>isHome()||isGraph()||isCal();
+const isMail=()=>ROOT.cur==='mail';
+const isSpecial=()=>isHome()||isGraph()||isCal()||isMail();
 const graphPg=()=>fixGraphPg(ROOT);
 const graphIconHTML=()=>{const g=graphPg();return icoC(ICONS[g.icon]?g.icon:'network',g.iconColor)};
 const graphTitle=()=>(graphPg().title||'').trim()||'Grafo';
@@ -10899,9 +11039,9 @@ function renderPage(keepSb){
   applyAcct();
   const tr=isCollab()?tplRootOf(acctId()):null,none=isCollab()&&!tr,nt=$('notpl');
   if(nt)nt.hidden=!none;
-  if(none){$('dbview').hidden=true;$('homeview').hidden=true;$('graphview').hidden=true;$('calview').hidden=true;renderSidebar();const c=$('crumbs');if(c)c.innerHTML='';const t=$('tbr');if(t)t.innerHTML='';renderCtBar();return}
-  if(tr&&(ROOT.cur==='home'||ROOT.cur==='graph'||ROOT.cur==='cal'||!inScope(pageById(ROOT.cur))))ROOT.cur=tr.id;
-  const hm=isHome(),gm=isGraph(),cm=isCal();$('dbview').hidden=hm||gm||cm;$('homeview').hidden=!hm;$('graphview').hidden=!gm;$('calview').hidden=!cm;
+  if(none){$('dbview').hidden=true;$('homeview').hidden=true;$('graphview').hidden=true;$('calview').hidden=true;$('mailview').hidden=true;renderSidebar();const c=$('crumbs');if(c)c.innerHTML='';const t=$('tbr');if(t)t.innerHTML='';renderCtBar();return}
+  if(tr&&(ROOT.cur==='home'||ROOT.cur==='graph'||ROOT.cur==='cal'||ROOT.cur==='mail'||!inScope(pageById(ROOT.cur))))ROOT.cur=tr.id;
+  const hm=isHome(),gm=isGraph(),cm=isCal(),mm=isMail();$('dbview').hidden=hm||gm||cm||mm;$('homeview').hidden=!hm;$('graphview').hidden=!gm;$('calview').hidden=!cm;$('mailview').hidden=!mm;
   const hb=document.querySelector('.sbhome');if(hb){hb.setAttribute('aria-current',String(hm));hb.hidden=!ROOT.home.enabled||isCollab()}
   const hT=$('sbhomeT');if(hT)hT.textContent=homeTitle();
   const hI=$('sbhomeI');if(hI)hI.innerHTML=homeIconHTML();
@@ -10912,7 +11052,13 @@ function renderPage(keepSb){
   if(!cm){const cv=$('calview');if(cv&&cv.firstChild)cv.innerHTML='';renderCalSide()}
   const gT=$('sbgraphT');if(gT)gT.textContent=graphTitle();
   const gI=$('sbgraphI');if(gI)gI.innerHTML=graphIconHTML();
+  const mb=document.querySelector('.sbmail');if(mb){mb.setAttribute('aria-current',String(mm));mb.hidden=!mailPg().enabled||isCollab()}
+  const mT=$('sbmailT');if(mT)mT.textContent=mailTitle();
+  const mI=$('sbmailI');if(mI)mI.innerHTML=mailIconHTML();
+  if(!mm){const mv=$('mailview');if(mv&&mv.firstChild)mv.innerHTML=''}
+  renderMailSide();renderMailPanel();
   if(!gm){const gv=$('graphview');if(gv&&gv.firstChild){gv.innerHTML='';if(typeof renderGraph==='function')renderGraph()}}
+  if(mm){renderCtBar();applySb();renderMailPage();if(!keepSb)renderSidebar();renderCrumbs();if(keepSb)markSidebar();return}
   if(cm){renderCtBar();applySb();renderCalPage();if(!keepSb)renderSidebar();renderCrumbs();if(keepSb)markSidebar();return}
   if(gm){renderCtBar();applySb();renderGraphPage();if(!keepSb)renderSidebar();renderCrumbs();if(keepSb)markSidebar();return}
   if(hm){renderCtBar();applySb();renderHome();if(!keepSb)renderSidebar();renderCrumbs();if(keepSb)markSidebar();return}
@@ -10922,8 +11068,8 @@ function renderPage(keepSb){
   renderCrumbs();renderCtBar();
 }
 function goPage(id,keepSb){
-  if(id==='cal'?!calPg().enabled:id==='graph'?!graphPg().enabled:id==='home'?!ROOT.home.enabled:!pageById(id))return;
-  if(isCollab()&&(id==='home'||id==='graph'||id==='cal'||!inScope(pageById(id))))return;
+  if(id==='mail'?!mailPg().enabled:id==='cal'?!calPg().enabled:id==='graph'?!graphPg().enabled:id==='home'?!ROOT.home.enabled:!pageById(id))return;
+  if(isCollab()&&(id==='home'||id==='graph'||id==='cal'||id==='mail'||!inScope(pageById(id))))return;
   closePop();closePanel();closeSlash();CRX=false;
   const pv=pageById(id);if(pv)pv.seen=Date.now();
   ROOT.cur=id;save();
@@ -11377,7 +11523,8 @@ function renderSettings(){
      <h3 class="sh">Barra laterale</h3>
      ${row('Pagina Home',`<label class="chkline"><input type="checkbox" role="switch" class="tgsw" id="homeEn" aria-label="Mostra la pagina Home" ${ROOT.home.enabled?'checked':''}></label>`)}
      ${row('Pagina Calendario',`<label class="chkline"><input type="checkbox" role="switch" class="tgsw" id="calEn" aria-label="Mostra la pagina Calendario" ${calPg().enabled?'checked':''}></label>`)}
-     ${row('Pagina Grafo',`<label class="chkline"><input type="checkbox" role="switch" class="tgsw" id="graphEn" aria-label="Mostra la pagina Grafo" ${graphPg().enabled?'checked':''}></label>`)}`;
+     ${row('Pagina Grafo',`<label class="chkline"><input type="checkbox" role="switch" class="tgsw" id="graphEn" aria-label="Mostra la pagina Grafo" ${graphPg().enabled?'checked':''}></label>`)}
+     ${row('Pagina Email',`<label class="chkline"><input type="checkbox" role="switch" class="tgsw" id="mailEn" aria-label="Mostra la pagina Email" ${mailPg().enabled?'checked':''}></label>`)}`;
   }else if(sec==='aspetto'){
     content=preview()+
      `<h3 class="sh">Salva tema</h3>`+
@@ -12308,7 +12455,7 @@ function fsApply(sc,adopt,del){
     d.rows=[...m.values()].sort((a,b)=>(ro[a.id]??1e9)-(ro[b.id]??1e9))});
   Object.keys(dbs).forEach(k=>{const d=dbs[k];if(d&&d.src&&!dbs[d.src])delete dbs[k]});
   if(!ROOT.pages.length)ROOT.pages=seedRoot().pages;
-  if(ROOT.cur!=='home'&&ROOT.cur!=='graph'&&ROOT.cur!=='cal'&&!ids.has(ROOT.cur))ROOT.cur=ROOT.pages[0].id;
+  if(ROOT.cur!=='home'&&ROOT.cur!=='graph'&&ROOT.cur!=='cal'&&ROOT.cur!=='mail'&&!ids.has(ROOT.cur))ROOT.cur=ROOT.pages[0].id;
   adopt.forEach(i=>{const r=F[i];if(r)fsNote(r,sc.fileSet)});
   fsAfterApply();
 }
@@ -12724,7 +12871,7 @@ function switchAcct(id){
   closePop();closePanel();closeSlash();
   if(from===MAINID)ROOT.mainCur=ROOT.cur;
   ROOT.acct=id;
-  if(id===MAINID){const t=ROOT.mainCur;ROOT.cur=((t==='home'&&ROOT.home.enabled)||(t==='graph'&&graphPg().enabled)||(t==='cal'&&calPg().enabled)||(t&&t!=='home'&&t!=='graph'&&t!=='cal'&&pageById(t)))?t:(ROOT.home.enabled?'home':(ROOT.pages.find(x=>!x.parent&&!x.tplFor)||ROOT.pages[0]).id)}
+  if(id===MAINID){const t=ROOT.mainCur;ROOT.cur=((t==='home'&&ROOT.home.enabled)||(t==='graph'&&graphPg().enabled)||(t==='cal'&&calPg().enabled)||(t==='mail'&&mailPg().enabled)||(t&&t!=='home'&&t!=='graph'&&t!=='cal'&&t!=='mail'&&pageById(t)))?t:(ROOT.home.enabled?'home':(ROOT.pages.find(x=>!x.parent&&!x.tplFor)||ROOT.pages[0]).id)}
   else{const r=tplRootOf(id);if(r)ROOT.cur=r.id}
   save();
   if(settingsOpen())location.hash='#database';
@@ -12765,6 +12912,176 @@ function route(){
 }
 window.addEventListener('hashchange',route);
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyUI)}catch(e){}
+/* ---------- Pagina Email (segnaposto) ----------
+   Elenco delle email con raggruppamento per data; la barra laterale (viste e cartelle) sta a destra come nel Calendario.
+   I messaggi sono d’esempio e vivono in ROOT.mp.mails: nessun account di posta è ancora collegato. */
+const MAIL_VIEWS=[['inbox','Posta in arrivo','inbox'],['action','Da fare','checkmark-square'],['read','Letti','book'],['archive','Archivio','archive']];
+const MAIL_BOXES=[['all','Tutta la posta','mail'],['sent','Inviati','send'],['drafts','Bozze','drafts'],['spam','Spam','flag'],['trash','Cestino','delete']];
+const MAIL_LABELS={todo:['Da fare','blue'],net:['Rete','pink'],sup:['Supporto','yellow'],sys:['Sistema','gray'],inv:['Fatture','green']};
+const MS={open:null,q:'',mode:'center',pb:'center'};
+function mailPg(){return fixMailPg(ROOT)}
+const mailIconHTML=()=>{const c=mailPg();return icoC(ICONS[c.icon]?c.icon:'mail',c.iconColor)};
+const mailTitle=()=>(mailPg().title||'').trim()||'Email';
+function mailIconPop(anchor){
+  const C0=mailPg(),re=()=>{save();const i=$('sbmailI');if(i)i.innerHTML=mailIconHTML();renderCrumbs();const b=$('mIcon');if(b)b.innerHTML=mailIconHTML()};
+  iconPicker(anchor,{icon:C0.icon,color:C0.iconColor,removeLabel:'Predefinita',onPick:(m,c)=>{C0.icon=m;C0.iconColor=c;re()},onColor:c=>{C0.iconColor=c;re()},onRemove:()=>{C0.icon='';C0.iconColor='';re()}});
+}
+function mailIn(m,f){
+  switch(f){
+    case 'inbox':return m.box==='inbox';
+    case 'action':return m.box==='inbox'&&m.labels.includes('todo');
+    case 'read':return m.box==='inbox'&&m.read;
+    case 'archive':return m.box==='archive';
+    case 'all':return m.box!=='spam'&&m.box!=='trash';
+    default:return m.box===f;
+  }
+}
+function mailList(P){
+  const q=(MS.q||'').trim().toLowerCase();
+  let a=P.mails.filter(m=>mailIn(m,P.folder));
+  if(q)a=P.mails.filter(m=>m.box!=='trash'&&(m.from+' '+m.subj+' '+m.snip).toLowerCase().includes(q));
+  return a.sort((x,y)=>y.ts-x.ts);
+}
+function mailCount(P,k){
+  if(k==='inbox')return P.mails.filter(m=>m.box==='inbox'&&!m.read).length;
+  if(k==='action')return P.mails.filter(m=>mailIn(m,'action')&&!m.read).length;
+  if(k==='drafts')return P.mails.filter(m=>m.box==='drafts').length;
+  if(k==='spam')return P.mails.filter(m=>m.box==='spam'&&!m.read).length;
+  return 0;
+}
+const mailDay=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
+function mailGroup(ts){
+  const dd=Math.round((mailDay(Date.now())-mailDay(ts))/864e5);
+  if(dd<=0)return 'Oggi';
+  if(dd<7)return 'Ultimi 7 giorni';
+  if(dd<30)return 'Ultimi 30 giorni';
+  const d=new Date(ts),n=new Date(),mo=d.toLocaleDateString('it-IT',{month:'long'}),T=mo.charAt(0).toUpperCase()+mo.slice(1);
+  return d.getFullYear()===n.getFullYear()?T:T+' '+d.getFullYear();
+}
+function mailDate(ts){
+  const d=new Date(ts);
+  if(mailDay(ts)===mailDay(Date.now()))return d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+  return d.toLocaleDateString('it-IT',{day:'numeric',month:'short'});
+}
+const mailChips=m=>m.labels.filter(k=>MAIL_LABELS[k]).map(k=>`<span class="mc" style="--cc:var(--h-${MAIL_LABELS[k][1]})">${MAIL_LABELS[k][0]}</span>`).join('');
+function mailRow(m,P){
+  const trash=m.box==='trash',draft=m.box==='drafts';
+  return `<div class="mrow${m.read?'':' unread'}" data-ml="open" data-id="${m.id}" role="button" tabindex="0">
+    <button type="button" class="mchk" data-ml="read" data-id="${m.id}" aria-label="${m.read?'Segna come non letta':'Segna come letta'}" title="${m.read?'Segna come non letta':'Segna come letta'}"><i></i></button>
+    <span class="mfrom">${esc(m.from)}${m.n>1?`<small>${m.n}</small>`:''}${draft?'<em>Bozza</em>':''}</span>
+    <span class="mmid"><span class="msub">${esc(m.subj)||'(Senza oggetto)'}</span><span class="mlab">${mailChips(m)}</span></span>
+    <span class="mdate">${mailDate(m.ts)}</span>
+    <span class="macts">
+      <button type="button" class="tbi" data-ml="arch" data-id="${m.id}" aria-label="${m.box==='archive'?'Sposta in arrivo':'Archivia'}" title="${m.box==='archive'?'Sposta in arrivo':'Archivia'}">${ico('archive')}</button>
+      <button type="button" class="tbi" data-ml="del" data-id="${m.id}" aria-label="${trash?'Elimina definitivamente':'Sposta nel cestino'}" title="${trash?'Elimina definitivamente':'Sposta nel cestino'}">${ico('delete')}</button>
+      <button type="button" class="tbi" data-ml="fav" data-id="${m.id}" aria-pressed="${m.fav}" aria-label="Contrassegna" title="Contrassegna">${ico(m.fav?'star':'star-outline')}</button>
+      <button type="button" class="tbi" data-ml="soon" aria-label="Posticipa" title="Posticipa">${ico('clock')}</button>
+      <button type="button" class="tbi" data-ml="soon" aria-label="Etichetta" title="Etichetta">${ico('tag')}</button>
+    </span></div>`;
+}
+const mailTbrInner=(m,side)=>`<span class="led">${esc(mailDate(m.ts))}</span><button type="button" class="tbi" data-ml="arch" data-id="${m.id}" aria-label="${m.box==='archive'?'Sposta in arrivo':'Archivia'}" title="${m.box==='archive'?'Sposta in arrivo':'Archivia'}">${ico('archive')}</button><button type="button" class="tbi" data-ml="del" data-id="${m.id}" aria-label="Sposta nel cestino" title="Sposta nel cestino">${ico('delete')}</button><button type="button" class="tbi" data-ml="unread" data-id="${m.id}" aria-label="Segna come non letta" title="Segna come non letta">${ico('mail')}</button><button type="button" class="tbi" data-ml="fav" data-id="${m.id}" aria-pressed="${m.fav}" aria-label="Contrassegna" title="Contrassegna">${ico(m.fav?'star':'star-outline')}</button>${side?`<button type="button" class="tbi cside" data-tb="mside" aria-pressed="${!!mailPg().side}" aria-label="Barra laterale della posta" title="Barra laterale della posta">${ico('sidebar-left')}</button>`:''}`;
+function mailDetail(m){
+  const ini=(m.from.replace(/^A:\s*/,'').trim().charAt(0)||'?').toUpperCase();
+  return `<div class="mdet"><h1 class="mdt">${esc(m.subj)||'(Senza oggetto)'}</h1>
+    <div class="mdmeta"><span class="mdav">${esc(ini)}</span><div><b>${esc(m.from)}</b><div>${esc(new Date(m.ts).toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'}))}</div></div><span class="mlab" style="margin-left:auto;display:flex;gap:6px">${mailChips(m)}</span></div>
+    <div class="mdbody"><p>${esc(m.snip)}</p><p>Questo è il testo segnaposto del messaggio. Qui comparirà il contenuto completo dell’email quando verrà collegato un account di posta.</p></div>
+    <div class="mdact"><button type="button" data-ml="soon">${ico('reply')}Rispondi</button><button type="button" data-ml="soon">${ico('forward')}Inoltra</button></div></div>`;
+}
+function mailSetMode(k){MS.mode=k;if(k!=='full')MS.pb=k;renderMailPanel()}
+function mailModePop(anchor){popup(anchor,{width:'210px',build:()=>[['side','window','Anteprima laterale'],['center','square','Vista centrale'],['full','page-full','Pagina intera']].map(([k,ic,l])=>`<button type="button" class="it mit" data-p="${k}"><span class="mic">${ico(ic)}</span><span class="mtx">${l}</span>${MS.mode===k?CKS:''}</button>`).join(''),click:a=>{closePop();mailSetMode(a)}})}
+/* l’email si apre come le righe dei database: anteprima laterale, vista centrale o pagina intera, con gli stessi pulsanti */
+function renderMailPanel(){
+  const h=$('panelHost');if(!h)return;
+  const P=mailPg(),m=isMail()&&MS.open?P.mails.find(x=>x.id===MS.open):null;
+  if(!m){
+    if(h.dataset.mail){h.innerHTML='';delete h.dataset.mail;delete h.dataset.ms;h.style.removeProperty('--csw');try{renderCrumbs()}catch(e){}}
+    if(!isMail())MS.open=null;return;
+  }
+  const md=MS.mode,full=md==='full',list=mailList(P),i=list.findIndex(x=>x.id===m.id),pv=i>0?list[i-1]:null,nx=i>=0&&i<list.length-1?list[i+1]:null;
+  const old=h.querySelector('#panel'),st=old&&h.dataset.mail?old.scrollTop:0;
+  h.dataset.mail='1';h.dataset.ms='1';h.style.setProperty('--csw',(P.side?(P.sw||300):0)+'px');
+  h.innerHTML=`<div class="scrim" data-ml="close"></div><aside id="panel" class="mailpanel" data-mode="${md}" role="dialog" aria-label="Email">
+   <div class="pbar"><div class="ptools"><button type="button" class="tbi" data-ml="close" aria-label="Chiudi la pagina" title="Chiudi la pagina">${ico('chev-double-right')}</button><button type="button" class="tbi" data-ml="pexpand" aria-label="${full?'Riduci':'Apri a schermo intero'}" title="${full?'Riduci':'Apri a schermo intero'}">${ico(full?'condense':'expand')}</button><span class="psepv"></span><button type="button" class="tbi" data-ml="pmode" aria-label="Cambia visualizzazione" title="Cambia visualizzazione">${ico(md==='side'?'window':md==='center'?'square':'page-full')}</button><span class="psepv"></span><button type="button" class="tbi" data-ml="pprev"${pv?` data-id="${pv.id}"`:' disabled'} aria-label="Pagina precedente" title="Pagina precedente">${ico('arrow-up-basic')}</button><button type="button" class="tbi" data-ml="pnext"${nx?` data-id="${nx.id}"`:' disabled'} aria-label="Pagina successiva" title="Pagina successiva">${ico('arrow-down-basic')}</button></div><div class="tbr">${mailTbrInner(m,false)}</div></div>
+   ${mailDetail(m)}</aside>`;
+  const pn=h.querySelector('#panel');if(pn&&st)pn.scrollTop=st;
+  try{renderCrumbs()}catch(e){}
+}
+function mailRefresh(){renderMailSide();renderMailPage();renderMailPanel()}
+function renderMailPage(){
+  const h=$('mailview');if(!h)return;
+  const P=mailPg(),all=MAIL_VIEWS.concat(MAIL_BOXES),cur=all.find(x=>x[0]===P.folder)||all[0];
+  const head=`<div class="hhead"><div class="ptitle"><button type="button" class="picon" id="mIcon" data-home="mailicon" aria-label="Icona della pagina">${mailIconHTML()}</button><h1><input id="mTitle" class="title-in" value="${esc(P.title||'')}" placeholder="Email" aria-label="Titolo della pagina"></h1></div><div class="hact"></div></div>`;
+  if(MS.open&&!P.mails.some(x=>x.id===MS.open))MS.open=null;
+  const list=mailList(P),n=mailCount(P,P.folder),q=(MS.q||'').trim();
+  let body='',last='';
+  list.forEach(m=>{const g=mailGroup(m.ts);if(g!==last){body+=`<div class="mgrp">${esc(g)}</div>`;last=g}body+=mailRow(m,P)});
+  if(!list.length)body=`<div class="mempty">${ico(q?'search':cur[2])}<b>${q?'Nessun risultato':'Nessuna email'}</b><span>${q?'Prova con un’altra ricerca.':'Non ci sono messaggi in questa vista.'}</span></div>`;
+  h.innerHTML=head+`<div class="mbar"><div class="mfold">${ico(q?'search':cur[2])}<span>${q?'Risultati per «'+esc(q)+'»':esc(cur[1])}</span>${n&&!q?`<small>${n}</small>`:''}</div>
+    <div class="mtools"><button type="button" class="mauto" data-ml="soon">${ico('magic-wand')}Etichetta auto</button>
+    <button type="button" class="tbi" data-ml="soon" aria-label="Filtra" title="Filtra">${ico('filtered')}</button>
+    <button type="button" class="tbi" data-ml="soon" aria-label="Visualizzazione" title="Visualizzazione">${ico('sliders-horizontal')}</button>
+    <button type="button" class="tbi" data-ml="refresh" aria-label="Aggiorna" title="Aggiorna">${ico('refresh')}</button></div></div>`+`<div class="mlist" role="list">${body}</div>`;
+}
+function renderMailSide(){
+  const a=$('mailside'),app=$('app');if(!a)return;
+  const open=isMail()&&!!mailPg().side;
+  a.hidden=!open;if(app&&(open||isMail()))app.dataset.cs=open?'open':'';
+  document.querySelectorAll('[data-tb="mside"]').forEach(b=>b.setAttribute('aria-pressed',String(open)));
+  if(!open){a.innerHTML='';return}
+  const P=mailPg(),row=x=>{const c=mailCount(P,x[0]);return `<button type="button" class="msr${P.folder===x[0]?' on':''}" data-ml="folder" data-k="${x[0]}">${ico(x[2])}<span>${x[1]}</span>${c?`<small>${c}</small>`:''}</button>`};
+  a.style.setProperty('--csw',(P.sw||300)+'px');
+  a.innerHTML=`<div class="csscroll"><div class="msw">${ico('search')}<input type="search" class="msearch" id="mailQ" placeholder="Cerca" aria-label="Cerca nella posta" value="${esc(MS.q)}" autocomplete="off"></div>
+    <button type="button" class="mcompose" data-ml="soon">${ico('compose')}Scrivi</button>
+    <section><h6>Viste</h6>${MAIL_VIEWS.map(row).join('')}<button type="button" class="msr mm" data-ml="soon">${ico('add')}<span>Nuova vista</span></button></section>
+    <section><h6>Posta</h6>${MAIL_BOXES.map(row).join('')}</section></div><div class="msresize" role="separator" aria-orientation="vertical" aria-label="Larghezza della barra laterale"></div>`;
+}
+document.addEventListener('pointerdown',e=>{
+  const h=e.target.closest&&e.target.closest('.msresize');if(!h||e.button!==0)return;
+  e.preventDefault();const a=$('mailside'),P=mailPg();let w=P.sw||300;
+  document.body.style.userSelect='none';document.body.style.cursor='col-resize';
+  const mv=x=>{w=Math.max(240,Math.min(480,Math.round((document.documentElement.clientWidth-x.clientX)/ZF())));a.style.setProperty('--csw',w+'px');const ph=$('panelHost');if(ph&&ph.dataset.ms)ph.style.setProperty('--csw',w+'px')};
+  const up=()=>{document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.body.style.userSelect='';document.body.style.cursor='';P.sw=w;save()};
+  document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);
+});
+document.addEventListener('click',e=>{
+  const g=e.target.closest&&e.target.closest('[data-home="gomail"]');if(g){if(!isMail()){MS.open=null;goPage('mail')}return}
+  const ic=e.target.closest&&e.target.closest('[data-home="mailicon"]');if(ic){mailIconPop(ic);return}
+  const tb=e.target.closest&&e.target.closest('[data-tb="mside"]');if(tb){const P=mailPg();P.side=!P.side;save();renderMailSide();renderMailPanel();renderTbr();return}
+  const el=e.target.closest&&e.target.closest('[data-ml]');if(!el||!isMail())return;
+  const a=el.dataset.ml,P=mailPg(),m=el.dataset.id?P.mails.find(x=>x.id===el.dataset.id):null;
+  const upd=()=>{save();mailRefresh()};
+  if(a==='folder'){P.folder=el.dataset.k;MS.open=null;MS.q='';upd()}
+  else if(a==='open'&&m){m.read=true;MS.open=m.id;MS.mode=MS.pb||'center';upd()}
+  else if(a==='read'&&m){m.read=!m.read;upd()}
+  else if(a==='unread'&&m){m.read=false;MS.open=null;upd()}
+  else if(a==='arch'&&m){m.box=m.box==='archive'?'inbox':'archive';MS.open=null;upd();toast(m.box==='archive'?'Email archiviata':'Spostata in arrivo')}
+  else if(a==='del'&&m){if(m.box==='trash'){P.mails=P.mails.filter(x=>x!==m);toast('Email eliminata')}else{m.box='trash';toast('Spostata nel cestino')}MS.open=null;upd()}
+  else if(a==='fav'&&m){m.fav=!m.fav;upd()}
+  else if(a==='back'||a==='close'){MS.open=null;mailRefresh()}
+  else if(a==='pexpand'){if(MS.mode==='full')MS.mode=MS.pb||'center';else{MS.pb=MS.mode;MS.mode='full'}renderMailPanel()}
+  else if(a==='pmode')mailModePop(el);
+  else if((a==='pprev'||a==='pnext')&&m){m.read=true;MS.open=m.id;upd();const pn=$('panel');if(pn)pn.scrollTop=0}
+  else if(a==='refresh'){renderMailPage()}
+  else if(a==='soon')toast('Funzione in arrivo');
+});
+document.addEventListener('keydown',e=>{
+  if((e.key==='Enter'||e.key===' ')&&isMail()&&e.target.classList&&e.target.classList.contains('mrow')){e.preventDefault();e.target.click()}
+  if(e.key==='Escape'&&isMail()&&MS.open&&!document.querySelector('.pop')&&!/^(INPUT|TEXTAREA)$/.test((e.target||{}).tagName||'')){MS.open=null;mailRefresh()}
+});
+document.addEventListener('input',e=>{
+  const t=e.target;if(!t)return;
+  if(t.id==='mTitle'){mailPg().title=t.value;save();const s=$('sbmailT');if(s)s.textContent=mailTitle();renderCrumbs()}
+  else if(t.id==='mailQ'){MS.q=t.value;MS.open=null;renderMailPage()}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;if(!t||t.id!=='mailEn')return;
+  mailPg().enabled=t.checked;
+  if(!t.checked&&ROOT.cur==='mail')ROOT.cur=ROOT.home.enabled?'home':ROOT.pages[0].id;
+  save();renderPage();
+});
+/* il Calendario non ha la barra di scorrimento della pagina: il suo pulsante della sidebar si sposta a sinistra della larghezza di quella barra, così sta nello stesso punto della pagina Email */
+function setSbw(){const d=document.createElement('div'),k=document.createElement('div');d.style.cssText='position:fixed!important;top:-9999px!important;left:0!important;width:100px!important;height:100px!important;margin:0!important;padding:0!important;border:0!important;box-sizing:border-box!important;overflow:scroll!important;zoom:1!important';k.style.cssText='height:200px!important;width:100%!important;margin:0!important;padding:0!important;border:0!important';d.appendChild(k);document.body.appendChild(d);const w=Math.max(0,Math.min(40,d.getBoundingClientRect().width-k.getBoundingClientRect().width));d.remove();let z=1;try{z=ZF()||1}catch(e){}document.documentElement.style.setProperty('--pgscroll',(w/z)+'px')}
+setSbw();addEventListener('resize',setSbw);
 applyUI();
 renderPage();
 route();
@@ -12776,15 +13093,16 @@ const pgMd=p=>(p.blocks||[]).map((b,i)=>{const t=String(bTxt(b)).replace(/<[^>]*
 function renderTbr(){
   const h=$('tbr');if(!h)return;
   if(panelId&&PD&&PMODE==='full'){const rr=(PD.rows||[]).find(x=>x.id===panelId);if(rr){h.innerHTML=rowTbrInner(rr);return}}
+  if(isMail()&&MS.open&&MS.mode==='full'){const mm=mailPg().mails.find(x=>x.id===MS.open);if(mm){h.innerHTML=mailTbrInner(mm,true);return}}
   const p=isSpecial()?null:curPage();
   const app=document.querySelector('.app');if(app)app.classList.toggle('locked',!!(p&&(p.locked||collabLocked())));
-  h.innerHTML=(p?`<span class="led">${p.ed?'Modificato '+esc(blkDate(p.ed)):'Nessuna modifica'}</span><button type="button" class="tbi" data-tb="link" aria-label="Copia link" title="Copia link">${ico('link')}</button>`:'')+`${p?`<button type="button" class="tbi" data-tb="fav" aria-pressed="${!!p.fav}" aria-label="${p.fav?'Rimuovi dai preferiti':'Aggiungi ai preferiti'}" title="${p.fav?'Rimuovi dai preferiti':'Aggiungi ai preferiti'}">${p.fav?icoC('sys-star-fill','accent'):ico('star-outline')}</button>`:''}${isCal()?`<button type="button" class="tbi cside" data-tb="cside" aria-pressed="${!!calPg().side}" aria-label="Barra laterale del calendario" title="Barra laterale del calendario">${ico('sidebar-left')}</button>`:''}${isCal()?'':`<button type="button" class="tbi" data-tb="menu" aria-label="Altre azioni" title="Altre azioni">${ico('more')}</button>`}`;
+  h.innerHTML=(p?`<span class="led">${p.ed?'Modificato '+esc(blkDate(p.ed)):'Nessuna modifica'}</span><button type="button" class="tbi" data-tb="link" aria-label="Copia link" title="Copia link">${ico('link')}</button>`:'')+`${p?`<button type="button" class="tbi" data-tb="fav" aria-pressed="${!!p.fav}" aria-label="${p.fav?'Rimuovi dai preferiti':'Aggiungi ai preferiti'}" title="${p.fav?'Rimuovi dai preferiti':'Aggiungi ai preferiti'}">${p.fav?icoC('sys-star-fill','accent'):ico('star-outline')}</button>`:''}${isCal()?`<button type="button" class="tbi cside" data-tb="cside" aria-pressed="${!!calPg().side}" aria-label="Barra laterale del calendario" title="Barra laterale del calendario">${ico('sidebar-left')}</button>`:''}${isMail()?`<button type="button" class="tbi cside" data-tb="mside" aria-pressed="${!!mailPg().side}" aria-label="Barra laterale della posta" title="Barra laterale della posta">${ico('sidebar-left')}</button>`:''}${isCal()||isMail()?'':`<button type="button" class="tbi" data-tb="menu" aria-label="Altre azioni" title="Altre azioni">${ico('more')}</button>`}`;
 }
 {const _rc=renderCrumbs;renderCrumbs=function(){_rc.apply(this,arguments);renderTbr()}}
 let _edT;const markEdited=e=>{if(isSpecial()||!e.target.closest||!e.target.closest('.main,#panelHost')||e.target.closest('#tbr,.pop'))return;const p=curPage();if(!p)return;p.ed=Date.now();clearTimeout(_edT);_edT=setTimeout(()=>{save();const l=document.querySelector('#tbr .led');if(l&&!(panelId&&PMODE==='full'))l.textContent='Modificato '+blkDate(p.ed)},500)};
 document.addEventListener('input',markEdited,true);document.addEventListener('change',markEdited,true);
 function pageMenu(anchor){
-  if(isGraph()||isCal())return;
+  if(isGraph()||isCal()||isMail())return;
   if(isHome()){
     popup(anchor,{width:'290px',
       build:()=>`<button type="button" class="it mit" data-p="__addview"><span class="mic">${ico('add')}</span><span class="mtx">Aggiungi vista</span></button><div class="sep"></div>`+'<h5>Blocchi della Home</h5>'+homeBlockNames().map(([k,l])=>{const on=!ROOT.home.hide[k];return `<button type="button" class="it mit" data-p="${esc(k)}"><span class="mtx">${l}</span><span class="sw2${on?' on':''}"></span></button>`}).join(''),
@@ -12908,7 +13226,7 @@ function navPush(k){
 /* chiusa la pagina intera (Esc, ecc.): si torna alla pagina sottostante, che diventa una voce della cronologia */
 {const _cp=closePanel;closePanel=function(){const wasFull=!!panelId&&PMODE==='full';const r=_cp.apply(this,arguments);if(wasFull&&!PGNAV.inGo&&!PGNAV.busy&&ROOT.cur)navPush(ROOT.cur);return r}}
 setTimeout(()=>{if(ROOT.cur&&!PGNAV.st.length){PGNAV.st=[ROOT.cur];PGNAV.i=0}updNav()},0);
-function navOk(k){return k==='cal'?calPg().enabled:k==='graph'?graphPg().enabled:k==='home'||(typeof k==='string'&&k.startsWith('row:')?!!findRowAny(k.slice(4)):!!pageById(k))}
+function navOk(k){return k==='mail'?mailPg().enabled:k==='cal'?calPg().enabled:k==='graph'?graphPg().enabled:k==='home'||(typeof k==='string'&&k.startsWith('row:')?!!findRowAny(k.slice(4)):!!pageById(k))}
 function navOpenRow(rid){
   const f=findRowAny(rid);if(!f)return;
   const pg=ROOT.pages.find(p=>JSON.stringify(p.blocks||[]).includes('"db":"'+f.db.id+'"'));
