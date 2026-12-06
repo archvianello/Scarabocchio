@@ -2625,7 +2625,7 @@ let ROOT=loadRoot();
 let S=ROOT.dbs[Object.keys(ROOT.dbs)[0]],CTX=null;
 /* con la sincronizzazione attiva nulla viene salvato nel browser: i dati restano in memoria finché la cartella non li ha ricevuti */
 var SYNC={auto:(()=>{try{return localStorage.getItem('nn_fs_auto')==='1'}catch(e){return false}})(),ver:0,soon:null};
-function save(){try{autoScan()}catch(e){}if(SYNC.auto){SYNC.ver++;if(SYNC.soon)SYNC.soon();let pcw=false;try{pcw=!!(FSX.pc&&!FSX.pc.proxy)}catch(e){}if(!pcw)return}try{localStorage.setItem(KEY3,JSON.stringify(ROOT))}catch(e){}}
+function save(){try{autoScan()}catch(e){}if(SYNC.auto){SYNC.ver++;try{fsCacheSoon()}catch(e){}if(SYNC.soon)SYNC.soon();let pcw=false;try{pcw=!!(FSX.pc&&!FSX.pc.proxy)}catch(e){}if(!pcw)return}try{localStorage.setItem(KEY3,JSON.stringify(ROOT))}catch(e){}}
 /* ---------- collaboratori (Impostazioni) e proprietà Persona ---------- */
 const people=()=>ROOT.people||(ROOT.people=[]);
 const ptags=()=>ROOT.ptags||(ROOT.ptags=[]);
@@ -10182,16 +10182,16 @@ function renderSettings(){
   }else if(sec==='collaboratori'){content=peopleHTML()
   }else if(sec==='sincronizzazione'){
     const tg=(k,t,d)=>`<div class="srow"><div><b>${t}</b><div class="hint2">${d}</div></div><div><label class="chkline"><input type="checkbox" role="switch" class="tgsw" data-ui-act="fs-opt" data-k="${k}" ${OPT[k]?'checked':''}><span></span></label></div></div>`;
-    const cn=fsConn(),loc=!!(FSX.h&&!FSX.pc&&!FSX.dbx&&!FSX.gd),wn=wsName();
-    const cur=FSX.pc?'pc':FSX.dbx?'dbx':FSX.gd?'gd':FSX.h?'loc':'';
+    const cn=fsConn(),loc=!!(FSX.h&&!FSX.pc&&!FSX.dbx&&!FSX.gd&&!FSX.gs),wn=wsName();
+    const cur=FSX.pc?'pc':FSX.dbx?'dbx':FSX.gd?'gd':FSX.gs?'gs':FSX.h?'loc':'';
     const sel=FSX.sel||cur||'loc';
-    const TABS=[['loc','Cartella del computer'],['gd','Google Drive'],['dbx','Dropbox'],['pc','pCloud']];
+    const TABS=[['loc','Cartella del computer'],['gs','Google Drive'],...(cur==='gd'?[['gd','Google Drive (accesso Google)']]:[]),['dbx','Dropbox'],['pc','pCloud']];
     let tab;
     if(cn&&sel!==cur)tab=`<small class="hint2">Ora è connesso ${esc(cn.k)}. Per usare un’altra destinazione scollega prima quella attuale.</small>`;
     else if(sel==='loc')tab=`<div class="fsrow"><div class="syt" style="flex:1"><b>${loc?esc(FSX.name):'Nessuna cartella collegata'}</b><small>Pagine, sottopagine, database e file caricati vengono scritti nella cartella con la stessa gerarchia (Chrome o Edge).</small></div><button type="button" class="sbtn" data-ui-act="fs-link">${loc?'Cambia cartella':'Collega cartella locale…'}</button></div>`;
     else tab=cn?`<small class="hint2">Collegato. Puoi cambiare cartella con «Cambia workspace».</small>`:cloudForm(sel);
     content=`<div class="fsbox fsstat"><span class="syi">${ico(cn?(loc?'folder':'cloud'):'cloud')}</span><div class="syt"><b>${cn?esc(cn.k):'Niente di connesso'}</b><small>${cn?(loc?'Cartella: ':'Cartella su cloud: ')+esc(cn.p):'I dati restano salvati solo in questo browser.'}</small></div>${cn?'<button type="button" class="sbtn" data-ui-act="fs-unlink">Scollega</button>':''}<label class="chkline fsauto" title="${FSX.h?'':'Collega prima una destinazione'}"><span>Sincronizzazione automatica</span><input type="checkbox" role="switch" class="tgsw" data-ui-act="fs-auto" ${SYNC.auto&&FSX.h?'checked':''} ${FSX.h?'':'disabled'}><span></span></label></div>
-     <div class="hint2" style="margin:6px 2px 0">${FSX.h?'Attiva: i dati e i file caricati vanno nella cartella con la stessa gerarchia e il browser li tiene in memoria solo finché non sono stati caricati. Spenta: tutto resta salvato in questo browser.':'Collega una destinazione per poter attivare la sincronizzazione.'}</div>
+     <div class="hint2" style="margin:6px 2px 0">${FSX.h?'Attiva: i dati e i file caricati vanno nella cartella con la stessa gerarchia. Il browser tiene una copia delle pagine per avviarsi subito e sincronizza in sfondo. Spenta: tutto resta salvato in questo browser.':'Collega una destinazione per poter attivare la sincronizzazione.'}</div>
      <h3 class="sh">Workspace</h3>
      <div class="fsbox"><div class="syt" style="flex:1"><input type="text" id="fsWs" class="fsin" placeholder="Scrivi il nome…" value="${esc(cn?wn:wsDraft)}" ${cn?'disabled':''} spellcheck="false" autocomplete="off"><small>${cn?'Il workspace è già creato: il nome resta fisso.':'Sarà il nome della cartella che verrà creata. Una volta creata, il nome resta fisso.'}</small></div>${cn?`<button type="button" class="sbtn" data-ui-act="fs-ws-change">Cambia workspace</button>`:''}</div>
      <h3 class="sh">Dove salvare</h3>
@@ -10228,7 +10228,7 @@ const FSX={pc:null,dbx:null,gd:null,lastScan:0,h:null,name:'',msg:'',busy:false,
 const OPT=(()=>{let o={};try{o=JSON.parse(localStorage.getItem('nn_fs_opt')||'{}')||{}}catch(e){}return {fm:o.fm!==false,imp:o.imp!==false}})();
 const FS_VER=1,FS_LOCAL=['pages','dbs','cur','sb','acct','trash'];
 const fsIdb=(m,v,k)=>new Promise((res,rej)=>{k=k||'dir';const r=indexedDB.open('nn_fs',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>{const t=r.result.transaction('k',m==='get'?'readonly':'readwrite'),s=t.objectStore('k'),q=m==='get'?s.get(k):m==='put'?s.put(v,k):s.delete(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)};r.onerror=()=>rej(r.error)});
-async function fsLoad(){try{const h=await fsIdb('get');if(h){FSX.h=h;FSX.name=h.name;FSX.pc=FSX.dbx=FSX.gd=null}else{const c=await fsIdb('get',0,'pc');if(c&&c.token)pcAttach(c);else{const d=await fsIdb('get',0,'dbx');if(d&&(d.token||d.refresh))dbxAttach(d);else{const g=await fsIdb('get',0,'gd');if(g&&g.clientId)gdAttach(g)}}}}catch(e){}if(settingsOpen())renderSettings()}
+async function fsLoad(){try{const h=await fsIdb('get');if(h){FSX.h=h;FSX.name=h.name;FSX.pc=FSX.dbx=FSX.gd=FSX.gs=null}else{const c=await fsIdb('get',0,'pc');if(c&&c.token)pcAttach(c);else{const d=await fsIdb('get',0,'dbx');if(d&&(d.token||d.refresh))dbxAttach(d);else{const g=await fsIdb('get',0,'gd');if(g&&g.clientId)gdAttach(g);else{const q=await fsIdb('get',0,'gs');if(q&&q.url)gsAttach(q)}}}}}catch(e){}if(settingsOpen())renderSettings()}
 const fsMsg=t=>{FSX.msg=t;const m=$('fsMsg');if(m)m.textContent=t};
 const fsSafe=s=>(String(s||'').replace(/[\\/:*?"<>|#^\[\]\u0000-\u001f]/g,'-').trim().replace(/^\.+/,'')||'Senza titolo').slice(0,80);
 const fsFileName=n=>(String(n||'').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').trim().replace(/^\.+/,'')||'file').slice(0,120);
@@ -10477,7 +10477,7 @@ class PcFile{
 }
 function pcAttach(c){
   const pc={token:c.token,region:c.region||'eu',path:c.path||'/Scarabocchio',proxy:String(c.proxy||'').trim().replace(/\/+$/,''),ok:new Set()};
-  FSX.dbx=FSX.gd=null;FSX.pc={token:pc.token,region:pc.region,path:pc.path,proxy:pc.proxy};
+  FSX.dbx=FSX.gd=FSX.gs=null;FSX.pc={token:pc.token,region:pc.region,path:pc.path,proxy:pc.proxy};
   FSX.h=new PcDir(pc,pc.path,'pCloud');FSX.name='pCloud · '+pc.path;
 }
 async function pcLink(token,path,proxy){
@@ -10505,17 +10505,19 @@ let wsDraft='';try{wsDraft=localStorage.getItem('nn_fs_ws')||''}catch(e){}
 FSX.sel='';
 const wsClean=t=>String(t||'').trim()?fsSafe(t):'';
 const wsPath=()=>'/'+(wsClean(wsDraft)||'Scarabocchio');
-function fsConn(){return FSX.pc?{k:'pCloud',p:FSX.pc.path}:FSX.dbx?{k:'Dropbox',p:FSX.dbx.path}:FSX.gd?{k:'Google Drive',p:FSX.gd.path}:FSX.h?{k:'Cartella locale',p:FSX.name}:null}
+function fsConn(){return FSX.pc?{k:'pCloud',p:FSX.pc.path}:FSX.dbx?{k:'Dropbox',p:FSX.dbx.path}:FSX.gd?{k:'Google Drive',p:FSX.gd.path}:FSX.gs?{k:'Google Drive',p:FSX.gs.path}:FSX.h?{k:'Cartella locale',p:FSX.name}:null}
 function wsName(){const c=fsConn();if(!c)return wsClean(wsDraft);return c.k==='Cartella locale'?c.p:(String(c.p).split('/').filter(Boolean).pop()||'')}
 function cloudForm(k){
   const inp=(id,t,ty)=>`<input type="${ty||'text'}" id="${id}" placeholder="${t}" autocomplete="off" spellcheck="false">`;
   if(k==='pc')return `<div class="pcf">${inp('pcTok','Token di accesso pCloud','password')}${inp('pcProxy','Indirizzo proxy (https://…workers.dev) — facoltativo')}</div><div class="fsrow"><button type="button" class="sbtn" data-ui-act="fs-pc-link">Collega pCloud</button></div>`;
   if(k==='dbx')return `<div class="pcf">${inp('dbxKey','Chiave dell’app Dropbox')}${inp('dbxTok','oppure token di accesso','password')}</div><div class="fsrow"><button type="button" class="sbtn" data-ui-act="fs-dbx-link">Collega Dropbox</button></div>`;
+  if(k==='gs')return `<div class="pcf">${inp('gsUrl','Indirizzo dell’app web (https://script.google.com/…/exec)')}${inp('gsPass','Password (la stessa del codice dello script)','password')}</div><div class="fsrow"><button type="button" class="sbtn" data-ui-act="fs-gs-copy">Copia il codice dello script</button><button type="button" class="sbtn" data-ui-act="fs-gs-link">Collega Google Drive</button></div>`;
   if(k==='gd'){try{if(/^https?:$/.test(location.protocol))gdGis().catch(()=>{})}catch(e){}return `<div class="pcf">${inp('gdCid','ID client OAuth (…apps.googleusercontent.com)')}</div><div class="fsrow"><button type="button" class="sbtn" data-ui-act="fs-gd-link">Collega Google Drive</button></div>`}
   return '';
 }
 function cloudInfo(k){
   const web=/^https?:$/.test(location.protocol),o=esc(location.origin+location.pathname);
+  if(k==='gs')return ['Google Drive',`<p>Uno script tuo, pubblicato sul tuo account Google, fa da ponte con il Drive. Non serve la console Google Cloud né la carta di credito. Lo script lavora solo nella cartella «Scarabocchio» del tuo Drive.</p><ol><li>Qui sotto scrivi una <b>password</b> (o lasciala vuota: ne viene generata una) e premi <b>Copia il codice dello script</b>.</li><li>Vai su <b>script.google.com</b> → «Nuovo progetto». Cancella il codice di esempio, incolla il tuo e salva (Ctrl+S).</li><li><b>Distribuisci → Nuova distribuzione</b> → tipo «App web». <i>Esegui come:</i> Io. <i>Chi ha accesso:</i> <b>Chiunque</b>. Premi Distribuisci.</li><li>Alla richiesta di autorizzazione: «Avanzate» → «Vai a… (non sicuro)» → Consenti. È il tuo script.</li><li>Copia l’<b>URL dell’app web</b> (finisce con /exec), incollalo qui con la password e premi <b>Collega Google Drive</b>.</li></ol><p>Se modifichi il codice dello script devi fare «Gestisci distribuzioni → Modifica → Nuova versione». Chi conosce l’URL <i>e</i> la password può leggere la cartella: tienili privati. Ogni operazione passa da Google e può richiedere 1–2 secondi, quindi la prima sincronizzazione di molte pagine è lenta.</p>`];
   if(k==='gd')return ['Google Drive',`<p>Accesso con Google Identity Services. L’app vede solo i file che crea lei.</p><ol><li>Nella console Google Cloud crea un <b>ID client OAuth</b> di tipo «Applicazione web».</li><li>Abilita l’API Google Drive.</li><li>Aggiungi <b>${esc(location.origin)}</b> tra le origini JavaScript autorizzate.</li><li>Incolla l’ID client nel menu Sincronizzazione e premi «Collega Google Drive».</li></ol>${web?'':'<p><b>Nota:</b> serve aprire la pagina da un indirizzo https:// o http://localhost.</p>'}`];
   if(k==='dbx')return ['Dropbox',web?`<ol><li>Crea un’app su dropbox.com/developers (accesso «App folder» o «Full Dropbox»).</li><li>Abilita i permessi files.content.read/write e files.metadata.read/write.</li><li>Aggiungi <b>${o}</b> tra gli URI di reindirizzamento.</li><li>Incolla la chiave dell’app: l’accesso si rinnova da solo.</li></ol>`:`<p>Questa pagina è aperta da un file locale: incolla un token di accesso generato nella console dell’app Dropbox (vale poche ore). Per l’accesso automatico apri la pagina da un indirizzo https:// o http://localhost.</p>`];
   if(k==='pc')return ['pCloud',`<ol><li>Su my.pcloud.com → impostazioni sviluppatore / app OAuth, genera un <b>token di accesso</b> e incollalo nel menu.</li><li>Senza proxy pCloud è in <b>sola scrittura</b> (non permette di rileggere i file da una pagina web).</li><li>Con un proxy (indirizzo https://…workers.dev) la sincronizzazione va nei due sensi.</li></ol>`];
@@ -10563,7 +10565,7 @@ class CloudErr extends Error{constructor(m,n){super(m);this.name=n||'CloudError'
 const cloudWait=ms=>new Promise(r=>setTimeout(r,ms));
 const cloudB64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const cloudPath=p=>{p='/'+String(p||'').split('/').map(x=>x.trim()).filter(Boolean).join('/');return p==='/'?'/Scarabocchio':p};
-async function fsClearCloud(){for(const k of ['pc','dbx','gd','pcseen']){try{await fsIdb('del',0,k)}catch(e){}}}
+async function fsClearCloud(){for(const k of ['pc','dbx','gd','gs','pcseen','cache']){try{await fsIdb('del',0,k)}catch(e){}}}
 /* risposta del popup OAuth (la pagina di ritorno la scrive in localStorage, vedi lo script in testa al file) */
 async function cloudOAuthWait(state,win){
   for(let i=0;i<1000;i++){
@@ -10646,7 +10648,7 @@ class DbxFile{
 }
 function dbxAttach(c){
   const d={key:c.key||'',refresh:c.refresh||'',token:c.token||'',exp:c.exp||0,path:c.path||'/Scarabocchio',ok:new Set()};
-  FSX.pc=FSX.gd=null;FSX.dbx={path:d.path,oauth:!!d.refresh};
+  FSX.pc=FSX.gd=FSX.gs=null;FSX.dbx={path:d.path,oauth:!!d.refresh};
   FSX.h=new DbxDir(d,d.path,'Dropbox');FSX.name='Dropbox · '+d.path;
 }
 async function dbxLink(f){
@@ -10788,7 +10790,7 @@ class GdFile{
 }
 function gdAttach(c){
   const g={clientId:c.clientId,path:c.path||'/Scarabocchio',token:c.token||'',exp:c.exp||0,dirs:new Map(),pend:null};
-  FSX.pc=FSX.dbx=null;FSX.gd={clientId:g.clientId,path:g.path};
+  FSX.pc=FSX.dbx=FSX.gs=null;FSX.gd={clientId:g.clientId,path:g.path};
   FSX.h=new GdDir(g,null,g.path,'Google Drive',g.path.split('/').filter(Boolean));FSX.name='Google Drive · '+g.path;
 }
 async function gdLink(f){
@@ -10800,6 +10802,83 @@ async function gdLink(f){
   const root=new GdDir(g,null,path,'Google Drive',path.split('/').filter(Boolean));await root.ensure();
   return gdSave(g);
 }
+/* ======== Google Script (Apps Script) ========
+   Ponte gratuito: uno script pubblicato come «App web» sul tuo account legge e scrive i file in una cartella del Drive.
+   Richieste POST con Content-Type text/plain (niente preflight CORS); il corpo è un JSON {k:password,op,root,path,…}. */
+const gsSave=g=>({url:g.url,pass:g.pass,path:g.path});
+const gsSegs=p=>String(p||'').split('/').map(x=>x.trim()).filter(Boolean);
+const gsJoin=(a,b)=>a?a+'/'+b:b;
+const gsB64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(new CloudErr('Lettura del file non riuscita'));r.readAsDataURL(blob)});
+const gsBlob=b64=>{const s=atob(b64||''),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return new Blob([a])};
+const gsTag=m=>m&&m.mod!=null?m.mod+'-'+(m.size||0):'';
+async function gsCall(g,op,body,retry){
+  let r;
+  try{r=await fetch(g.url,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({k:g.pass,op,root:g.segs},body||{}))})}
+  catch(e){throw new CloudErr('Google Drive non raggiungibile. Controlla l’indirizzo e la connessione.','NetworkError')}
+  if((r.status===429||r.status>=500)&&(retry||0)<3){await cloudWait(800*Math.pow(2,retry||0));return gsCall(g,op,body,(retry||0)+1)}
+  let j;try{j=await r.json()}catch(e){throw new CloudErr('Risposta non valida dallo script: controlla che l’indirizzo finisca con /exec e che l’app web sia pubblicata con accesso «Chiunque».','CloudError')}
+  if(!j||!j.ok){
+    const c=j&&j.code;
+    if(c==='notfound')throw new CloudErr('Non trovato','NotFoundError');
+    if(c==='notempty')throw new CloudErr('Cartella non vuota','InvalidModificationError');
+    throw new CloudErr('Google Drive: '+((j&&j.error)||'errore'),c==='auth'?'NotAllowedError':'CloudError');
+  }
+  return j;
+}
+class GsDir{
+  constructor(g,p,name){this.g=g;this.p=p||'';this.name=name;this.path=g.path+(p?'/'+p:'');this.kind='directory';this.cloud=true}
+  async queryPermission(){return 'granted'}
+  async requestPermission(){return 'granted'}
+  async ensure(){if(!this.g.ready){await gsCall(this.g,'ping');this.g.ready=true}return this.p||'/'}
+  async *entries(){
+    await this.ensure();
+    const j=await gsCall(this.g,'list',{path:this.p});
+    for(const f of j.files||[]){const sp=gsJoin(this.p,f.name);yield [f.name,f.dir?new GsDir(this.g,sp,f.name):new GsFile(this.g,this,f.name,f)]}
+  }
+  async getDirectoryHandle(n,o){
+    await this.ensure();
+    await gsCall(this.g,'dir',{path:gsJoin(this.p,n),create:!!(o&&o.create)});
+    return new GsDir(this.g,gsJoin(this.p,n),n);
+  }
+  async getFileHandle(n,o){
+    await this.ensure();
+    const j=await gsCall(this.g,'stat',{path:gsJoin(this.p,n)});
+    if(j.exists)return new GsFile(this.g,this,n,j);
+    if(o&&o.create)return new GsFile(this.g,this,n,null);
+    throw new CloudErr('File non trovato','NotFoundError');
+  }
+  async removeEntry(n,o){await this.ensure();await gsCall(this.g,'remove',{path:gsJoin(this.p,n),recursive:!!(o&&o.recursive)})}
+}
+class GsFile{
+  constructor(g,dir,name,m){this.g=g;this.dir=dir;this.name=name;this.m=m;this.path=dir.path+'/'+name;this.kind='file'}
+  lazy(){const self=this,m=this.m||{};return{name:this.name,size:+m.size||0,tag:gsTag(m),lastModified:m.mod||Date.now(),text:async()=>(await self.dl()).text()}}
+  async dl(){if(!this.m)throw new CloudErr('File non trovato','NotFoundError');const j=await gsCall(this.g,'read',{path:gsJoin(this.dir.p,this.name)});return gsBlob(j.b64)}
+  async getFile(){const b=await this.dl();return new File([b],this.name,{lastModified:(this.m&&this.m.mod)||Date.now(),type:b.type})}
+  async createWritable(){
+    const self=this,parts=[];
+    return{write:async x=>{parts.push(x&&x.data!==undefined?x.data:x)},
+      close:async()=>{await self.dir.ensure();await gsCall(self.g,'write',{path:gsJoin(self.dir.p,self.name),b64:await gsB64(new Blob(parts))});self.m=null}};
+  }
+}
+function gsAttach(c){
+  const g={url:c.url,pass:c.pass,path:c.path||'/Scarabocchio',ready:false};g.segs=gsSegs(g.path);
+  FSX.pc=FSX.dbx=FSX.gd=null;FSX.gs={url:g.url,pass:g.pass,path:g.path};
+  FSX.h=new GsDir(g,'','Google Drive');FSX.name='Google Drive · '+g.path;
+}
+async function gsLink(f){
+  const url=String(f.url||'').trim(),pass=String(f.pass||'').trim(),path=cloudPath(f.path);
+  if(!url)throw new CloudErr('Incolla l’indirizzo dell’app web (finisce con /exec).');
+  if(!/^https:\/\/script\.google\.com\/(macros\/s\/[^\s]+|a\/[^\s]+)\/exec(\?.*)?$/.test(url))throw new CloudErr('L’indirizzo deve avere la forma https://script.google.com/macros/s/…/exec');
+  if(!pass)throw new CloudErr('Scrivi la password (la stessa messa nel codice dello script).');
+  const g={url,pass,path,segs:gsSegs(path)};
+  await gsCall(g,'ping');
+  return gsSave(g);
+}
+/* codice dello script, da incollare su script.google.com (la password viene inserita al momento della copia) */
+const GS_CODE="/* ===== Scarabocchio · ponte con Google Drive =====\n   Incolla questo codice in script.google.com (sostituendo tutto), poi\n   Distribuisci → Nuova distribuzione → App web\n     Esegui come: Io      Chi ha accesso: Chiunque\n   Lo script lavora SOLO dentro la cartella «Scarabocchio» del tuo Drive. */\n\nconst PASSWORD = 'CAMBIA-QUESTA-PASSWORD';\nconst BASE = 'Scarabocchio';\n\nfunction doGet() { return out({ ok: true, msg: 'Scarabocchio attivo' }); }\n\nfunction out(o) {\n  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);\n}\nfunction E(code, msg) { const e = new Error(msg); e.code = code; return e; }\n\nfunction doPost(e) {\n  let d;\n  try { d = JSON.parse(e.postData.contents); } catch (x) { return out({ ok: false, error: 'richiesta non valida' }); }\n  if (!d || d.k !== PASSWORD) return out({ ok: false, code: 'auth', error: 'password errata' });\n  const writes = ['write', 'remove', 'dir', 'ping'];\n  const lock = LockService.getScriptLock();\n  const needLock = writes.indexOf(d.op) >= 0;\n  try {\n    if (needLock) lock.waitLock(25000);\n    return out(run(d));\n  } catch (x) {\n    return out({ ok: false, code: x.code || '', error: String(x.message || x) });\n  } finally {\n    if (needLock) { try { lock.releaseLock(); } catch (y) {} }\n  }\n}\n\nfunction segs(p) {\n  return [].concat(p || []).join('/').split('/').map(function (s) { return s.trim(); }).filter(Boolean);\n}\nfunction checkName(s) {\n  if (s === '.' || s === '..' || /[\\/\\\\]/.test(s)) throw E('bad', 'nome non valido: ' + s);\n}\nfunction first(it) { return it.hasNext() ? it.next() : null; }\n\nfunction baseFolder() {\n  const root = DriveApp.getRootFolder();\n  return first(root.getFoldersByName(BASE)) || root.createFolder(BASE);\n}\n\n/* cartella a partire da BASE; parts = segmenti. Con create=true crea ciò che manca */\nfunction walk(parts, create) {\n  const cache = CacheService.getScriptCache();\n  const key = 'f:' + parts.join('/');\n  if (parts.length && key.length < 240) {\n    const id = cache.get(key);\n    if (id) {\n      try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (x) {}\n    }\n  }\n  let f = baseFolder();\n  for (let i = 0; i < parts.length; i++) {\n    checkName(parts[i]);\n    let c = first(f.getFoldersByName(parts[i]));\n    if (!c) { if (!create) return null; c = f.createFolder(parts[i]); }\n    f = c;\n  }\n  if (parts.length && key.length < 240) { try { cache.put(key, f.getId(), 21600); } catch (x) {} }\n  return f;\n}\n\nfunction run(d) {\n  const root = segs(d.root);\n  const p = segs(d.path);\n  if (d.op === 'ping') { walk(root, true); return { ok: true }; }\n  if (d.op === 'dir') {\n    const f = walk(root.concat(p), !!d.create);\n    if (!f) throw E('notfound', 'cartella non trovata');\n    return { ok: true };\n  }\n  if (d.op === 'list') {\n    const f = walk(root.concat(p), false);\n    if (!f) throw E('notfound', 'cartella non trovata');\n    const files = [];\n    const fo = f.getFolders();\n    while (fo.hasNext()) files.push({ name: fo.next().getName(), dir: true });\n    const fi = f.getFiles();\n    while (fi.hasNext()) { const x = fi.next(); files.push({ name: x.getName(), size: x.getSize(), mod: x.getLastUpdated().getTime() }); }\n    return { ok: true, files: files };\n  }\n  if (!p.length) throw E('bad', 'percorso mancante');\n  const name = p[p.length - 1];\n  checkName(name);\n  const parent = walk(root.concat(p.slice(0, -1)), d.op === 'write');\n  if (!parent) throw E('notfound', 'cartella non trovata');\n  const file = first(parent.getFilesByName(name));\n  if (d.op === 'stat') {\n    if (!file) return { ok: true, exists: false };\n    return { ok: true, exists: true, size: file.getSize(), mod: file.getLastUpdated().getTime() };\n  }\n  if (d.op === 'read') {\n    if (!file) throw E('notfound', 'file non trovato');\n    return { ok: true, b64: Utilities.base64Encode(file.getBlob().getBytes()), mod: file.getLastUpdated().getTime() };\n  }\n  if (d.op === 'write') {\n    const bytes = Utilities.base64Decode(d.b64 || '');\n    if (file && /\\.(md|txt|json|csv|html|css|js)$/i.test(name)) {\n      file.setContent(Utilities.newBlob(bytes).getDataAsString('UTF-8'));\n    } else {\n      if (file) file.setTrashed(true);\n      parent.createFile(Utilities.newBlob(bytes, 'application/octet-stream', name));\n    }\n    return { ok: true };\n  }\n  if (d.op === 'remove') {\n    if (file) { file.setTrashed(true); return { ok: true }; }\n    const sub = first(parent.getFoldersByName(name));\n    if (!sub) throw E('notfound', 'non trovato');\n    if (!d.recursive && (sub.getFiles().hasNext() || sub.getFolders().hasNext())) throw E('notempty', 'cartella non vuota');\n    sub.setTrashed(true);\n    return { ok: true };\n  }\n  throw E('bad', 'operazione sconosciuta');\n}\n";
+function gsCode(pw){return GS_CODE.replace('CAMBIA-QUESTA-PASSWORD',String(pw||'').replace(/['\\\n\r]/g,''))}
+function gsRandPw(){const a=new Uint8Array(15);crypto.getRandomValues(a);return [...a].map(x=>'abcdefghjkmnpqrstuvwxyz23456789'[x%31]).join('')}
+
 function gdHTML(){
   const ic=ico('cloud');
   if(FSX.gd)return `<div class="syd"><span class="syi">${ic}</span><div class="syt"><b>Google Drive</b><small>Collegato · cartella ${esc(FSX.gd.path)}</small></div><button type="button" class="sbtn" data-ui-act="fs-import">Importa .md</button><button type="button" class="sbtn" data-ui-act="fs-unlink">Scollega</button></div>`;
@@ -11017,7 +11096,7 @@ const fsPending=()=>SYNC.auto&&(SYNC.ver!==FSX.okVer||FSX.mem.size>0);
 async function fsSync(force){
   if(!SYNC.auto||!FSX.h||!FSX.ready)return;
   if(FSX.busy){FSX.again=true;return}
-  if((FSX.pc||FSX.dbx||FSX.gd)&&!force&&SYNC.ver===FSX.okVer&&!FSX.mem.size&&Date.now()-FSX.lastScan<(FSX.pc?60000:15000))return;
+  if((FSX.pc||FSX.dbx||FSX.gd||FSX.gs)&&!force&&SYNC.ver===FSX.okVer&&!FSX.mem.size&&Date.now()-FSX.lastScan<(FSX.pc||FSX.gs?60000:15000))return;
   if(FSX.pc&&document.hidden&&!force&&SYNC.ver===FSX.okVer&&!FSX.mem.size)return;
   FSX.busy=true;let v0=SYNC.ver;
   try{
@@ -11085,7 +11164,7 @@ async function fsSync(force){
     FSX.okVer=v0;
     if(FSX.pc&&FSX.pc.proxy&&FSX.seenDirty){FSX.seenDirty=false;try{await fsIdb('put',{id:FSX.pc.path+'|'+FSX.pc.region,seen:FSX.seen},'pcseen')}catch(e){}}
     if(!FSX.first){FSX.first=true;if(!(FSX.pc&&!FSX.pc.proxy)){try{[KEY,KEY2,KEY3].forEach(k=>localStorage.removeItem(k))}catch(e){}}}
-    fsBadge(fsPending()?'pend':'ok');
+    fsBadge(fsPending()?'pend':'ok');fsCacheNow();
   }catch(e){
     fsBadge('err',(e&&e.message)||String(e));
   }finally{
@@ -11127,7 +11206,7 @@ async function fsDetach(){
     for(const [fid,b] of FSX.mem)await FDB.put(fid,b);
     for(const [fid,p] of Object.entries(FSX.floc)){if(FSX.mem.has(fid))continue;try{await FDB.put(fid,await (await fsFileH(p)).getFile())}catch(e){}}
   }catch(e){}
-  SYNC.auto=false;try{localStorage.setItem('nn_fs_auto','0')}catch(e){}
+  SYNC.auto=false;try{localStorage.setItem('nn_fs_auto','0')}catch(e){}try{await fsIdb('del',0,'cache')}catch(e){}
   FSX.ready=false;FSX.first=false;FSX.mem.clear();FSX.base={};FSX.seen={};FSX.floc={};FSX.fmap={};FSX.okVer=-1;
   save();fsBadge('off');
   fsMsg('Sincronizzazione disattivata: da ora i dati si salvano in questo browser.');
@@ -11151,18 +11230,59 @@ function fsBadge(st,t){
 }
 function fsGate(msg,btns){
   let g=$('fsGate');if(!g){g=document.createElement('div');g.id='fsGate';g.setAttribute('role','dialog');document.body.appendChild(g)}
+  if(!msg&&!(btns&&btns.length)){g.innerHTML='';return}
   g.innerHTML='<div class="fsg"><h2>Sincronizzazione attiva</h2><p>'+esc(msg)+'</p><div class="fsgb">'+(btns||[]).map(([a,t,p])=>'<button type="button" class="'+(p?'primary':'sbtn')+'" data-fsg="'+a+'">'+t+'</button>').join('')+'</div></div>';
 }
 const fsGateOff=()=>{const g=$('fsGate');if(g)g.remove()};
+/* copia locale dei dati (solo pagine e database) per partire subito: la sincronizzazione poi lavora in sfondo */
+function fsCacheId(){return !FSX.h?'':FSX.gs?'gs|'+FSX.gs.url+'|'+FSX.gs.path:FSX.gd?'gd|'+FSX.gd.path:FSX.dbx?'dbx|'+FSX.dbx.path:FSX.pc?'pc|'+FSX.pc.path:'loc|'+FSX.name}
+let fsCT=0;
+function fsCacheNow(){clearTimeout(fsCT);if(!SYNC.auto||!FSX.ready||!FSX.h)return;try{fsIdb('put',{id:fsCacheId(),root:JSON.stringify(ROOT),base:FSX.base,floc:FSX.floc,fmap:FSX.fmap,t:Date.now()},'cache').catch(()=>{})}catch(e){}}
+function fsCacheSoon(){clearTimeout(fsCT);fsCT=setTimeout(fsCacheNow,1500)}
+async function fsCacheLoad(){
+  try{
+    const c=await fsIdb('get',0,'cache');if(!c||c.id!==fsCacheId()||!c.root||!c.base)return false;
+    const r=JSON.parse(c.root);if(!r||!r.pages||!r.dbs)return false;
+    fixRoot(r);Object.keys(ROOT).forEach(k=>delete ROOT[k]);Object.assign(ROOT,r);
+    FSX.base=c.base;FSX.floc=c.floc||{};FSX.fmap=c.fmap||{};return true;
+  }catch(e){return false}
+}
+/* indicatore discreto: compare solo mentre la sincronizzazione di avvio lavora, o se serve un intervento */
+(()=>{const s=document.createElement('style');s.textContent=
+ '#fsBg{position:fixed;left:12px;bottom:12px;z-index:60;font:12px/1.2 var(--font,system-ui,sans-serif);padding:6px 10px;border-radius:99px;border:1px solid var(--line,#ccc);background:var(--surface,#fff);color:var(--fg,#222);box-shadow:0 1px 4px rgba(0,0,0,.15);cursor:default;opacity:.92}'
+ +'#fsBg.fs-perm,#fsBg.fs-err{border-color:var(--danger,#d33);cursor:pointer}';
+ document.head.appendChild(s)})();
+function fsBg(st){
+  let b=$('fsBg');
+  if(!st){if(b)b.remove();return}
+  if(!b){b=document.createElement('button');b.id='fsBg';b.type='button';document.body.appendChild(b);
+    b.addEventListener('click',async()=>{
+      if(!/fs-(perm|err)/.test(b.className))return;
+      try{fsBg('sync');if(await fsPerm(FSX.h,true))await fsSync(true);fsBg(FSX.st==='err'||FSX.st==='perm'?FSX.st:'')}catch(e){fsBg('err')}
+    })}
+  b.className='fs-'+st;
+  b.textContent={sync:'Sincronizzazione in corso…',perm:'Sincronizzazione in pausa: clicca per riattivarla',err:'Errore di sincronizzazione: clicca per riprovare'}[st]||'';
+  b.title=st==='err'?(FSX.msg||''):'';
+}
 async function fsBoot(){
-  if(!SYNC.auto)return;
+  if(!SYNC.auto){fsGateOff();return}
   if(!FSX.h){fsGate('La cartella collegata non è più disponibile. Collegala di nuovo per caricare i dati.',[['link','Collega cartella',1],['off','Disattiva sincronizzazione']]);return}
+  if(await fsCacheLoad()){
+    /* si parte subito con i dati già presenti; la cartella viene letta e scritta in sfondo */
+    FSX.skipPlain=false;FSX.ready=true;FSX.first=true;FSX.okVer=SYNC.ver;
+    fsAfterApply();fsGateOff();fsBg('sync');
+    try{
+      if(await fsQuery()){await fsSync(true);fsBg(FSX.st==='err'||FSX.st==='perm'?FSX.st:'')}
+      else fsBg('perm');
+    }catch(e){fsBg('err')}
+    return;
+  }
   if(await fsQuery()){await fsEnter()}
   else fsGate('Per caricare i dati dalla cartella «'+FSX.name+'» serve il tuo permesso.',[['open','Apri cartella',1],['off','Disattiva sincronizzazione']]);
 }
 async function fsEnter(){
   fsGate('Caricamento dalla cartella «'+FSX.name+'»…',[]);
-  try{await fsInitial('folder');fsGateOff()}
+  try{await fsInitial('folder');fsGateOff();fsCacheNow()}
   catch(e){fsGate('Errore: '+((e&&e.message)||e),[['open','Riprova',1],['off','Disattiva sincronizzazione']])}
 }
 document.addEventListener('click',async e=>{
@@ -11170,7 +11290,7 @@ document.addEventListener('click',async e=>{
   const a=b.dataset.fsg;
   try{
     if(a==='open'){if(await fsPerm(FSX.h,true))await fsEnter()}
-    else if(a==='link'){const h=await window.showDirectoryPicker({mode:'readwrite'});FSX.h=h;FSX.name=h.name;FSX.pc=FSX.dbx=FSX.gd=null;try{await fsIdb('put',h);await fsClearCloud()}catch(x){}await fsEnter()}
+    else if(a==='link'){const h=await window.showDirectoryPicker({mode:'readwrite'});FSX.h=h;FSX.name=h.name;FSX.pc=FSX.dbx=FSX.gd=FSX.gs=null;try{await fsIdb('put',h);await fsClearCloud()}catch(x){}await fsEnter()}
     else if(a==='off'&&confirm('Disattivare la sincronizzazione?\nI dati restano nella cartella; questo browser ripartirà con i dati che ha in locale.')){
       SYNC.auto=false;try{localStorage.setItem('nn_fs_auto','0')}catch(x){}fsGateOff();fsBadge('off');
       try{const r=loadRoot();Object.keys(ROOT).forEach(k=>delete ROOT[k]);Object.assign(ROOT,r);fsAfterApply()}catch(x){}
@@ -11179,18 +11299,18 @@ document.addEventListener('click',async e=>{
 });
 async function fsAct(a,el){
   try{
-    if(/^fs-(pc|dbx|gd)-link$/.test(a)&&!wsClean(wsDraft)){fsMsg('Scrivi prima il nome del Workspace: sarà il nome della cartella.');renderSettings();return}
+    if(/^fs-(pc|dbx|gd|gs)-link$/.test(a)&&!wsClean(wsDraft)){fsMsg('Scrivi prima il nome del Workspace: sarà il nome della cartella.');renderSettings();return}
     if(a==='fs-tab'){FSX.sel=el.dataset.k;renderSettings();return}
     if(a==='fs-info'){if(el.dataset.k)fsInfo(el.dataset.k);return}
     if(a==='fs-export'){await fsExport();return}
     if(a==='fs-ws-change'){
-      const c=FSX.pc||FSX.dbx||FSX.gd;
+      const c=FSX.pc||FSX.dbx||FSX.gd||FSX.gs;
       if(!c){await fsAct('fs-link',el);return}
       const n=wsClean(prompt('Nuovo nome del workspace (cartella sul cloud). Il token resta collegato.',wsName()));
       if(!n)return;
       if(SYNC.auto)await fsDetach();
       c.path='/'+n;wsDraft=n;try{localStorage.setItem('nn_fs_ws',n)}catch(e){}
-      try{if(FSX.pc){pcAttach(c);await fsIdb('put',c,'pc')}else if(FSX.dbx){dbxAttach(c);await fsIdb('put',dbxSave(c),'dbx')}else{gdAttach(c);await fsIdb('put',c,'gd')}}catch(e){}
+      try{if(FSX.pc){pcAttach(c);await fsIdb('put',c,'pc')}else if(FSX.dbx){dbxAttach(c);await fsIdb('put',dbxSave(c),'dbx')}else if(FSX.gs){gsAttach(c);await fsIdb('put',gsSave(c),'gs')}else{gdAttach(c);await fsIdb('put',c,'gd')}}catch(e){}
       fsMsg('Workspace cambiato: cartella '+c.path+'. Attiva la sincronizzazione automatica per usarla.');renderSettings();return;
     }
     if(a==='fs-link'){
@@ -11198,10 +11318,10 @@ async function fsAct(a,el){
       let h=await window.showDirectoryPicker({mode:'readwrite'});
       const wn=wsClean(wsDraft);if(wn&&!FSX.h)h=await h.getDirectoryHandle(wn,{create:true});
       if(SYNC.auto)await fsDetach();
-      FSX.h=h;FSX.name=h.name;FSX.pc=FSX.dbx=FSX.gd=null;try{await fsIdb('put',h);await fsClearCloud()}catch(e){}
+      FSX.h=h;FSX.name=h.name;FSX.pc=FSX.dbx=FSX.gd=FSX.gs=null;try{await fsIdb('put',h);await fsClearCloud()}catch(e){}
       fsMsg('Cartella “'+h.name+'” collegata. Attiva la sincronizzazione automatica per usarla.');renderSettings();return;
     }
-    if(a==='fs-unlink'){if(SYNC.auto)await fsDetach();FSX.h=null;FSX.pc=FSX.dbx=FSX.gd=null;FSX.name='';try{await fsIdb('del');await fsClearCloud()}catch(e){}fsMsg('Cartella scollegata.');renderSettings();return}
+    if(a==='fs-unlink'){if(SYNC.auto)await fsDetach();FSX.h=null;FSX.pc=FSX.dbx=FSX.gd=FSX.gs=null;FSX.name='';try{await fsIdb('del');await fsClearCloud()}catch(e){}fsMsg('Cartella scollegata.');renderSettings();return}
     if(a==='fs-pc-link'){
       const tk=($('pcTok')||{}).value,pp=wsPath();
       fsMsg('Collegamento a pCloud…');
@@ -11229,6 +11349,17 @@ async function fsAct(a,el){
       const c=await gdLink({clientId:($('gdCid')||{}).value,path:wsPath()});
       if(SYNC.auto)await fsDetach();
       gdAttach(c);try{await fsClearCloud();await fsIdb('put',c,'gd');await fsIdb('del')}catch(e){}
+      fsMsg('Google Drive collegato (cartella '+c.path+'). Attiva la sincronizzazione automatica per usarla.');renderSettings();return;
+    }
+    if(a==='fs-gs-copy'){
+      const pi=$('gsPass');let pw=pi?pi.value.trim():'';if(!pw){pw=gsRandPw();if(pi){pi.type='text';pi.value=pw}}
+      fsMsg(copyText(gsCode(pw))?'Codice copiato (con la password «'+pw+'»). Incollalo su script.google.com e pubblicalo come App web.':'Copia non disponibile in questo browser.');return;
+    }
+    if(a==='fs-gs-link'){
+      fsMsg('Collegamento a Google Drive…');
+      const c=await gsLink({url:($('gsUrl')||{}).value,pass:($('gsPass')||{}).value,path:wsPath()});
+      if(SYNC.auto)await fsDetach();
+      gsAttach(c);try{await fsClearCloud();await fsIdb('put',gsSave(c),'gs');await fsIdb('del')}catch(e){}
       fsMsg('Google Drive collegato (cartella '+c.path+'). Attiva la sincronizzazione automatica per usarla.');renderSettings();return;
     }
     if(a==='fs-import'){
@@ -11285,7 +11416,7 @@ document.addEventListener('change',e=>{
 });
 window.addEventListener('beforeunload',e=>{if(fsPending()){e.preventDefault();e.returnValue=''}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&fsPending())fsSync();else if(!document.hidden&&FSX.pc&&FSX.pc.proxy&&SYNC.auto&&FSX.ready)fsSync(true)});
-if(SYNC.auto)fsGate('Caricamento dalla cartella…',[]);
+if(SYNC.auto)fsGate('',[]);
 FSX.hp=fsLoad().then(fsBoot);
 setInterval(()=>fsSync(),4000);
 SYNC.soon=fsSoon;
