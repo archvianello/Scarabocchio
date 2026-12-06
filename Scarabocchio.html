@@ -14261,16 +14261,18 @@ table.vt th[data-cc],table.vt td[data-cc]{background:color-mix(in srgb,var(--cc)
 /* sidebar ferma quando si apre la tastiera su tablet: segue l'area visibile (visualViewport) */
 (function(){
   const vv=window.visualViewport;if(!vv)return;
-  const R=document.documentElement;let raf=0;
+  const R=document.documentElement;let raf=0,H0=0;
   const clear=()=>{R.style.removeProperty('--vvt');R.style.removeProperty('--vvx');R.style.removeProperty('--vvh')};
   const upd=()=>{raf=0;
     const z=(typeof ZF==='function'?ZF():1)||1;
-    if(innerWidth<=800||Math.abs(vv.scale-1)>.01||(vv.offsetTop<1&&vv.height>=innerHeight-1)){clear();return}
-    R.style.setProperty('--vvt',vv.offsetTop/z+'px');R.style.setProperty('--vvx',vv.offsetLeft/z+'px');R.style.setProperty('--vvh',vv.height/z+'px');
+    const closed=vv.height>=innerHeight-1;
+    if(closed&&Math.abs(vv.scale-1)<.01)H0=vv.height;   /* altezza a tastiera chiusa: la sidebar resta di quella misura */
+    if(innerWidth<=800||Math.abs(vv.scale-1)>.01||(vv.offsetTop<1&&closed)){clear();return}
+    R.style.setProperty('--vvt',vv.offsetTop/z+'px');R.style.setProperty('--vvx',vv.offsetLeft/z+'px');R.style.setProperty('--vvh',(H0||innerHeight)/z+'px');
   };
   const sch=upd; /* subito, senza aspettare il frame successivo: niente ritardo visibile */
   vv.addEventListener('resize',sch);vv.addEventListener('scroll',sch);
-  addEventListener('scroll',sch,{passive:true});document.addEventListener('focusin',()=>{sch();setTimeout(sch,120);setTimeout(sch,350)});document.addEventListener('focusout',()=>setTimeout(sch,120));addEventListener('orientationchange',()=>setTimeout(sch,200));
+  addEventListener('scroll',sch,{passive:true});document.addEventListener('focusin',()=>{sch();setTimeout(sch,120);setTimeout(sch,350)});document.addEventListener('focusout',()=>setTimeout(sch,120));addEventListener('orientationchange',()=>{H0=0;setTimeout(sch,200)});
   upd();
 })();
 </script>
