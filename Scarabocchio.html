@@ -1612,8 +1612,8 @@ body:has(#gs) .pop{z-index:120}
   .app:not(.locked) .editor .bh [data-ed="add"]{display:none}
   .app:not(.locked) .editor .bh button{width:30px;height:32px}
   .app:not(.locked) .editor .blk.hot>.bh{opacity:1}
-  .main{padding-left:max(34px,env(safe-area-inset-left,0px))}
-  #panel,#panel[data-mode="center"],#panel[data-mode="full"]{padding-left:34px;--ppl:34px}
+  .main{padding-left:max(34px,env(safe-area-inset-left,0px));padding-right:max(34px,env(safe-area-inset-right,0px))}
+  #panel,#panel[data-mode="center"],#panel[data-mode="full"]{padding-left:34px;padding-right:34px;--ppl:34px;--ppr:34px}
 }
 </style>
 
