@@ -11104,10 +11104,16 @@ class PcFile{
   lazy(){const self=this,m=this.m||{};return{name:this.name,size:m.size||0,lastModified:pcTime(m),text:async()=>(await self.dl()).text()}}
   async dl(){
     if(this.pc.proxy){
-      let r;try{r=await fetch(this.pc.proxy+'/?path='+encodeURIComponent(this.path)+'&region='+(this.pc.region||'eu'),{headers:{'X-Token':this.pc.token},referrerPolicy:'no-referrer',cache:'no-store'})}catch(e){throw new PcErr('Proxy pCloud non raggiungibile: controlla l’indirizzo del proxy e che «ALLOWED_ORIGIN» contenga l’indirizzo di questa pagina.','NetworkError')}
+      /* cache locale (Cache API): un file già scaricato con la stessa data di modifica e dimensione non passa di nuovo dal Worker */
+      const m0=this.m||{},base=this.pc.proxy+'/?path='+encodeURIComponent(this.path)+'&region='+(this.pc.region||'eu'),ckey=base+'&v='+encodeURIComponent((m0.modified||'')+'-'+(m0.size||0)+'-'+(m0.hash||''));
+      let cc=null;
+      try{if(self.caches&&m0.modified){cc=await caches.open('scarabocchio-pc');const hit=await cc.match(ckey);if(hit)return await hit.blob()}}catch(e){cc=null}
+      let r;try{r=await fetch(base,{headers:{'X-Token':this.pc.token},referrerPolicy:'no-referrer',cache:'no-store'})}catch(e){throw new PcErr('Proxy pCloud non raggiungibile: controlla l’indirizzo del proxy e che «ALLOWED_ORIGIN» contenga l’indirizzo di questa pagina.','NetworkError')}
       if(r.status===404)throw new PcErr('File non trovato su pCloud.','NotFoundError');
       if(!r.ok){let t='';try{t=(await r.text()).slice(0,160)}catch(e){}throw new PcErr('Proxy pCloud: errore '+r.status+(t?' · '+t:''),'NetworkError')}
-      return r.blob();
+      const bl=await r.blob();
+      if(cc){try{for(const k of await cc.keys())if(k.url.startsWith(base+'&v=')&&k.url!==ckey)await cc.delete(k);await cc.put(ckey,new Response(bl,{headers:{'Content-Type':bl.type||'application/octet-stream'}}))}catch(e){}}
+      return bl;
     }
     const j=await pcCall(this.pc,'getfilelink',{path:this.path});
     let r;try{r=await fetch('https://'+j.hosts[0]+j.path,{referrerPolicy:'no-referrer'})}catch(e){throw new PcErr('Download da pCloud non riuscito (rete o blocco del browser).','NetworkError')}
@@ -11778,7 +11784,7 @@ async function fsSync(force){
     const rch=[];
     Object.keys(F).forEach(id=>{const b=FSX.base[id];if(!b||b.text!==F[id].text)rch.push(id)});
     Object.keys(FSX.base).forEach(id=>{if(!F[id]&&!sc.bad.has(FSX.base[id].path))rch.push(id)});
-    if(!rch.length&&v0===FSX.okVer&&!force&&!FSX.mem.size){fsBadge('ok');return}
+    if(!rch.length&&v0===FSX.okVer&&!force&&!FSX.mem.size){if(FSX.pc&&FSX.pc.proxy&&FSX.seenDirty){FSX.seenDirty=false;try{await fsIdb('put',{id:FSX.pc.path+'|'+FSX.pc.region,seen:FSX.seen},'pcseen')}catch(e){}}fsBadge('ok');return}
     if(rch.length&&fsTyping()){FSX.again=true;fsBadge('wait');return}
     fsBadge('sync');
     let B=fsBuild();
