@@ -274,6 +274,9 @@ tr:hover .open,.open:focus-visible{opacity:1}
 .plsug button.on,.plsug button:hover{background:color-mix(in srgb,var(--fg) 8%,transparent)}
 .plsug .pln{padding:6px 9px;color:var(--muted);font-size:12px}
 .urlc a{color:var(--accent);padding:0 8px;text-decoration:none}
+.pwb{flex:none;display:inline-flex;align-items:center;padding:0 6px;border:0;background:none;color:var(--muted);cursor:pointer}
+.pwb:hover,.pwb:focus-visible{color:var(--accent)}
+.pwc input[type=password]{letter-spacing:.12em}
 .grow td{background:var(--surface);font-weight:500;padding:6px 8px;cursor:pointer;border-right:0}
 .foot td{color:var(--muted);font-size:12px;padding:6px 8px;font-variant-numeric:tabular-nums;border-bottom:0}
 .addrow{color:var(--muted);display:flex;width:fit-content;align-items:center;gap:11px;text-align:left;padding:6px 14px 6px 7px;margin:2px 0 0;border-radius:var(--radius)}
@@ -2326,8 +2329,8 @@ const CKS='<span class="ck">'+ico('checkmark')+'</span>',MARS='<span class="mar"
 const KEY='database-a-viste-v1';
 const EMOMAP={"\ud83d\udcc4": "document", "\ud83d\udcdd": "pencil", "\ud83d\udccb": "checklist", "\ud83d\udcc1": "folder", "\ud83d\uddc2\ufe0f": "archive", "\u2705": "checkmark-square", "\ud83d\udca1": "light-bulb", "\ud83d\udccc": "push-pin", "\ud83c\udfe0": "home", "\ud83d\udcda": "book", "\ud83c\udfaf": "target", "\ud83d\ude80": "rocket", "\ud83c\udfa8": "color-palette", "\ud83e\udded": "compass", "\ud83c\udf3f": "leaf", "\u2615": "coffee", "\u2b50": "star", "\ud83d\udd25": "fire", "\ud83e\uddea": "chemistry", "\ud83d\udcbc": "briefcase", "\ud83d\uded2": "shopping-cart", "\u2708\ufe0f": "airplane", "\ud83c\udfa7": "headphones", "\ud83e\ude90": "ringed-planet"};
 const COLORS=['blue','green','yellow','orange','red','purple','pink','brown'];
-const TYPES={title:'Titolo',text:'Testo',number:'Numero',select:'Selezione',multi:'Selezione multipla',status:'Stato',date:'Data',checkbox:'Casella',url:'URL',place:'Luogo',person:'Persona',relation:'Relazione',phone:'Telefono',email:'Email',seq:'ID',ctime:'Data di creazione',etime:'Ultima modifica',cby:'Creato da',eby:'Modificato da',rollup:'Rollup',formula:'Formula',button:'Pulsante'};
-const TI={button:'button',title:'font',text:'description',number:'123',select:'circle-dot',multi:'tag',status:'circle-four-eighths',date:'calendar',checkbox:'checkmark-square',url:'link',place:'map-pin',person:'user',relation:'arrow-northeast',phone:'phone',email:'mail',seq:'numero',ctime:'clock',etime:'history',cby:'user',eby:'user',rollup:'search',formula:'formula'};
+const TYPES={password:'Password',title:'Titolo',text:'Testo',number:'Numero',select:'Selezione',multi:'Selezione multipla',status:'Stato',date:'Data',checkbox:'Casella',url:'URL',place:'Luogo',person:'Persona',relation:'Relazione',phone:'Telefono',email:'Email',seq:'ID',ctime:'Data di creazione',etime:'Ultima modifica',cby:'Creato da',eby:'Modificato da',rollup:'Rollup',formula:'Formula',button:'Pulsante'};
+const TI={password:'key',button:'button',title:'font',text:'description',number:'123',select:'circle-dot',multi:'tag',status:'circle-four-eighths',date:'calendar',checkbox:'checkmark-square',url:'link',place:'map-pin',person:'user',relation:'arrow-northeast',phone:'phone',email:'mail',seq:'numero',ctime:'clock',etime:'history',cby:'user',eby:'user',rollup:'search',formula:'formula'};
 const ICOL_SLOTS=['blue','green','yellow','orange','red','purple','pink','brown'];
 const iconColor=c=>(c==='accent'||ICOL_SLOTS.includes(c))?c:'';
 const icoVar=c=>c==='accent'?'var(--accent)':`var(--h-${c})`;
@@ -2344,6 +2347,7 @@ const OPS={
  multi:[['is','contiene'],['isnt','non contiene'],['empty','è vuoto'],['nempty','non è vuoto']],
  date:[['on','è il'],['before','prima del'],['after','dopo il'],['empty','è vuota'],['nempty','non è vuota']],
  checkbox:[['checked','è selezionata'],['unchecked','non è selezionata']]};
+OPS.password=[['empty','è vuota'],['nempty','non è vuota']];
 const AUTO=['ctime','etime','cby','eby'];
 const isAuto=t=>AUTO.includes(t),isTimeT=t=>t==='ctime'||t==='etime',isPerT=t=>t==='person'||t==='cby'||t==='eby',isDateT=t=>t==='date'||t==='ctime'||t==='etime',isNumT=t=>t==='number'||t==='seq';
 const opsFor=t=>t==='rollup'||t==='formula'?OPS.text:OPS[t==='title'||t==='url'||t==='place'||t==='phone'||t==='email'||t==='relation'?'text':t==='status'?'select':isPerT(t)?'multi':t==='seq'?'number':isTimeT(t)?'date':t];
@@ -2743,7 +2747,7 @@ let PRIV_PRE=0; /* anteprima dell'amministratore: 0 = off, 1..5 = livello, 6 = s
 const privOf=p=>{const n=p?+p.priv:0;return n>=1&&n<=PRIV_N?Math.floor(n):0};
 const acctLvl=()=>{if(!isCollab())return PRIV_PRE;const x=personById(acctId()),l=x?+x.lvl:0;return l>=1&&l<=PRIV_N?Math.floor(l):PRIV_N+1};
 const privBlocked=p=>{const n=privOf(p);return !!n&&p.type!=='title'&&acctLvl()>n};
-const PRIV_FILL={number:'12345',seq:'0000',date:'00/00/0000',phone:'+39 333 000 0000',email:'nome@dominio.it',url:'https://riservato.it',place:'Via Riservata 00',checkbox:'Sì'};
+const PRIV_FILL={password:'••••••••',number:'12345',seq:'0000',date:'00/00/0000',phone:'+39 333 000 0000',email:'nome@dominio.it',url:'https://riservato.it',place:'Via Riservata 00',checkbox:'Sì'};
 const privCell=p=>`<div class="privc" title="Dato riservato · visibile fino al Livello ${privOf(p)}" role="img" aria-label="${esc(p.name)}: dato riservato">${ico('lock')}<span class="privv" aria-hidden="true">${esc(PRIV_FILL[p.type]||'Dato riservato')}</span></div>`;
 const lvlOpts=s=>`<option value="0"${+s?'':' selected'}>Non assegnato</option>`+[1,2,3,4,5].map(n=>`<option value="${n}"${+s===n?' selected':''}>Livello ${n}</option>`).join('');
 function privPreUi(){
@@ -3657,6 +3661,7 @@ function cell(r,p){
     case 'phone':{const t=String(v||'').replace(/[^\d+]/g,'');
       return `<div class="urlc"><input class="in" type="tel" inputmode="tel" ${a} value="${esc(v||'')}" autocomplete="off" aria-label="${esc(p.name)}">${t?`<a href="tel:${esc(t)}" aria-label="Chiama">${ico('phone')}</a>`:''}</div>`}
     case 'email':return `<div class="urlc"><input class="in" type="text" inputmode="email" ${a} value="${esc(v||'')}" autocomplete="off" aria-label="${esc(p.name)}">${v?`<a href="mailto:${esc(v)}" aria-label="Scrivi un'email">${ico('mail')}</a>`:''}</div>`;
+    case 'password':return `<div class="urlc pwc"><input class="in" type="password" ${a} value="${esc(v||'')}" autocomplete="new-password" spellcheck="false" aria-label="${esc(p.name)}">${v?`<button type="button" class="pwb" data-act="pwshow" data-row="${r.id}" data-prop="${p.id}" aria-label="Mostra o nascondi" title="Mostra / nascondi">${ico('view')}</button><button type="button" class="pwb" data-act="pwcopy" data-row="${r.id}" data-prop="${p.id}" aria-label="Copia password" title="Copia">${ico('copy')}</button>`:''}</div>`;
     case 'seq':{const sn=v==null||v===''?'':seqNum(p,v),wid=(p.prefix||p.suffix)?` style="width:${Math.max(1,sn.length)}ch"`:'';const inp=`<input class="in num" type="text" inputmode="numeric" autocomplete="off" ${a}${wid} value="${esc(sn)}" aria-label="${esc((p.prefix||'')+p.name)}">`;
       return (p.prefix||p.suffix)?`<div class="idc${p.prefix?'':' nopre'}">${p.prefix?`<span class="idpre">${esc(p.prefix)}</span>`:''}${inp}${p.suffix?`<span class="idsuf">${esc(p.suffix)}</span>`:''}</div>`:inp}
     case 'formula':return `<div class="autov" title="Calcolata dalla formula, non modificabile">${fmCellHTML(r,p)}</div>`;
@@ -3694,6 +3699,7 @@ function compact0(r,p){
   if(isTimeT(p.type))return `<span>${esc(fmtAuto(p,v))}</span>`;
   if(p.type==='phone')return `<span>${ico('phone')} ${esc(v)}</span>`;
   if(p.type==='email')return `<span>${ico('mail')} ${esc(v)}</span>`;
+  if(p.type==='password')return `<span>${ico('key')} ••••••••</span>`;
   if(p.type==='seq')return `<span>${esc(seqFmt(p,v))}</span>`;
   if(p.type==='number'&&numFmtOn(p)&&isFinite(Number(v)))return rollOne(p,Number(v));
   if(isNumT(p.type))return `<span>${esc(v)}</span>`;
@@ -5744,7 +5750,7 @@ function convert(p,nt){
   S.rows.forEach(r=>{let x=r.v[p.id];if(isPerT(ot))x=personVals(x).map(personName);else if(isTimeT(ot))x=nt==='text'?fmtDT(x):(typeof x==='string'?x.slice(0,10):x);
     if(nt==='person')r.v[p.id]=[];else if(nt==='multi')r.v[p.id]=Array.isArray(x)?x:(typeof x==='string'&&x?[x]:[]);
     else if(nt==='select'||nt==='status')r.v[p.id]=Array.isArray(x)?(x[0]||null):(typeof x==='string'&&x?x:null);
-    else if(nt==='text'||nt==='url'||nt==='place'||nt==='phone'||nt==='email')r.v[p.id]=Array.isArray(x)?x.join(', '):(x==null||x===false?'':String(x));
+    else if(nt==='text'||nt==='url'||nt==='place'||nt==='phone'||nt==='email'||nt==='password')r.v[p.id]=Array.isArray(x)?x.join(', '):(x==null||x===false?'':String(x));
     else if(nt==='number'||nt==='seq'){const n=parseFloat(x);r.v[p.id]=isNaN(n)?null:n}
     else if(nt==='formula')r.v[p.id]=null;
     else if(nt==='checkbox')r.v[p.id]=!!x&&!(Array.isArray(x)&&!x.length);
@@ -6495,7 +6501,7 @@ function fmCellHTML(r,p){
   catch(e){return ''}
 }
 const PH_T={files:['File e media','attachment']};
-const TGROUPS=[['text','number','select','multi','status','date','person','files','checkbox','url','phone','email'],['relation','rollup','formula','button','seq','place'],['ctime','etime','cby','eby']];
+const TGROUPS=[['text','number','select','multi','status','date','person','files','checkbox','url','phone','email','password'],['relation','rollup','formula','button','seq','place'],['ctime','etime','cby','eby']];
 function typeGrid(act,cur){
   const chg=act!=='add';
   return '<div class="tgrid">'+TGROUPS.map(g=>g.map(t=>{
@@ -6592,7 +6598,7 @@ function propMenu(anchor,pid,startMode){
     if(mode==='calc'){const ck=(v.calc||{})[pid]||'none';return back('Calcola')+calcList(p).map(([k,l])=>row('c_'+k,'',l,{on:ck===k})).join('')+(tableV?'':'<div class="empty" style="padding:6px 8px">Il risultato appare nel piè di pagina della vista tabella.</div>')}
     const frozen=v.freeze===pid,wrapped=(v.wrap||[]).includes(pid),hidden=v.hidden.includes(pid),canWrap=p.type==='text'||p.type==='title';
     return head()+
-      (p.type==='button'?row('btnedit','pencil','Modifica pulsante'):['checkbox','phone','email','place','cby','eby'].includes(p.type)?'':row('m_edit','sliders-horizontal','Modifica proprietà',{sub:1}))+
+      (p.type==='button'?row('btnedit','pencil','Modifica pulsante'):['checkbox','phone','email','password','place','cby','eby'].includes(p.type)?'':row('m_edit','sliders-horizontal','Modifica proprietà',{sub:1}))+
       row('m_access','lock','Accesso alla proprietà',{sub:1,dis:first||isCollab(),title:isCollab()?'Solo l’amministratore può cambiare l’accesso':'Non disponibile per il titolo'})+
       row('m_type','repeat','Cambia tipo',{sub:1,dis:first||p.type==='relation'||p.type==='rollup',title:first?'Il titolo non cambia tipo':'Le relazioni e i rollup non cambiano tipo'})+
       '<div class="sep"></div>'+
@@ -6796,6 +6802,13 @@ document.addEventListener('click',e=>{
   const a=el.dataset.act;
   if(a==='set')return;
   ctxFrom(el);
+  if(a==='pwcopy'||a==='pwshow'){
+    const pp=prop(el.dataset.prop);
+    if(!pp||privBlocked(pp)){toast('Dato riservato: il tuo livello non consente di vederlo');return}
+    if(a==='pwshow'){const i=document.getElementById('c_'+el.dataset.row+'_'+el.dataset.prop);if(i){const sh=i.type==='password';i.type=sh?'text':'password';el.innerHTML=ico(sh?'view-off':'view')}return}
+    const rr=rowById(el.dataset.row),v=rr&&rr.v?String(rr.v[pp.id]||''):'';
+    if(v)toast(copyText(v)?'Password copiata':'Copia non riuscita');
+    return}
   if(a==='pick'){if(privBlocked(prop(el.dataset.prop))){toast('Dato riservato: il tuo livello non consente di vederlo');return}pickPop(el,el.dataset.row,el.dataset.prop);return}
   if(a==='btnrun'){const rr=rowById(el.dataset.row),pp=prop(el.dataset.prop);if(rr&&pp&&!rr.tpl)btnRun(S,rr,pp);return}
   if(a==='colagg'){colAggPop(el);return}
@@ -6875,7 +6888,7 @@ document.addEventListener('input',e=>{
   if(t.id==='dbTitle'){curPage().title=t.value;save();renderSidebar();renderCrumbs();return}
   if(t.id==='notes'){const r=rowById(panelId);if(r){r.body=t.value;save()}return}
   if(t.dataset&&t.dataset.act==='set'&&t.closest('#panel')&&!t.closest('.dbi')&&(t.type==='text'||t.type==='url'||t.type==='tel'||!t.type)){
-    ctxFrom(t);const p=prop(t.dataset.prop);if(p&&(p.type==='title'||p.type==='text'||p.type==='url'||p.type==='place'||p.type==='phone'||p.type==='email')){setVal(t.dataset.row,p.id,t.value);renderInstances(S.id)}}
+    ctxFrom(t);const p=prop(t.dataset.prop);if(p&&(p.type==='title'||p.type==='text'||p.type==='url'||p.type==='place'||p.type==='phone'||p.type==='email'||p.type==='password')){setVal(t.dataset.row,p.id,t.value);renderInstances(S.id)}}
 });
 
 
@@ -6933,7 +6946,7 @@ function mapAfter(host,v){
   const items=visibleRows(v).filter(r=>!isEmpty(r.v[pp.id])).map(r=>({r,a:String(r.v[pp.id]).trim()}));
   const pts=[];let layer=L.layerGroup().addTo(m);
   const PIN=L.divIcon({className:'mpinw',html:'<i class="mpin"><svg viewBox="0 0 26 34" aria-hidden="true"><path d="M13 1C6.4 1 1 6.3 1 12.8 1 21.6 13 33 13 33s12-11.4 12-20.2C25 6.3 19.6 1 13 1z" style="fill:var(--accent);stroke:#fff;stroke-width:2"/><circle cx="13" cy="12.6" r="4.6" fill="#fff"/></svg></i>',iconSize:[26,34],iconAnchor:[13,33],popupAnchor:[0,-30]});
-  const mkIcon=r=>v.pinKind==='cover'?L.divIcon({className:'mpinw',html:'<i class="mcovw"><i class="mcov"'+(r.cimg&&r.cimg.fid?' data-cvfid="'+esc(r.cimg.fid)+'"':COVERS[r.cover]?' style="--cv:'+COVERS[r.cover][1]+'"':'')+'>'+(r.cimg&&r.cimg.fid?'':rowIcoS(r))+'</i></i>',iconSize:[72,86],iconAnchor:[36,86],popupAnchor:[0,-90]}):PIN;
+  const mkIcon=r=>v.pinKind==='cover'?L.divIcon({className:'mpinw',html:'<i class="mcovw"><i class="mcov"'+(r.cimg&&r.cimg.fid?' data-cvfid="'+esc(r.cimg.fid)+'"':COVERS[r.cover]?' style="--cv:'+COVERS[r.cover][1]+'"':'')+'></i></i>',iconSize:[72,86],iconAnchor:[36,86],popupAnchor:[0,-90]}):PIN;
   const addMark=(it,c)=>{
     const pop=document.createElement('div');pop.className='mappop';
     pop.innerHTML=`<b>${esc(rowTitle(it.r))||'Senza titolo'}</b><span>${esc(it.a)}</span><button type="button" class="open2" data-act="open" data-row="${it.r.id}">Apri</button>`;
