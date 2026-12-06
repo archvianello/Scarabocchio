@@ -654,6 +654,7 @@ a.sbhome{text-decoration:none}
   .app[data-sb="closed"] #sidebar{display:flex}
   .app[data-sbm="open"] .sbscrim{display:block;position:fixed;inset:0;z-index:54;background:rgba(0,0,0,.4)}
   .sbresize{display:none}
+  .pop{z-index:57}
   .main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 }
 @media (prefers-reduced-motion:reduce){#sidebar{transition:none}}
@@ -14298,40 +14299,6 @@ table.vt th[data-cc],table.vt td[data-cc]{background:color-mix(in srgb,var(--cc)
   vv.addEventListener('resize',sch);vv.addEventListener('scroll',sch);
   addEventListener('scroll',sch,{passive:true});document.addEventListener('focusin',()=>{sch();setTimeout(sch,120);setTimeout(sch,350)});document.addEventListener('focusout',()=>setTimeout(sch,120));addEventListener('orientationchange',()=>{H0=0;setTimeout(sch,200)});
   upd();
-})();
-</script>
-<script>
-/* DIAGNOSTICA TEMPORANEA: etichetta di versione + ricerca dei segnaposto «OBJ» rimasti nella pagina */
-(function(){
-  const F='\uFFFC',seen=[];let panel=null;
-  const lab=n=>{let t=(n.tagName||'?').toLowerCase();if(n.className&&typeof n.className==='string')t+='.'+n.className.trim().split(/\s+/).slice(0,2).join('.');return t};
-  const chain=n=>{const a=[];for(let i=0;n&&n.nodeType===1&&i<5;i++,n=n.parentNode)a.push(lab(n));return a.join(' < ')};
-  const note=(kind,n,extra)=>{const p=n.nodeType===1?n:n.parentNode,blk=p&&p.closest?p.closest('.blk'):null;
-    seen.push(kind+' | '+chain(p)+' | blocco: '+(blk?blk.dataset.type+' chip='+blk.querySelectorAll('.mn').length:'-')+(extra?' | '+extra:''))};
-  const sweep=()=>{
-    const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.nodeValue.indexOf(F)<0?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
-    const hit=[];let n;while((n=w.nextNode())){const p=n.parentNode;
-      if(!p||(p.closest&&p.closest('.mn,script,style')))continue;
-      if(p.closest&&p.closest('.blk-t')===document.activeElement)continue;
-      hit.push(n)}
-    hit.forEach(n=>{note('testo',n,JSON.stringify(n.nodeValue.slice(0,40).split(F).join('<FFFC>')));n.nodeValue=n.nodeValue.split(F).join('')});
-    document.querySelectorAll('input,textarea').forEach(e=>{if(e.value&&e.value.indexOf(F)>=0)note('campo',e,'value')});
-    document.querySelectorAll('*').forEach(e=>{for(const a of e.attributes||[]){if(a.value&&a.value.indexOf(F)>=0&&a.name!=='data-m')note('attributo '+a.name,e,'')}});
-    if(seen.length)render();
-  };
-  const render=()=>{
-    if(!panel){panel=document.createElement('div');
-      panel.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:99999;background:#111e;color:#fff;font:11px/1.35 ui-monospace,monospace;padding:8px 10px;border-radius:10px;max-height:45vh;overflow:auto;white-space:pre-wrap;word-break:break-all';
-      panel.addEventListener('click',()=>{panel.style.display='none'});document.body.appendChild(panel)}
-    panel.style.display='block';
-    panel.textContent='DIAGNOSI «OBJ» (tocca per chiudere)\n'+[...new Set(seen)].slice(0,12).join('\n');
-  };
-  const label=()=>{const d=document.createElement('div');d.textContent='Build 06-12-2026 · menzioni v6';
-    d.style.cssText='position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99999;background:#000c;color:#fff;font:12px/1.2 system-ui,sans-serif;padding:6px 10px;border-radius:999px;pointer-events:none';
-    document.body.appendChild(d);setTimeout(()=>d.remove(),7000)};
-  const go=()=>{label();[1200,3500,7000].forEach(t=>setTimeout(()=>{try{sweep()}catch(e){seen.push('errore: '+e.message);render()}},t));
-    let tm=0;new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(()=>{try{sweep()}catch(e){}},500)}).observe(document.body,{childList:true,subtree:true,characterData:true})};
-  if(document.body)go();else addEventListener('DOMContentLoaded',go);
 })();
 </script>
 </body></html>
