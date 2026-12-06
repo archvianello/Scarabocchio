@@ -1377,7 +1377,7 @@ html[data-btn="outline"] .tab.on{background:transparent;color:var(--accent);box-
 .pcadd:hover{background:var(--hover);color:var(--fg)}
 @media (hover:none){.pcadd{opacity:1}}
 .app.locked .pcover .cvt,.app.locked .pcrow,#panel.plocked .pcover .cvt,#panel.plocked .pcrow{display:none}
-.cvgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:4px}
+.cvgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:4px;max-height:min(280px,45vh);overflow-y:auto}
 .pop .it.cvsw{width:auto;height:30px;padding:0;border-radius:6px;background:var(--cv);border:1px solid var(--line)}
 .pop .it.cvsw.on{outline:2px solid var(--accent);outline-offset:1px}
 /* zoom */
@@ -1916,6 +1916,14 @@ svg.leaflet-zoom-animated{will-change:transform}
 .mpinw{background:none!important;border:0!important}
 .mpin{display:block;width:26px;height:34px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
 .mpin svg{display:block;width:26px;height:34px}
+.mcovw{display:block;width:72px;height:86px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}
+.mcov{display:flex;align-items:center;justify-content:center;width:72px;height:86px;box-sizing:border-box;padding-bottom:14px;background:var(--cv,color-mix(in srgb,var(--accent) 40%,var(--bg)));color:var(--fg);clip-path:path('M12 0H60Q72 0 72 12V60Q72 72 60 72H46L36 86L26 72H12Q0 72 0 60V12Q0 0 12 0Z')}
+.ccov,.pcover,.gspcov,.mcov{background-size:cover;background-position:center}
+.mcov .ri{display:flex}.mcov .ic{width:39px;height:39px}
+.clt .clm.mpk{align-items:center;justify-content:center;padding:0}
+.clt .clm.mpk b{display:block}
+.clt .clm.mpk .mpk-pin{width:16px;height:16px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--accent)}
+.clt .clm.mpk .mpk-cov{width:22px;height:26px;clip-path:path('M4 0H18Q22 0 22 4V19Q22 23 18 23H14L11 26L8 23H4Q0 23 0 19V4Q0 0 4 0Z');background:linear-gradient(120deg,color-mix(in srgb,var(--h-orange) 55%,var(--bg)),color-mix(in srgb,var(--h-pink) 55%,var(--bg)))}
 .mappop{display:grid;gap:2px;min-width:150px;max-width:230px;font-size:13px}
 .mappop b{font-weight:600;overflow-wrap:anywhere}
 .mappop span{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
@@ -4795,6 +4803,9 @@ function layoutPop(anchor,start){
       const cl=v.cardLayout||'compact',miniBars=()=>'<i></i><i></i><i></i>';
       opts=`<div class="layopts">${sw('o_pi','Mostra icona pagina',v.pageIcon!==false)}${nav('openin','Apri pagine in',OPEN_IN[v.openIn||openDef(v)][0])}</div><div class="clay"><div class="clh">Layout scheda</div><div class="clg"><button type="button" class="clt${cl==='compact'?' on':''}" data-p="cl_compact"><span class="clm compact">${miniBars()}</span>Compatto</button><button type="button" class="clt${cl==='list'?' on':''}" data-p="cl_list"><span class="clm list">${miniBars()}</span>Elenco</button></div>${cl==='compact'?`<div class="clsep"></div><button type="button" class="it mit" data-p="cset"><span class="mtx">Impostazioni scheda compatta</span>${MARS}</button>`:''}</div>`;
     }
+    if(v.type==='map'){const pk=v.pinKind==='cover'?'cover':'pin';
+      opts=`<div class="clay"><div class="clh">Simbolo sulla mappa</div><div class="clg"><button type="button" class="clt${pk==='pin'?' on':''}" data-p="mp_pin"><span class="clm mpk"><b class="mpk-pin"></b></span>Pin</button><button type="button" class="clt${pk==='cover'?' on':''}" data-p="mp_cover"><span class="clm mpk"><b class="mpk-cov"></b></span>Copertina</button></div></div>`;
+    }
     if(bd){
       const g=gprop(),pv=v.preview||'none',sz=v.cardSize||'m',cl=v.cardLayout||'compact';
       opts=`<div class="layopts">${sw('o_src','Mostra titolo origine dati',v.showSrc!==false)}${sw('o_pi','Mostra icona pagina',v.pageIcon!==false)}${sw('b_wrap','Avvolgi tutto il contenuto',v.cwrap!==false)}${nav('group','Raggruppa per',g?g.name:'—')}${sw('b_col','Colora colonne',v.colorCols!==false)}${sw('b_cnt','Mostra conteggio colonne',v.colCount!==false)}${nav('openin','Apri pagine in',OPEN_IN[v.openIn||openDef(v)][0])}${nav('limit','Limite di caricamento',String(v.limit||25))}</div>
@@ -4831,6 +4842,7 @@ function layoutPop(anchor,start){
       if(a==='o_src'){v.showSrc=v.showSrc===false;upd(d);return}
       if(a==='o_vl'){v.vlines=v.vlines===false;upd(d);return}
       if(a==='o_pi'){v.pageIcon=v.pageIcon===false;upd(d);return}
+      if(a==='mp_pin'||a==='mp_cover'){v.pinKind=a.slice(3);upd(d);return}
       if(a==='o_wrap'){v.wrap=allWrap()?[]:S.props.map(p=>p.id);upd(d);return}
       if(a==='o_inv'){v.type=v.type==='vtable'?'table':'vtable';upd(d);return}
       if(a==='b_wrap'){v.cwrap=v.cwrap===false;upd(d);return}
@@ -5137,7 +5149,7 @@ function card(r,ps,skip,o){
   const fl=o.fl,ttl=`${rowIcoS(r)}${esc(rowTitle(r))||'<span class="ph">Senza titolo</span>'}`;
   const m=ps.filter(p=>p!==S.props[0]&&p.id!==skip).map(p=>{const h=compact(r,p);return fl&&fl.has(p.id)&&h?`<div class="mfl">${h}</div>`:h}).join('');
   const inl=!!o.titleInline;
-  return `<article class="card" draggable="true" data-act="open" data-row="${r.id}" ${ccd(r)} style="${ccv(r)}">${o.cover&&COVERS[r.cover]?`<div class="ccov" style="--cv:${COVERS[r.cover][1]}"></div>`:''}${inl?'':`<h4>${ttl}</h4>`}${o.prev?cardPreview(r,o.prevN):''}<div class="meta${o.stack?' stack':''}">${inl?`<span class="mti">${ttl}</span>`:''}${m}</div></article>`;
+  return `<article class="card" draggable="true" data-act="open" data-row="${r.id}" ${ccd(r)} style="${ccv(r)}">${o.cover&&(r.cimg&&r.cimg.fid||COVERS[r.cover])?`<div class="ccov"${r.cimg&&r.cimg.fid?` data-cvfid="${esc(r.cimg.fid)}"`:` style="--cv:${COVERS[r.cover][1]}"`}></div>`:''}${inl?'':`<h4>${ttl}</h4>`}${o.prev?cardPreview(r,o.prevN):''}<div class="meta${o.stack?' stack':''}">${inl?`<span class="mti">${ttl}</span>`:''}${m}</div></article>`;
 }
 function boardHTML(v){
   const g=boardGroupProp(v);
@@ -6920,10 +6932,12 @@ function mapAfter(host,v){
   }else raster();
   const items=visibleRows(v).filter(r=>!isEmpty(r.v[pp.id])).map(r=>({r,a:String(r.v[pp.id]).trim()}));
   const pts=[];let layer=L.layerGroup().addTo(m);
+  const PIN=L.divIcon({className:'mpinw',html:'<i class="mpin"><svg viewBox="0 0 26 34" aria-hidden="true"><path d="M13 1C6.4 1 1 6.3 1 12.8 1 21.6 13 33 13 33s12-11.4 12-20.2C25 6.3 19.6 1 13 1z" style="fill:var(--accent);stroke:#fff;stroke-width:2"/><circle cx="13" cy="12.6" r="4.6" fill="#fff"/></svg></i>',iconSize:[26,34],iconAnchor:[13,33],popupAnchor:[0,-30]});
+  const mkIcon=r=>v.pinKind==='cover'?L.divIcon({className:'mpinw',html:'<i class="mcovw"><i class="mcov"'+(r.cimg&&r.cimg.fid?' data-cvfid="'+esc(r.cimg.fid)+'"':COVERS[r.cover]?' style="--cv:'+COVERS[r.cover][1]+'"':'')+'>'+(r.cimg&&r.cimg.fid?'':rowIcoS(r))+'</i></i>',iconSize:[72,86],iconAnchor:[36,86],popupAnchor:[0,-90]}):PIN;
   const addMark=(it,c)=>{
     const pop=document.createElement('div');pop.className='mappop';
     pop.innerHTML=`<b>${esc(rowTitle(it.r))||'Senza titolo'}</b><span>${esc(it.a)}</span><button type="button" class="open2" data-act="open" data-row="${it.r.id}">Apri</button>`;
-    L.marker(c,{icon:L.divIcon({className:'mpinw',html:'<i class="mpin"><svg viewBox="0 0 26 34" aria-hidden="true"><path d="M13 1C6.4 1 1 6.3 1 12.8 1 21.6 13 33 13 33s12-11.4 12-20.2C25 6.3 19.6 1 13 1z" style="fill:var(--accent);stroke:#fff;stroke-width:2"/><circle cx="13" cy="12.6" r="4.6" fill="#fff"/></svg></i>',iconSize:[26,34],iconAnchor:[13,33],popupAnchor:[0,-30]}),title:String(rowTitle(it.r)||'Senza titolo'),riseOnHover:true}).bindPopup(pop,{closeButton:true,autoPanPadding:[24,24]}).addTo(layer);
+    L.marker(c,{icon:mkIcon(it.r),title:String(rowTitle(it.r)||'Senza titolo'),riseOnHover:true}).bindPopup(pop,{closeButton:true,autoPanPadding:[24,24]}).addTo(layer);
     pts.push(c);
   };
   const fit=()=>{if(!pts.length)return;if(pts.length===1)m.setView(pts[0],14);else m.fitBounds(L.latLngBounds(pts),{padding:[40,40],maxZoom:14})};
@@ -7745,7 +7759,30 @@ document.addEventListener('click',e=>{
 });
 /* blocco immagine: l'immagine viene salvata nel browser (come i file) e incorporata nella pagina */
 const IMG_URLS=new Map();
+function hydrateCovers(root){
+  (root||document).querySelectorAll('[data-cvfid]:not([data-hy])').forEach(el=>{
+    const fid=el.dataset.cvfid;el.dataset.hy='1';
+    const set=u=>el.style.setProperty('--cv','url("'+u+'")');
+    if(IMG_URLS.has(fid)){set(IMG_URLS.get(fid));return}
+    FGET(fid).then(f=>{if(!f)return;const u=URL.createObjectURL(f);IMG_URLS.set(fid,u);set(u)}).catch(()=>{});
+  });
+}
+/* copertina personale: ridimensionata (max 1600 px) e salvata come gli altri file; finisce nella cartella della pagina */
+function cvStore(f){
+  return new Promise((res,rej)=>{
+    if(!f||!/^image\//i.test(f.type||'')){toast('Seleziona un file immagine');rej();return}
+    if(f.size>FILE_MAX){toast('Immagine troppo grande (massimo 25 MB)');rej();return}
+    const put=(b,nm)=>{const fid='f_'+uid();FPUT(fid,b).then(()=>res({kind:'up',name:nm,size:b.size,mime:b.type,fid})).catch(()=>{toast('Impossibile salvare l’immagine');rej()})};
+    if(/^image\/(gif|svg)/i.test(f.type)){put(f,f.name||'copertina');return}
+    const im=new Image(),u=URL.createObjectURL(f);
+    im.onload=()=>{URL.revokeObjectURL(u);try{const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.max(1,Math.round(im.naturalWidth*k)),h=Math.max(1,Math.round(im.naturalHeight*k)),c=document.createElement('canvas'),x=c.getContext('2d');c.width=w;c.height=h;x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);
+      c.toBlob(b=>{if(b&&b.size<f.size)put(b,(f.name||'copertina').replace(/\.[^.]+$/,'')+'.jpg');else put(f,f.name||'copertina')},'image/jpeg',.85)}catch(e){put(f,f.name||'copertina')}};
+    im.onerror=()=>{URL.revokeObjectURL(u);put(f,f.name||'copertina')};
+    im.src=u;
+  });
+}
 function hydrateImgs(root){
+  hydrateCovers(root);
   (root||document).querySelectorAll('img.blkimg[data-fid]:not([data-hy])').forEach(im=>{
     const fid=im.dataset.fid;im.dataset.hy='1';
     const bad=()=>{const bx=im.closest('.imgbox');if(bx)bx.classList.add('broken')};
@@ -9316,8 +9353,17 @@ const CVC=c=>`color-mix(in srgb,var(--h-${c}) 38%,var(--bg))`;
 const COVERS={};
 [['gray','Grigio'],['brown','Marrone'],['orange','Arancione'],['yellow','Giallo'],['green','Verde'],['blue','Blu'],['purple','Viola'],['pink','Rosa'],['red','Rosso']].forEach(([c,l])=>COVERS[c]=[l,CVC(c)]);
 [['tramonto','Tramonto','orange','pink'],['oceano','Oceano','blue','green'],['bosco','Bosco','green','yellow'],['aurora','Aurora','purple','blue'],['petalo','Petalo','pink','red'],['sabbia','Sabbia','yellow','brown']].forEach(([k,l,a,b])=>COVERS[k]=[l,`linear-gradient(120deg,${CVC(a)},${CVC(b)})`]);
+/* altre sfumature: [chiave, nome, angolo, colori…] — per aggiungerne una basta una riga qui */
+const CVD=c=>`color-mix(in srgb,var(--h-${c}) 72%,var(--bg))`;
+[['crepuscolo','Crepuscolo',120,'purple','orange'],['lavanda','Lavanda',120,'purple','pink'],['menta','Menta',120,'green','blue'],['prato','Prato',120,'yellow','green'],
+ ['lava','Lava',120,'red','orange'],['ciliegia','Ciliegia',120,'red','pink'],['nebbia','Nebbia',180,'gray','blue'],['terra','Terra',120,'brown','orange'],
+ ['miele','Miele',120,'yellow','orange'],['alba','Alba',180,'pink','yellow'],['cielo','Cielo',180,'blue','pink','orange'],['arcobaleno','Arcobaleno',120,'red','yellow','green','blue','purple']
+].forEach(([k,l,g,...cs])=>COVERS[k]=[l,`linear-gradient(${g}deg,${cs.map(c=>CVC(c)).join(',')})`]);
+[['fiamma','Fiamma',135,'red','orange'],['zaffiro','Zaffiro',135,'blue','purple'],['smeraldo','Smeraldo',135,'green','blue'],['ametista','Ametista',135,'purple','pink'],
+ ['ambra','Ambra',135,'yellow','orange'],['ardesia','Ardesia',135,'gray','blue'],['corallo','Corallo',135,'pink','orange'],['foresta','Foresta',135,'green','brown']
+].forEach(([k,l,g,...cs])=>COVERS[k]=[l,`linear-gradient(${g}deg,${cs.map(c=>CVD(c)).join(',')})`]);
 function coverHTML(o){
-  if(o&&COVERS[o.cover])return `<div class="pcover" style="--cv:${COVERS[o.cover][1]}"><div class="cvt"><button type="button" data-cv="pick">Cambia copertina</button><button type="button" data-cv="rm">Rimuovi</button></div></div>`;
+  if(o&&(o.cimg&&o.cimg.fid||COVERS[o.cover]))return `<div class="pcover"${o.cimg&&o.cimg.fid?` data-cvfid="${esc(o.cimg.fid)}"`:` style="--cv:${COVERS[o.cover][1]}"`}><div class="cvt"><button type="button" data-cv="pick">Cambia copertina</button><button type="button" data-cv="rm">Rimuovi</button></div></div>`;
   return `<div class="pcrow"><button type="button" class="pcadd" data-cv="pick">${ICONS.image?ico('image'):''}Aggiungi copertina</button></div>`;
 }
 function renderCover(){const h=$('pCover');if(!h)return;const p=isSpecial()?null:curPage();h.innerHTML=p?coverHTML(p):''}
@@ -9325,10 +9371,18 @@ document.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('[data-cv]');if(!b)return;
   const inPanel=!!b.closest('#panel'),o=inPanel?rowById(panelId):curPage();if(!o)return;
   const done=()=>{save();if(inPanel){renderInstances((PD||S).id);renderPanel()}else renderCover()};
-  if(b.dataset.cv==='rm'){delete o.cover;done();return}
+  if(b.dataset.cv==='rm'){if(o.cimg){trashDrop(o.cimg);delete o.cimg}delete o.cover;done();return}
   popup(b,{width:'236px',
-    build:()=>'<div class="cvgrid">'+Object.keys(COVERS).map(k=>`<button type="button" class="it cvsw${o.cover===k?' on':''}" data-p="${k}" style="--cv:${COVERS[k][1]}" aria-label="${COVERS[k][0]}" title="${COVERS[k][0]}"></button>`).join('')+'</div>'+(o.cover?'<div class="sep"></div><button type="button" class="it" data-p="__rm">Rimuovi copertina</button>':''),
-    click:a=>{closePop();if(a==='__rm')delete o.cover;else if(COVERS[a])o.cover=a;else return;done()}});
+    build:()=>'<button type="button" class="it" data-p="__up"><span class="ti">'+ico('image')+'</span>Carica un’immagine</button><div class="sep"></div><div class="cvgrid">'+Object.keys(COVERS).map(k=>`<button type="button" class="it cvsw${o.cover===k?' on':''}" data-p="${k}" style="--cv:${COVERS[k][1]}" aria-label="${COVERS[k][0]}" title="${COVERS[k][0]}"></button>`).join('')+'</div>'+(o.cover||o.cimg?'<div class="sep"></div><button type="button" class="it" data-p="__rm">Rimuovi copertina</button>':''),
+    click:a=>{
+      if(a==='__up'){const inp=document.createElement('input');inp.type='file';inp.accept='image/*';
+        inp.onchange=()=>{const f=inp.files&&inp.files[0];if(!f)return;cvStore(f).then(d=>{if(o.cimg)trashDrop(o.cimg);o.cimg=d;delete o.cover;done()}).catch(()=>{})};
+        inp.click();closePop();return}
+      closePop();
+      if(a==='__rm'){if(o.cimg)trashDrop(o.cimg);delete o.cimg;delete o.cover}
+      else if(COVERS[a]){if(o.cimg)trashDrop(o.cimg);delete o.cimg;o.cover=a}
+      else return;
+      done()}});
 });
 function renderPageHead(){
   const p=curPage(),t=$('dbTitle');
@@ -11685,7 +11739,7 @@ function fsBuild(){
   };
   const rootO={};Object.keys(ROOT).forEach(k=>{if(!FS_LOCAL.includes(k))rootO[k]=ROOT[k]});
   want.root={path:'_radice.md',text:fsText({dbv:FS_VER,kind:'root',root:rootO,ui:structuredClone(UI)})};
-  pages.forEach((p,i)=>{const dir=pdir[p.id],m=place(p.blocks,dir);want['p:'+p.id]={path:dir+fsLast(dir)+'.md',text:fsText({dbv:FS_VER,kind:'page',o:i,files:m,page:p})}});
+  pages.forEach((p,i)=>{const dir=pdir[p.id],m=place([p.blocks,p.cimg],dir);want['p:'+p.id]={path:dir+fsLast(dir)+'.md',text:fsText({dbv:FS_VER,kind:'page',o:i,files:m,page:p})}});
   const dtk=new Set();
   Object.keys(ROOT.dbs).forEach((id,i)=>{
     const d=ROOT.dbs[id],dir='Database/'+fsName(d.name||'Database',dtk,prevSeg('d:'+id))+'/';
@@ -11695,7 +11749,7 @@ function fsBuild(){
     const tp=d.props&&d.props[0],tk=new Set(['_database']);
     (d.rows||[]).forEach((r,j)=>{
       const title=tp&&r.v?String(r.v[tp.id]||''):'',rid='r:'+id+':'+r.id;
-      const seg=fsName(title||'Senza titolo',tk,prevSeg(rid,true)),m=place(r.blocks,dir+'Allegati/');
+      const seg=fsName(title||'Senza titolo',tk,prevSeg(rid,true)),m=place([r.blocks,r.cimg],dir+'Allegati/');
       want[rid]={path:dir+seg+'.md',text:fsText({dbv:FS_VER,kind:'row',db:id,o:j,files:m,row:r})};
     });
   });
@@ -12806,7 +12860,7 @@ function gsPreviewHTML(){
   const x=GS.items[GS.sel];if(!x)return '<p class="gsempty">Nessuna anteprima.</p>';
   const o=x.o;let body='';
   try{body=blocksHTML(Array.isArray(o.blocks)?o.blocks:[]).replace(/\sid="[^"]*"/g,'').replace(/\scontenteditable="[^"]*"/g,'')}catch(e){body=''}
-  const cov=COVERS[o.cover]?`<div class="gspcov" style="--cv:${COVERS[o.cover][1]}"></div>`:'';
+  const cov=o.cimg&&o.cimg.fid?`<div class="gspcov" data-cvfid="${esc(o.cimg.fid)}"></div>`:COVERS[o.cover]?`<div class="gspcov" style="--cv:${COVERS[o.cover][1]}"></div>`:'';
   return `<div class="gspa">${x.k==='r'?`<button type="button" class="gsb" data-gs="link" aria-label="Copia link" title="Copia link">${ico('link')}</button>`:''}<button type="button" class="gsb" data-gs="open" aria-label="Apri" title="Apri">${ico('expand')}</button></div>${cov}<div class="gspb${cov?' hc':''}"><div class="gspi">${x.ic}</div><div class="gspt">${esc(x.title)}</div><div class="gsbody" inert>${body}</div></div>`;
 }
 function gsChipsHTML(){
