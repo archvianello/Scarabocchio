@@ -24,7 +24,7 @@
   --accent:#2383e2; --accent-fg:#ffffff; --danger:#d44c47; --shadow:0 8px 28px rgba(15,15,15,.16);
   --font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
   --font-head:var(--font); --fs:14px; --radius:6px; --pad:7px; --btn:var(--accent); --btn-fg:var(--accent-fg);
-  --h-gray:#9b9a97; --h-blue:#2f80c9; --h-green:#2f9e6c; --h-yellow:#d6a21d; --h-orange:#d9730d;
+  --h-gray:#9b9a97; --h-blue:#2f80c9; --h-accent:var(--accent); --h-green:#2f9e6c; --h-yellow:#d6a21d; --h-orange:#d9730d;
   --h-red:#d44c47; --h-purple:#9065b0; --h-pink:#c14c8a; --h-brown:#9f6b53;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
@@ -2572,7 +2572,7 @@ function fixHome(o){
   fixCalPg(o);
 }
 function fixCalPg(o){
-  const c=o.cp&&typeof o.cp==='object'?o.cp:(o.cp={}),COLS=['blue','green','orange','purple','pink','red','yellow','brown'];
+  const c=o.cp&&typeof o.cp==='object'?o.cp:(o.cp={}),COLS=['accent','blue','green','orange','purple','pink','red','yellow','brown'];
   c.enabled=c.enabled!==false;
   c.title=typeof c.title==='string'?c.title:'Calendario';
   c.name=typeof c.name==='string'?c.name.slice(0,60):'';
@@ -2582,7 +2582,7 @@ function fixCalPg(o){
   c.nd=Number.isInteger(c.nd)?Math.max(1,Math.min(6,c.nd)):1;c.we=c.we!==false;
   c.tz=typeof c.tz==='string'?c.tz.slice(0,60):'';c.tzx=(Array.isArray(c.tzx)?c.tzx:[]).filter((x,i,a)=>typeof x==='string'&&x&&a.indexOf(x)===i).map(x=>x.slice(0,60)).slice(0,4);c.side=!!c.side;c.sw=Number.isFinite(c.sw)?Math.max(240,Math.min(480,Math.round(c.sw))):0;c.hide=(Array.isArray(c.hide)?c.hide:[]).filter(x=>typeof x==='string').slice(0,80);
   c.events=(Array.isArray(c.events)?c.events:[]).filter(e=>e&&typeof e.id==='string'&&typeof e.d==='string'&&dnOk(e.d)&&Number.isFinite(e.s)&&Number.isFinite(e.e))
-    .map(e=>({id:e.id.slice(0,40),t:String(e.t==null?'':e.t).slice(0,200),d:e.d,s:Math.max(0,Math.min(1410,Math.round(e.s))),e:Math.max(30,Math.min(1440,Math.round(e.e))),col:COLS.includes(e.col)?e.col:'blue',db:typeof e.db==='string'&&typeof e.row==='string'?e.db.slice(0,60):'',row:typeof e.db==='string'&&typeof e.row==='string'?e.row.slice(0,60):'',sid:typeof e.sid==='string'&&typeof e.row==='string'?e.sid.slice(0,80):''})).filter(e=>e.e>e.s);
+    .map(e=>({id:e.id.slice(0,40),t:String(e.t==null?'':e.t).slice(0,200),d:e.d,s:Math.max(0,Math.min(1410,Math.round(e.s))),e:Math.max(30,Math.min(1440,Math.round(e.e))),col:COLS.includes(e.col)?e.col:'accent',db:typeof e.db==='string'&&typeof e.row==='string'?e.db.slice(0,60):'',row:typeof e.db==='string'&&typeof e.row==='string'?e.row.slice(0,60):'',sid:typeof e.sid==='string'&&typeof e.row==='string'?e.sid.slice(0,80):''})).filter(e=>e.e>e.s);
   return c;
 }
 function fixGraphPg(o){
@@ -9869,7 +9869,7 @@ function renderCalSide(){
   const mt=dLab(first,{month:'long',year:'numeric'});
   const srcs=ROOT.home.src.map(x=>{const db=ROOT.dbs[x.db],pr=db&&hDateProp(db,x);if(!pr)return '';const on=!P.hide.includes(x.id);
     return `<div class="csrw"><button type="button" class="csr" data-cs="hide" data-k="${esc(x.id)}" aria-pressed="${on}"><i style="--cc:var(--h-${HCOL[(x.c||0)%HCOL.length]})" class="${on?'on':''}"></i><span>${esc(srcName(x))}</span><small>${esc(pr.name)}</small></button><button type="button" class="csed" data-cs="rename" data-k="${esc(x.id)}" aria-label="Rinomina il calendario" title="Rinomina (solo in questa pagina)">${ico('pencil')}</button></div>`}).join('');
-  const own=`<div class="csrw"><button type="button" class="csr" data-cs="hide" data-k="_own" aria-pressed="${!P.hide.includes('_own')}"><i style="--cc:var(--h-blue)" class="${P.hide.includes('_own')?'':'on'}"></i><span>${esc(calOwnName())}</span></button><button type="button" class="csed" data-cs="rename" data-k="_own" aria-label="Rinomina il calendario" title="Rinomina">${ico('pencil')}</button></div>`;
+  const own=`<div class="csrw"><button type="button" class="csr" data-cs="hide" data-k="_own" aria-pressed="${!P.hide.includes('_own')}"><i style="--cc:var(--accent)" class="${P.hide.includes('_own')?'':'on'}"></i><span>${esc(calOwnName())}</span></button><button type="button" class="csed" data-cs="rename" data-k="_own" aria-label="Rinomina il calendario" title="Rinomina">${ico('pencil')}</button></div>`;
   const sk=fromDn(sel);
   const ag=calSeg(my).filter(e=>e.d===sk).sort((x,y2)=>x.s-y2.s).map(e=>`<button type="button" class="cag" data-cal="ev" data-id="${esc(e.id)}" style="--cc:var(--h-${e.col})"><i></i><span>${esc(e.t)||'Senza titolo'}</span><small>${calTm(e.s)}–${calTm(Math.min(e.e,1440))}</small></button>`).join('')
     +calDbEvents().filter(x=>x.d===sk&&!P.hide.includes(x.sid)&&!my.some(e=>e.row===x.r.id&&e.sid===x.sid)).map(x=>`<button type="button" class="cag" data-home="open" data-db="${x.db.id}" data-hrow="${x.r.id}" style="--cc:var(--h-${x.col})"><i></i><span>${esc(x.t)||'Senza titolo'}</span><small>Tutto il giorno</small></button>`).join('');
@@ -9997,14 +9997,14 @@ function calTick(){
 }
 setInterval(calTick,30000);
 function calEditor(pt,ev,ds,s){
-  const E=ev?Object.assign({},calDisp(ev)):{id:null,t:'',d:ds,s,e:Math.min(1440,s+60),col:'blue',db:'',row:''};
+  const E=ev?Object.assign({},calDisp(ev)):{id:null,t:'',d:ds,s,e:Math.min(1440,s+60),col:'accent',db:'',row:''};
   if(E.e>1440)E.e=1440;
   const anchor={getBoundingClientRect:()=>({left:pt.x,right:pt.x,top:pt.y,bottom:pt.y,width:0,height:0,x:pt.x,y:pt.y}),contains:()=>false};
   const d=popup(anchor,{width:'290px',cls:'calpop',
     build:()=>`<input type="text" id="cevT" class="tin" data-pi="t" maxlength="200" placeholder="Titolo dell'evento" aria-label="Titolo" value="${esc(E.t)}">`+
       `<div class="cevr"><input type="date" class="tin" data-pc="d" aria-label="Data" value="${esc(E.d)}"></div>`+
       (calSameTz()?'':`<div class="cevr"><small class="ph">Orari nel fuso ${esc(calTzShort())}</small></div>`)+`<div class="cevr"><input type="time" class="tin" data-pc="s" aria-label="Inizio" value="${calTm(E.s)}"><span>–</span><input type="time" class="tin" data-pc="e" aria-label="Fine" value="${calTm(E.e>=1440?1439:E.e)}"></div>`+
-      (E.db?'':`<div class="cevc">${HCOL.map(c=>`<button type="button" class="cevsw${E.col===c?' on':''}" style="--cc:var(--h-${c})" data-p="col" data-c="${c}" aria-label="${esc(colName(c))}" title="${esc(colName(c))}" aria-pressed="${E.col===c}"></button>`).join('')}</div>`)+
+      (E.db?'':`<div class="cevc">${['accent',...HCOL].map(c=>`<button type="button" class="cevsw${E.col===c?' on':''}" style="--cc:var(--h-${c})" data-p="col" data-c="${c}" aria-label="${esc(c==='accent'?'Colore principale':colName(c))}" title="${esc(c==='accent'?'Colore principale':colName(c))}" aria-pressed="${E.col===c}"></button>`).join('')}</div>`)+
       `<div class="cevr"><select class="tin" data-pc="db" aria-label="Collega a un database"><option value="">Nessun database</option>${calDbs().map(db=>opt(db.id,db.name||'Database',E.db===db.id)).join('')}</select></div>`+
       `<div class="cevb">${E.id?'<button type="button" class="sbtn" data-p="del">Elimina</button>':''}${E.row&&ROOT.dbs[E.db]?'<button type="button" class="sbtn" data-p="open">Apri</button>':''}<button type="button" class="primary" data-p="save">Salva</button></div>`,
     click:(a,el,pop)=>{
@@ -10270,7 +10270,7 @@ function calDragEnd(e){
       if(t.classList.contains('cdc')){
         const cr=t.getBoundingClientRect(),m=Math.max(0,Math.min(1380,calSnap((st.ly-cr.top)/cr.height*1440-30)));
         const BK=calBack({d:t.dataset.d,s:m,e:Math.min(1440,m+60)});
-        if(calSetRowDate(st.db,st.row,BK.d,st.sid)){P.events.push({id:'ev_'+uid(),t:'',d:BK.d,s:BK.s,e:BK.e,col:'blue',db:st.db,row:st.row,sid:st.sid});ch=true}
+        if(calSetRowDate(st.db,st.row,BK.d,st.sid)){P.events.push({id:'ev_'+uid(),t:'',d:BK.d,s:BK.s,e:BK.e,col:'accent',db:st.db,row:st.row,sid:st.sid});ch=true}
       }else if(t.dataset.d){
         if(calShiftRow(st.db,st.row,st.day||t.dataset.d,t.dataset.d,st.sid))ch=true;
       }
@@ -13574,7 +13574,7 @@ select:not([multiple]):not([size])[aria-expanded="true"]{background-image:url("d
 .calside .csw,.calside .csg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
 .calside .csc{display:flex;justify-content:center;align-items:center;height:32px;min-width:0}
 .calside .csc.rg{background:color-mix(in srgb,var(--accent) 14%,transparent)}
-.calside .csc.r0{border-radius:16px 0 0 16px}.calside .csc.r1{border-radius:0 16px 16px 0}.calside .csc.r0.r1{border-radius:16px}
+.calside .csc.r0{border-radius:16px 0 0 16px}.calside .csc.r1{border-radius:0 16px 16px 0}.calside .csc.r0.r1{border-radius:16px;background:none}
 .calside .csw span{text-align:center;font-size:11px;color:var(--muted);padding:2px 0}
 .calside .csd{position:relative;flex:none;height:30px;width:30px;padding:0;border-radius:50%;font-size:12.5px;line-height:30px;text-align:center;color:var(--fg)}
 .calside .csd:hover{background:var(--hover)}
