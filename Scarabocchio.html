@@ -10453,7 +10453,7 @@ function renderCalPage(){
   const P=calPg(),t=calNow().dn;if(CALS.d==null)CALS.d=t;
   const old=h.querySelector('.cws'),sc=old?old.scrollTop:null;
   const v=P.view,my=P.events.map(calEff).filter(e=>!(e.db?P.hide.includes(e.sid||e.db):P.hide.includes('_own'))),lk=new Set(P.events.map(calEff).filter(e=>e.row).map(e=>e.sid+'|'+e.row)),dbEv=calDbEvents().filter(x=>!lk.has(x.sid+'|'+x.r.id)&&!P.hide.includes(x.sid)),myD=calSeg(my);
-  const dayN=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
+  const dayN=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'],cmb=innerWidth/ZF()<=600;
   const evH=x=>`<div class="ev${x.i>0?' evcont':''}${dn(x.d)<t?' past':''}" data-home="open" data-db="${x.db.id}" data-sid="${esc(x.sid)}" data-hrow="${x.r.id}" data-day="${x.d}" data-multi="${x.multi?1:0}" style="--cc:var(--h-${x.col})" title="${esc(x.sn||'')}">${esc(x.t)||'<span class="ph">Senza titolo</span>'}</div>`;
   const arrow=n=>`<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-arrow-${n}-basic"/></svg>`;
   const ref=v==='month'?CALS.d:CALS.d;
@@ -10508,10 +10508,10 @@ function renderCalPage(){
   h.innerHTML=`<div class="hhead"><div class="ptitle"><button type="button" class="picon" id="cIcon" data-home="calicon" aria-label="Icona della pagina">${calIconHTML()}</button><h1><input id="cTitle" class="title-in" value="${esc(P.title||'')}" placeholder="Calendario" aria-label="Titolo della pagina"></h1></div></div>`+
     `<div class="ccbar"><div class="cctl"><h2 class="cct">${esc(title)}</h2>${v==='month'?'':`<span class="ccw">Sett. ${calIso(v==='day'?CALS.d:CALS.d-wd(CALS.d)+3)}</span>`}</div>`+
     `<div class="ccr">`+
-    (v==='day'?`<select id="calN" class="tin" aria-label="Numero di giorni">${[1,2,3,4,5,6].map(n=>`<option value="${n}"${P.nd===n?' selected':''}>${n} ${n===1?'giorno':'giorni'}</option>`).join('')}</select>`:'')+
-    (v==='week'?`<button type="button" class="tb" data-cal="we" aria-pressed="${P.we}" title="${P.we?'Nascondi il weekend':'Mostra il weekend'}">${P.we?'Nascondi weekend':'Mostra weekend'}</button>`:'')+
+    (v==='day'?`<select id="calN" class="tin" aria-label="Numero di giorni" title="Numero di giorni">${[1,2,3,4,5,6].map(n=>`<option value="${n}"${P.nd===n?' selected':''}>${cmb?n:n+' '+(n===1?'giorno':'giorni')}</option>`).join('')}</select>`:'')+
+    (v==='week'?`<button type="button" class="tb" data-cal="we" aria-pressed="${P.we}" title="${P.we?'Nascondi il weekend':'Mostra il weekend'}">${cmb?'Weekend':P.we?'Nascondi weekend':'Mostra weekend'}</button>`:'')+
     
-    `<select id="calView" class="tin" aria-label="Vista"><option value="day"${v==='day'?' selected':''}>Giorno</option><option value="week"${v==='week'?' selected':''}>Settimana</option><option value="month"${v==='month'?' selected':''}>Mese</option></select>`+
+    `<select id="calView" class="tin" aria-label="Vista" title="Vista">${[['day','Giorno','G'],['week','Settimana','S'],['month','Mese','M']].map(([k,l,c])=>`<option value="${k}"${v===k?' selected':''}>${cmb?c:l}</option>`).join('')}</select>`+
     `<button type="button" class="tb" data-cal="today">Oggi</button>`+
     `<button type="button" class="tbi" data-cal="prev" aria-label="Precedente" title="Precedente">${arrow('left')}</button><button type="button" class="tbi" data-cal="next" aria-label="Successivo" title="Successivo">${arrow('right')}</button></div></div>`+
     (!ROOT.home.src.length&&!my.length?'<p class="hempty">Clicca sulla griglia per creare un evento con orario. Con «Database» puoi aggiungere le scadenze dei tuoi database nella riga «Tutto il giorno».</p>':'')+
