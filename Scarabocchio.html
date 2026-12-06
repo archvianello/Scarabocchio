@@ -1,4 +1,45 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style id="rec-css">
+.blk.recblk{margin:6px 0;padding:14px 16px;border-radius:calc(var(--radius)*1.3)}
+.blk.recblk[data-bg],.blk.recblk:not([data-bg]){border-radius:calc(var(--radius)*1.3)}
+.blk.recblk:not([data-bg]){background:transparent;border:1px solid var(--line)}
+.blk.recblk[data-color] .rbox{color:var(--tc)}
+.recblk :is(.rtime,.rlab,.rcap,.rts,.rnin,.rdel,.rndel){color:var(--fg);opacity:1}
+.blk.recblk[data-color] :is(.rtime,.rlab,.rcap,.rts,.rnin,.rdel,.rndel){color:var(--tc)}
+.blk.recblk>.bh{top:14px}
+.recblk>.bc{display:block}
+.rbox{box-sizing:border-box;width:100%;display:grid;gap:6px}
+.rctl{display:flex;align-items:center;gap:10px;min-height:34px}
+.rbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--btn,var(--accent));background:var(--btn,var(--accent));color:var(--btn-fg,var(--accent-fg));cursor:pointer;font:inherit;font-size:.9em;white-space:nowrap}
+.recblk .rbtn:not(.rrec):not(.rstop):is(:hover,:active,:focus-visible){background:var(--btn,var(--accent));color:var(--btn-fg,var(--accent-fg));border-color:var(--btn,var(--accent));filter:brightness(.92)}
+.rrec:hover,.rstop:hover{filter:none}
+.rctl:has(>.rrec){justify-content:flex-start}
+.rbtn .ic{width:16px;height:16px}
+.rrec{background:transparent;color:#d33;border-color:currentColor}.rrec:hover{background:rgba(221,51,51,.08)}
+.rpause{width:32px;padding:0}
+.rstop{width:32px;padding:0;background:#d33;border-color:#d33;color:#fff}.rstop:hover{background:#b82a2a}
+.rplay{width:32px;padding:0}
+.rdot{width:9px;height:9px;border-radius:50%;background:#d33;animation:rblink 1.1s ease-in-out infinite}
+@keyframes rblink{50%{opacity:.25}}
+.rdot.pa{animation:none;opacity:.4}
+.rtime{font-variant-numeric:tabular-nums;color:var(--muted,#777);font-size:.9em;white-space:nowrap}
+.rlab{color:var(--muted,#777);font-size:.9em}.rsp{flex:1}
+.recblk input.rbar{--bc:var(--btn,var(--accent));-webkit-appearance:none;appearance:none;display:block;flex:1;width:auto;min-width:60px;height:6px;margin:0;padding:0;border:0;border-radius:99px;overflow:visible;cursor:pointer;outline:0;accent-color:var(--bc);background:linear-gradient(to right,var(--bc) var(--p,0%),var(--line) var(--p,0%))}
+.recblk input.rbar::-webkit-slider-runnable-track{height:6px;background:transparent;border:0;border-radius:99px}
+.recblk input.rbar::-moz-range-track{height:6px;background:transparent;border:0;border-radius:99px}
+.recblk input.rbar::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:12px;height:12px;margin-top:-3px;border:0;border-radius:50%;background:var(--bc);opacity:var(--t,0)}
+.recblk input.rbar::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--bc);opacity:var(--t,0)}
+.recblk input.rbar:focus-visible{box-shadow:0 0 0 2px color-mix(in srgb,var(--bc) 35%,transparent)}
+.rcap{color:var(--muted,#777);font-size:.82em;padding:0 2px}
+.rnotes{display:grid;gap:1px}
+.rnotes:empty{display:none}
+.rnote{display:flex;align-items:center;gap:6px}
+.rts{border:0;background:transparent;color:var(--muted,#777);font:inherit;font-size:.85em;font-variant-numeric:tabular-nums;padding:2px 6px;border-radius:6px;cursor:pointer}
+.rts:hover{background:var(--hover,rgba(0,0,0,.05))}
+.rnin{flex:1;min-width:0;border:0;background:transparent;color:inherit;font:inherit;padding:4px 2px}
+.rnin:focus,.rnin:focus-visible{outline:0;box-shadow:none;border-bottom:1px solid var(--line,#ddd)}
+.rndel{opacity:0}.rnote:hover .rndel,.rndel:focus-visible{opacity:.7}
+.app.locked .rrec,.app.locked .rstop,.app.locked .rdel,.app.locked .rndel{pointer-events:none;opacity:.4}
+</style></head><body>
 
 
 
@@ -7565,10 +7606,11 @@ function recNotesHTML(b){
   const has=!!b.fid;
   return (b.notes||[]).map((n,i)=>`<div class="rnote" data-i="${i}"><button type="button" class="rts" data-ed="recseek" title="${has?'Vai a questo punto':'Orario della nota'}">${fmtT(n.t)}</button><input type="text" class="rnin" value="${esc(n.text||'')}" placeholder="Nota…" aria-label="Nota alle ${fmtT(n.t)}"><button type="button" class="tbi rndel" data-ed="recnotedel" aria-label="Elimina nota" title="Elimina nota">${ico('close')}</button></div>`).join('');
 }
+function recPctCSS(v,m){const p=Math.max(0,Math.min(100,(+v||0)/Math.max(1,+m||1)*100));return '--p:'+p.toFixed(2)+'%;--t:'+(p>0?1:0)}
 function recCtlHTML(b){
   const R=REC.cur&&REC.cur.id===b.id?REC.cur:null,has=!!b.fid,P=REC.play[b.id];
   if(R)return `<span class="rdot${R.paused?' pa':''}" aria-hidden="true"></span><span class="rtime" data-rt>${fmtT(R.el())}</span><span class="rlab">${R.paused?'In pausa':'In registrazione'}</span><span class="rsp"></span><button type="button" class="rbtn" data-ed="recnote" title="Aggiungi una nota a questo punto">${ico('flag')}<span>Nota</span></button><button type="button" class="rbtn rpause" data-ed="recpause" aria-label="${R.paused?'Riprendi la registrazione':'Metti in pausa la registrazione'}" title="${R.paused?'Riprendi':'Pausa'}">${ico(R.paused?'playback-play':'playback-pause')}</button><button type="button" class="rbtn rstop" data-ed="recstop" aria-label="Ferma la registrazione" title="Ferma">${ico('playback-stop')}</button>`;
-  if(has)return `<button type="button" class="rbtn rplay" data-ed="recplay" aria-label="Riproduci o metti in pausa" title="Riproduci">${ico(P&&!P.paused&&!P.ended?'playback-pause':'playback-play')}</button><input type="range" class="rbar" min="0" max="${Math.max(1,b.dur||1)}" step="0.1" value="${P?P.currentTime:0}" aria-label="Posizione"><span class="rtime" data-rt>${fmtT(P?P.currentTime:0)} / ${fmtT(b.dur)}</span><button type="button" class="rbtn" data-ed="recnote" title="Aggiungi una nota a questo punto">${ico('flag')}<span>Nota</span></button><button type="button" class="tbi rdel" data-ed="recdel" aria-label="Elimina la registrazione" title="Elimina la registrazione">${ico('delete')}</button>`;
+  if(has)return `<button type="button" class="rbtn rplay" data-ed="recplay" aria-label="Riproduci o metti in pausa" title="Riproduci">${ico(P&&!P.paused&&!P.ended?'playback-pause':'playback-play')}</button><input type="range" class="rbar" min="0" max="${Math.max(1,b.dur||1)}" step="0.1" value="${P?P.currentTime:0}" style="${recPctCSS(P?P.currentTime:0,b.dur)}" aria-label="Posizione"><span class="rtime" data-rt>${fmtT(P?P.currentTime:0)} / ${fmtT(b.dur)}</span><button type="button" class="rbtn" data-ed="recnote" title="Aggiungi una nota a questo punto">${ico('flag')}<span>Nota</span></button><button type="button" class="tbi rdel" data-ed="recdel" aria-label="Elimina la registrazione" title="Elimina la registrazione">${ico('delete')}</button>`;
   return `<button type="button" class="rbtn rrec" data-ed="recstart" title="Inizia a registrare">${ico('microphone')}<span>Registra</span></button>`;
 }
 function recCtl(b){recEls(b.id).forEach(w=>{const c=w.querySelector('.rctl');if(c)c.innerHTML=recCtlHTML(b)})}
@@ -7579,7 +7621,7 @@ function recHTML(b,handles){
 function recPaint(b){recEls(b.id).forEach(w=>{w.outerHTML=blockHTML(b,0,false)})}
 function recNotes(b,focus){recEls(b.id).forEach(w=>{const n=w.querySelector('.rnotes');if(!n)return;n.innerHTML=recNotesHTML(b);if(focus!=null){const i=n.querySelectorAll('.rnin')[focus];if(i)i.focus()}})}
 function recTick(){const R=REC.cur;if(!R)return;recEls(R.id).forEach(w=>{const t=w.querySelector('[data-rt]');if(t)t.textContent=fmtT(R.el())})}
-function recProg(b){const P=REC.play[b.id];if(!P)return;recEls(b.id).forEach(w=>{const r=w.querySelector('.rbar');if(r&&document.activeElement!==r)r.value=P.currentTime;const t=w.querySelector('[data-rt]');if(t)t.textContent=fmtT(P.currentTime)+' / '+fmtT(b.dur)})}
+function recProg(b){const P=REC.play[b.id];if(!P)return;recEls(b.id).forEach(w=>{const r=w.querySelector('.rbar');if(r){if(document.activeElement!==r)r.value=P.currentTime;r.style.cssText=recPctCSS(P.currentTime,b.dur)}const t=w.querySelector('[data-rt]');if(t)t.textContent=fmtT(P.currentTime)+' / '+fmtT(b.dur)})}
 function recPlayIcon(b){const P=REC.play[b.id];recEls(b.id).forEach(w=>{const x=w.querySelector('.rplay');if(x)x.innerHTML=ico(P&&!P.paused&&!P.ended?'playback-pause':'playback-play')})}
 async function recPlayer(b){
   let P=REC.play[b.id];if(P)return P;
@@ -7647,7 +7689,7 @@ document.addEventListener('click',async e=>{
 document.addEventListener('input',async e=>{
   const el=e.target;if(!el.matches||!el.matches('input.rnin,input.rbar'))return;
   const c=imgCtx(el);if(!c||!c.w.classList.contains('recblk'))return;
-  if(el.classList.contains('rbar')){const P=await recPlayer(c.b);if(P)P.currentTime=+el.value;return}
+  if(el.classList.contains('rbar')){el.style.cssText=recPctCSS(el.value,c.b.dur);const P=await recPlayer(c.b);if(P)P.currentTime=+el.value;return}
   if(lockedAt(el)){el.value=(c.b.notes[+el.closest('.rnote').dataset.i]||{}).text||'';return}
   const n=c.b.notes[+el.closest('.rnote').dataset.i];if(!n)return;
   n.text=el.value;touchB(c.b);clearTimeout(_t);_t=setTimeout(save,300)});
