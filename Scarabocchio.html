@@ -8908,6 +8908,8 @@ document.addEventListener('input',e=>{
   const el=e.target.closest&&e.target.closest('.blk-t');if(!el)return;
   const ed=el.closest('.editor'),L=edList(ed),b=curBlock(el);if(!b||!L)return;
   if(el.textContent==='')el.innerHTML='';
+  {const raw=el.textContent,cnt=mnCount(raw),have=el.querySelectorAll('.mn').length,old=Array.isArray(b.mn)?b.mn:[];
+   if(cnt>have&&cnt===old.length){b.text=raw;touchB(b);save();renderEditor(ed,b.id,caretOffset(el));return}}
   b.text=el.textContent;mnSync(el,b);touchB(b);save();
   if(!e.isComposing&&b.type==='text'&&!lockedAt(el)){
     const t=b.text.replace(/ /g,' ');
@@ -14225,7 +14227,7 @@ table.vt th[data-cc],table.vt td[data-cc]{background:color-mix(in srgb,var(--cc)
     height:calc(100dvh/var(--zm,1));z-index:30}
   .app[data-sb="closed"] .inbp.pin{left:0}
   /* con la tastiera aperta (iPad/tablet) la pagina scorre dentro il viewport: la barra segue l'area visibile e resta ferma */
-  #sidebar,.inbp.pin{top:var(--vvt,0px)!important;height:var(--vvh,calc(100dvh/var(--zm,1)))!important}
+  #sidebar,.inbp.pin{top:0!important;transform:translate3d(var(--vvx,0px),var(--vvt,0px),0)!important;height:var(--vvh,calc(100dvh/var(--zm,1)))!important;will-change:transform}
   body:has(.inbp.pin:not([hidden])) .app:not([data-sb="closed"]){padding-left:calc(var(--sbw,264px)*2)}
   body:has(.inbp.pin:not([hidden])) .app[data-sb="closed"]{padding-left:var(--sbw,264px)}
 }
@@ -14260,15 +14262,15 @@ table.vt th[data-cc],table.vt td[data-cc]{background:color-mix(in srgb,var(--cc)
 (function(){
   const vv=window.visualViewport;if(!vv)return;
   const R=document.documentElement;let raf=0;
-  const clear=()=>{R.style.removeProperty('--vvt');R.style.removeProperty('--vvh')};
+  const clear=()=>{R.style.removeProperty('--vvt');R.style.removeProperty('--vvx');R.style.removeProperty('--vvh')};
   const upd=()=>{raf=0;
     const z=(typeof ZF==='function'?ZF():1)||1;
     if(innerWidth<=800||Math.abs(vv.scale-1)>.01||(vv.offsetTop<1&&vv.height>=innerHeight-1)){clear();return}
-    R.style.setProperty('--vvt',vv.offsetTop/z+'px');R.style.setProperty('--vvh',vv.height/z+'px');
+    R.style.setProperty('--vvt',vv.offsetTop/z+'px');R.style.setProperty('--vvx',vv.offsetLeft/z+'px');R.style.setProperty('--vvh',vv.height/z+'px');
   };
-  const sch=()=>{if(!raf)raf=requestAnimationFrame(upd)};
+  const sch=upd; /* subito, senza aspettare il frame successivo: niente ritardo visibile */
   vv.addEventListener('resize',sch);vv.addEventListener('scroll',sch);
-  addEventListener('scroll',sch,{passive:true});addEventListener('orientationchange',()=>setTimeout(sch,200));
+  addEventListener('scroll',sch,{passive:true});document.addEventListener('focusin',()=>{sch();setTimeout(sch,120);setTimeout(sch,350)});document.addEventListener('focusout',()=>setTimeout(sch,120));addEventListener('orientationchange',()=>setTimeout(sch,200));
   upd();
 })();
 </script>
