@@ -4,6 +4,7 @@
 
 
 
+
 <title>Scarabocchio</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
@@ -732,6 +733,8 @@ a.sbhome{text-decoration:none}
   .prev{position:static}
 }
 
+
+.hsrc{margin:2px 0 6px 12px;padding-left:8px;border-left:2px solid var(--line)}.hsrc .hsub{display:flex;align-items:center;gap:6px;margin:4px 0}.hsrc .hsub .tin{flex:1;min-width:0}
 /* calendario e timeline */
 .calbar{display:flex;align-items:center;gap:6px;padding:8px 0}
 .calbar b{min-width:150px;text-align:center;text-transform:capitalize;font-weight:600}
@@ -1129,6 +1132,22 @@ input.fv:disabled{background:var(--hover);opacity:.7}
 .hb.hot>.hgrip,.hgrip:focus-visible{opacity:1}
 .hgrip:hover{background:var(--hover)}
 .hb.hdrag{opacity:.4}
+.calside .csrw{position:relative}
+.calside .csrw .csr{padding-right:34px}
+.calside .csed{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:26px;height:26px;display:flex;align-items:center;justify-content:center;padding:0;border:0;background:none;border-radius:var(--radius);color:var(--muted);opacity:0;cursor:pointer}
+.calside .csrw:hover .csed,.calside .csed:focus-visible{opacity:1}
+.calside .csed:hover{background:var(--hover);color:var(--fg)}
+.calside .csed .ic{width:15px;height:15px}
+.calside .csin{width:100%;box-sizing:border-box;margin:0;padding:5px 8px;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--accent);border-radius:var(--radius);outline:0}
+@media (hover:none){.calside .csed{opacity:1}}
+.hag h6{margin:14px 0 4px;padding:0 8px;font-size:.85em;color:var(--muted);font-weight:600;text-transform:capitalize}
+.hag .hh+h6{margin-top:6px}
+.hag .hempty{margin:0 8px 4px}
+.hagi{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:6px 8px;border-radius:var(--radius)}
+.hagi:hover{background:var(--hover)}
+.hagi i{width:3px;align-self:stretch;min-height:18px;border-radius:2px;background:var(--cc);flex:none}
+.hagi span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hagi small{color:var(--muted);font-size:.9em;white-space:nowrap}
 body.hdragging{user-select:none;cursor:grabbing}
 .hline{position:fixed;background:var(--accent);border-radius:2px;z-index:80;pointer-events:none}
 .hpk{padding:8px 10px 2px;color:var(--muted);font-size:.85em;font-weight:600}
@@ -1548,6 +1567,7 @@ body:has(#gs) .pop{z-index:120}
   <div class="sbsw"><input class="sbsearch" type="search" placeholder="Cerca" aria-label="Cerca pagine"><kbd aria-hidden="true">Ctrl+K</kbd></div>
   <div class="sbscroll">
    <button type="button" class="sbhome" data-home="gohome" aria-current="false"><span id="sbhomeI"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-home"/></svg></span> <span id="sbhomeT">Home</span></button>
+   <button type="button" class="sbhome sbcal" data-home="gocal" aria-current="false"><span id="sbcalI"></span> <span id="sbcalT">Calendario</span></button>
    <button type="button" class="sbhome sbgraph" data-home="gograph" aria-current="false"><span id="sbgraphI"></span> <span id="sbgraphT">Grafo</span></button>
    <section class="sbs" id="sbfav" hidden><h6>Preferiti</h6><div class="sbfl" role="tree" aria-label="Preferiti"></div></section>
    <section class="sbs"><div class="sbst"><h6>Pagine</h6><button type="button" data-sb="newroot" aria-label="Nuova pagina"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-add"/></svg></button></div><div id="sbtree" role="tree" aria-label="Pagine"></div></section>
@@ -1564,6 +1584,7 @@ body:has(#gs) .pop{z-index:120}
    <div id="notpl" class="pg" hidden><p class="empty" style="padding:40px 0">Nessun template per questo account.</p></div>
    <div id="homeview" class="pg" hidden></div>
    <div id="graphview" class="pg" hidden></div>
+   <div id="calview" class="pg" hidden></div>
    <div id="dbview" class="pg">
     <div class="pcw" id="pCover"></div>
     <div class="ptitle"><button type="button" class="picon" id="pIcon" data-sb="pageicon" aria-label="Icona della pagina"></button><h1><input id="dbTitle" class="title-in" placeholder="Senza titolo" aria-label="Titolo della pagina"></h1></div>
@@ -1572,6 +1593,8 @@ body:has(#gs) .pop{z-index:120}
    </div>
   </div>
  </main>
+ <aside id="calside" class="calside" aria-label="Barra laterale del calendario" hidden></aside>
+ <div class="csscrim" data-cs="close"></div>
 </div>
 <style id="lay-css">
 .lygrid{display:block}
@@ -2540,11 +2563,27 @@ function fixHome(o){
     o.pages.forEach((p,i)=>{if(!p.seen)p.seen=Date.now()-i*6e4});
   }
   o.home.src=(Array.isArray(o.home.src)?o.home.src:[]).filter(x=>x&&o.dbs[x.db]);
+  {const sn=new Set();o.home.src.forEach(x=>{let id=typeof x.id==='string'&&x.id?x.id.slice(0,80):x.db;if(sn.has(id))id=x.db+'~'+Math.random().toString(36).slice(2,8);x.id=id;sn.add(id);x.name=typeof x.name==='string'?x.name.slice(0,60):''})}
   o.home.title=typeof o.home.title==='string'?o.home.title:'Home';
   o.home.hide=o.home.hide&&typeof o.home.hide==='object'?o.home.hide:{};
   o.home.enabled=o.home.enabled!==false;
   fixHomeLayout(o);
   fixGraphPg(o);
+  fixCalPg(o);
+}
+function fixCalPg(o){
+  const c=o.cp&&typeof o.cp==='object'?o.cp:(o.cp={}),COLS=['blue','green','orange','purple','pink','red','yellow','brown'];
+  c.enabled=c.enabled!==false;
+  c.title=typeof c.title==='string'?c.title:'Calendario';
+  c.name=typeof c.name==='string'?c.name.slice(0,60):'';
+  c.icon=typeof c.icon==='string'?c.icon:'';
+  c.iconColor=typeof c.iconColor==='string'?c.iconColor:'';
+  c.view=['day','week','month'].includes(c.view)?c.view:'week';
+  c.nd=Number.isInteger(c.nd)?Math.max(1,Math.min(6,c.nd)):1;c.we=c.we!==false;
+  c.tz=typeof c.tz==='string'?c.tz.slice(0,60):'';c.tzx=(Array.isArray(c.tzx)?c.tzx:[]).filter((x,i,a)=>typeof x==='string'&&x&&a.indexOf(x)===i).map(x=>x.slice(0,60)).slice(0,4);c.side=!!c.side;c.sw=Number.isFinite(c.sw)?Math.max(240,Math.min(480,Math.round(c.sw))):0;c.hide=(Array.isArray(c.hide)?c.hide:[]).filter(x=>typeof x==='string').slice(0,80);
+  c.events=(Array.isArray(c.events)?c.events:[]).filter(e=>e&&typeof e.id==='string'&&typeof e.d==='string'&&dnOk(e.d)&&Number.isFinite(e.s)&&Number.isFinite(e.e))
+    .map(e=>({id:e.id.slice(0,40),t:String(e.t==null?'':e.t).slice(0,200),d:e.d,s:Math.max(0,Math.min(1410,Math.round(e.s))),e:Math.max(30,Math.min(1440,Math.round(e.e))),col:COLS.includes(e.col)?e.col:'blue',db:typeof e.db==='string'&&typeof e.row==='string'?e.db.slice(0,60):'',row:typeof e.db==='string'&&typeof e.row==='string'?e.row.slice(0,60):'',sid:typeof e.sid==='string'&&typeof e.row==='string'?e.sid.slice(0,80):''})).filter(e=>e.e>e.s);
+  return c;
 }
 function fixGraphPg(o){
   const g=o.gp&&typeof o.gp==='object'?o.gp:(o.gp={});
@@ -2589,7 +2628,7 @@ function fixRoot(o){
   o.pages.forEach(p=>{if(!Array.isArray(p.blocks)||!p.blocks.length)p.blocks=[B('text','')];if(typeof p.title!=='string')p.title='';p.icon=typeof p.icon==='string'?(ICONS[p.icon]?p.icon:(EMOMAP[p.icon]||'')):'';p.parent=p.parent||null;p.open=p.open!==false;p.fav=!!p.fav;if(typeof p.tplFor!=='string'||!p.tplFor)delete p.tplFor});
   const ids=new Set(o.pages.map(p=>p.id));
   o.pages.forEach(p=>{if(p.parent&&!ids.has(p.parent))p.parent=null});
-  fixHome(o);if(o.cur==='home'&&!o.home.enabled)o.cur=o.pages[0].id;if(o.cur==='graph'&&!o.gp.enabled)o.cur=o.pages[0].id;if(o.cur!=='home'&&o.cur!=='graph'&&!ids.has(o.cur))o.cur=o.pages[0].id;
+  fixHome(o);if(o.cur==='home'&&!o.home.enabled)o.cur=o.pages[0].id;if(o.cur==='graph'&&!o.gp.enabled)o.cur=o.pages[0].id;if(o.cur==='cal'&&!o.cp.enabled)o.cur=o.pages[0].id;if(o.cur!=='home'&&o.cur!=='graph'&&o.cur!=='cal'&&!ids.has(o.cur))o.cur=o.pages[0].id;
   o.sb=o.sb&&typeof o.sb==='object'?o.sb:{};
   o.trash=(Array.isArray(o.trash)?o.trash:[]).filter(x=>x&&typeof x==='object'&&typeof x.id==='string'&&['page','db','row'].includes(x.kind)&&typeof x.at==='number').map(x=>{x.pages=Array.isArray(x.pages)?x.pages:[];x.dbs=x.dbs&&typeof x.dbs==='object'?x.dbs:{};return x});
   o.sb.w=Math.max(200,Math.min(420,Number(o.sb.w)||264));o.sb.closed=!!o.sb.closed;
@@ -9225,6 +9264,7 @@ function renderCrumbs(){
   const c=$('crumbs');if(!c)return;
   if(isHome()){c.innerHTML='<span class="crumb" aria-current="page">'+homeIconHTML()+'<span>'+esc(homeTitle())+'</span></span>';return}
   if(isGraph()){c.innerHTML='<span class="crumb" aria-current="page">'+graphIconHTML()+'<span>'+esc(graphTitle())+'</span></span>';return}
+  if(isCal()){c.innerHTML='<span class="crumb" aria-current="page">'+calIconHTML()+'<span>'+esc(calTitle())+'</span></span>';return}
   const path=[];let p=curPage();while(p){path.unshift(p);p=p.parent?pageById(p.parent):null}
   c.innerHTML=path.map((x,i)=>`<button type="button" class="crumb" data-sb="crumb" data-id="${x.id}"${i===path.length-1?' aria-current="page"':''}>${iconHTML(x)}<span>${esc(pTitle(x))}</span></button>`).join('<span class="crsep" aria-hidden="true">'+ico('chevron-right')+'</span>');
 }
@@ -9411,7 +9451,7 @@ inboxBadge();renderInbox();
 /* ---------- home ---------- */
 const isHome=()=>ROOT.cur==='home';
 const isGraph=()=>ROOT.cur==='graph';
-const isSpecial=()=>isHome()||isGraph();
+const isSpecial=()=>isHome()||isGraph()||isCal();
 const graphPg=()=>fixGraphPg(ROOT);
 const graphIconHTML=()=>{const g=graphPg();return icoC(ICONS[g.icon]?g.icon:'network',g.iconColor)};
 const graphTitle=()=>(graphPg().title||'').trim()||'Grafo';
@@ -9432,6 +9472,15 @@ function homeIconPop(anchor){
 const homeTitle=()=>((ROOT.home&&ROOT.home.title)||'').trim()||'Home';
 const HCOL=['blue','green','orange','purple','pink','red','yellow','brown'];
 let HN={};
+/* un database può comparire più volte nel calendario (una volta per ogni proprietà data): ogni voce ha un id proprio e un nome di sola visualizzazione */
+const srcBy=(dbId,sid)=>ROOT.home.src.find(y=>y.id===sid&&y.db===dbId)||ROOT.home.src.find(y=>y.db===dbId);
+const srcName=x=>(x.name||'').trim()||(ROOT.dbs[x.db]&&ROOT.dbs[x.db].name)||'Database';
+function srcAdd(dbId){
+  const db=ROOT.dbs[dbId],sr=ROOT.home.src,used=new Set(sr.filter(y=>y.db===dbId).map(y=>hDateProp(db,y).id));
+  const p=db.props.filter(isDateP).find(q=>!used.has(q.id));if(!p)return null;
+  const x={id:sr.some(y=>y.id===dbId)?dbId+'~'+Math.random().toString(36).slice(2,8):dbId,db:dbId,prop:sr.some(y=>y.db===dbId)?p.id:null,c:sr.length?Math.max(...sr.map(y=>y.c||0))+1:0,name:''};
+  sr.push(x);return x;
+}
 function hDateProp(db,x){
   const ds=db.props.filter(isDateP);
   return ds.find(q=>q.id===(x&&x.prop))||ds.find(q=>/scad|due|deadline/i.test(q.name))||ds[0]||null;
@@ -9465,7 +9514,7 @@ function homeCards(list,empty){
   }).join('')+'</div>';
 }
 function fixHomeLayout(o){
-  const h=o.home,ids=['w','r','f','c'];
+  const h=o.home,ids=['w','r','f','e'];
   h.items=h.items&&typeof h.items==='object'?h.items:{};
   Object.keys(h.items).forEach(k=>{
     const it=h.items[k],db=it&&o.dbs[it.db];
@@ -9478,15 +9527,15 @@ function fixHomeLayout(o){
   h.layout=L;
 }
 function homeBlockNames(){
-  const o=[['w','Benvenuto'],['r','Pagine recenti'],['f','Preferiti'],['c','Calendario universale']];
+  const o=[['w','Benvenuto'],['r','Pagine recenti'],['f','Preferiti'],['e','Eventi']];
   Object.keys(ROOT.home.items).forEach(id=>{const it=ROOT.home.items[id],db=ROOT.dbs[it.db],v=db&&db.views.find(x=>x.id===it.view);if(v)o.push([id,(db.name||'Database')+', '+v.name])});
   return o;
 }
 function homeBlockHTML(id){
   if(id==='w')return '<section class="hblk hwel" id="hw"></section>';
   if(id==='r'){const rec=ROOT.pages.filter(p=>p.seen&&inScope(p)).sort((a,b)=>b.seen-a.seen).slice(0,6);return `<section class="hblk"><div class="hh"><h2>Pagine recenti</h2></div>${homeCards(rec,'Le pagine che apri compariranno qui.')}</section>`}
+  if(id==='e')return `<section class="hblk hag" id="hev">${homeAgendaInner()}</section>`;
   if(id==='f')return `<section class="hblk"><div class="hh"><h2>Preferiti</h2></div>${homeCards(ROOT.pages.filter(p=>p.fav&&inScope(p)),'Tocca ☆ su una pagina per trovarla qui.')}</section>`;
-  if(id==='c')return '<section class="hblk"><div class="hh"><h2>Calendario</h2><button type="button" class="tb" data-home="dbs" id="hdbs"></button></div><div id="hcb"></div></section>';
   const it=ROOT.home.items[id],db=it&&ROOT.dbs[it.db];if(!db||!db.views.length)return '';
   if(!db.views.some(v=>v.id===it.view))it.view=db.views[0].id;
   const v=db.views.find(x=>x.id===it.view);
@@ -9610,26 +9659,629 @@ function hdEnd(e,cancel){
 }
 document.addEventListener('pointerup',e=>hdEnd(e,false));
 document.addEventListener('pointercancel',e=>hdEnd(e,true));
+/* Blocco «Eventi»: gli eventi dei prossimi tre giorni (oggi compreso), gli stessi della pagina Calendario e con gli stessi filtri dei calendari. */
+function homeAgendaInner(){
+  const P=calPg(),t=calNow().dn;
+  const my=P.events.map(calEff).filter(e=>!(e.db?P.hide.includes(e.sid||e.db):P.hide.includes('_own')));
+  const lk=new Set(my.filter(e=>e.row).map(e=>e.sid+'|'+e.row)),myD=calSeg(my);
+  const dbEv=calDbEvents().filter(x=>!lk.has(x.sid+'|'+x.r.id)&&!P.hide.includes(x.sid));
+  let out='<div class="hh"><h2>Eventi <small>· prossimi 3 giorni</small></h2></div>';
+  for(let n=t;n<t+3;n++){
+    const k=fromDn(n);
+    const all=dbEv.filter(x=>x.d===k).map(x=>`<button type="button" class="hagi" data-home="open" data-db="${esc(x.db.id)}" data-hrow="${esc(x.r.id)}" style="--cc:var(--h-${x.col})"><i></i><span>${esc(x.t)||'Senza titolo'}</span><small>Tutto il giorno</small></button>`).join('');
+    const tm=myD.filter(e=>e.d===k).sort((a,b)=>a.s-b.s).map(e=>`<button type="button" class="hagi" data-home="goev" data-n="${n}" style="--cc:var(--h-${e.col})"><i></i><span>${esc(e.t)||'Senza titolo'}</span><small>${calTm(e.s)}–${calTm(Math.min(e.e,1440))}</small></button>`).join('');
+    out+=`<h6>${esc(dLab(n,{weekday:'long',day:'numeric',month:'long'}))}</h6>${all+tm||'<p class="hempty">Nessun evento.</p>'}`;
+  }
+  return out;
+}
+function homeAgendaRefresh(){const e=$('hev');if(e)e.innerHTML=homeAgendaInner()}
 function renderHomeCal(){
-  const w=$('hw'),b=$('hcb');if(!w&&!b)return;
+  homeAgendaRefresh();
+  const w=$('hw');if(!w)return;
   const ev=homeEvents(),t=todayDn(),by={};
   ev.forEach(x=>(by[x.d]=by[x.d]||[]).push(x));
   const n0=ev.filter(x=>dn(x.d)===t).length,n7=ev.filter(x=>{const k=dn(x.d);return k>t&&k<=t+7}).length;
   const hr=new Date().getHours(),nm=(UI.name||'').trim().split(/\s+/)[0];
   if(w)w.innerHTML=`<div><h2 class="hgreet">${hr<12?'Buongiorno':hr<18?'Buon pomeriggio':'Buonasera'}${nm?', '+esc(nm):''}</h2><p class="hdate">${esc(new Date().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</p></div><div class="hstats"><span><b>${n0}</b>scadenze oggi</span><span><b>${n7}</b>nei prossimi 7 giorni</span><button type="button" class="tb" data-home="newpage">+ Nuova pagina</button></div>`;
-  if(!b)return;
-  const bt=$('hdbs');if(bt)bt.textContent='Database ('+ROOT.home.src.length+')';
-  const td=new Date(t*864e5);if(HN.y==null)HN={y:td.getUTCFullYear(),m:td.getUTCMonth()};
-  const first=Math.round(Date.UTC(HN.y,HN.m,1)/864e5),dim=Math.round(Date.UTC(HN.y,HN.m+1,1)/864e5)-first,start=first-wd(first),weeks=Math.ceil((wd(first)+dim)/7);
-  const evH=x=>`<div class="ev" data-home="open" data-db="${x.db.id}" data-hrow="${x.r.id}" style="--cc:var(--h-${x.col})" title="${esc(x.db.name||'')}">${esc(x.t)||'<span class="ph">Senza titolo</span>'}</div>`;
-  let g='';
-  for(let i=0;i<weeks*7;i++){const n=start+i,k=fromDn(n),inM=n>=first&&n<first+dim;
-    g+=`<div class="day${inM?'':' out'}${n===t?' today':''}"><div class="dh"><b>${new Date(n*864e5).getUTCDate()}</b></div>${(by[k]||[]).map(evH).join('')}</div>`}
-  const arrow=n=>`<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-arrow-${n}-basic"/></svg>`;
-  const leg=ROOT.home.src.map(x=>{const db=ROOT.dbs[x.db],pr=hDateProp(db,x);return pr?`<span><i style="--cc:var(--h-${HCOL[(x.c||0)%HCOL.length]})"></i>${esc(db.name||'Database')} · ${esc(pr.name)}</span>`:''}).join('');
-  b.innerHTML=(ROOT.home.src.length?'':'<p class="hempty">Aggiungi uno o più database con il pulsante «Database» per vedere qui le loro scadenze insieme.</p>')+
-    `<div class="calbar"><button type="button" data-home="nav" data-d="-1" aria-label="Mese precedente">${arrow('left')}</button><b>${esc(dLab(first,{month:'long',year:'numeric'}))}</b><button type="button" data-home="nav" data-d="1" aria-label="Mese successivo">${arrow('right')}</button><button type="button" class="tb" data-home="nav" data-d="0">Oggi</button></div><div class="tscroll"><div class="cal">${['Lun','Mar','Mer','Gio','Ven','Sab','Dom'].map(x=>`<div class="wh">${x}</div>`).join('')}${g}</div></div>`+(leg?`<div class="hleg">${leg}</div>`:'');
 }
+function homeCalRefresh(){renderHomeCal();if(typeof isCal==='function'&&isCal())renderCalPage()}
+/* ---------- Pagina Calendario (globale) ----------
+   Vista Giorno / Settimana / Mese. Le scadenze dei database scelti (ROOT.home.src) stanno nella riga «Tutto il giorno»
+   (le date dei database non hanno l'ora); gli eventi con orario si creano cliccando sulla griglia e stanno in ROOT.cp.events. */
+function calPg(){return fixCalPg(ROOT)}
+const isCal=()=>ROOT.cur==='cal';
+const calIconHTML=()=>{const c=calPg();return icoC(ICONS[c.icon]?c.icon:'calendar',c.iconColor)};
+const calTitle=()=>(calPg().title||'').trim()||'Calendario';
+function calIconPop(anchor){
+  const C0=calPg(),re=()=>{save();const i=$('sbcalI');if(i)i.innerHTML=calIconHTML();renderCrumbs();const b=$('cIcon');if(b)b.innerHTML=calIconHTML()};
+  iconPicker(anchor,{icon:C0.icon,color:C0.iconColor,removeLabel:'Predefinita',onPick:(m,c)=>{C0.icon=m;C0.iconColor=c;re()},onColor:c=>{C0.iconColor=c;re()},onRemove:()=>{C0.icon='';C0.iconColor='';re()}});
+}
+let CALS={d:null,first:true};
+/* evento collegato a una riga di database: titolo e data si leggono dalla riga, così restano allineati */
+const calDbCol=(id,sid)=>{const x=srcBy(id,sid);return x?HCOL[(x.c||0)%HCOL.length]:null};
+function calEff(e){
+  if(!e.db||!e.row)return e;
+  const db=ROOT.dbs[e.db],r=db&&!db.src&&db.rows.find(x=>x.id===e.row);if(!r)return Object.assign({},e,{db:'',row:'',sid:''});
+  const sx=srcBy(db.id,e.sid),pr=hDateProp(db,sx),d=pr&&r.v[pr.id];
+  return Object.assign({},e,{t:String(r.v[db.props[0].id]||''),d:dnOk(d)?d:e.d,col:calDbCol(e.db,e.sid)||e.col,sid:sx?sx.id:''});
+}
+function calDbs(){return Object.values(ROOT.dbs).filter(d=>!d.src&&d.props.some(isDateP))}
+
+/* Scadenze dei database nel calendario: se la data ha una fine, l'attività compare in tutti i giorni (saltando quelli esclusi dal time block) */
+function calDbEvents(){
+  const out=[];
+  ROOT.home.src.forEach(x=>{
+    const db=ROOT.dbs[x.db],pr=db&&hDateProp(db,x);if(!pr)return;
+    const col=HCOL[(x.c||0)%HCOL.length];
+    db.rows.forEach(r=>{const d=r.v[pr.id];if(!dnOk(d))return;
+      const xe=DX(r,pr).e,s0=dn(d),e0=xe&&dnOk(xe)&&dn(xe)>=s0?dn(xe):s0;
+      const days=e0>s0?tbDays(s0,e0,tbOf(r,pr)):[s0];
+      days.forEach((n,i)=>out.push({db,r,d:fromDn(n),col,t:r.v[db.props[0].id]||'',i,multi:days.length>1,sid:x.id,sn:srcName(x)}))});
+  });
+  return out;
+}
+function calShiftRow(dbId,rowId,fromDay,toDay,sid){
+  const db=ROOT.dbs[dbId],r=db&&!db.src&&db.rows.find(x=>x.id===rowId);if(!r)return false;
+  const pr=hDateProp(db,srcBy(db.id,sid));
+  if(!pr||pr.type!=='date'){toast('La data di questo database è calcolata da una formula');return false}
+  const delta=dn(toDay)-dn(fromDay);if(!delta||!dnOk(r.v[pr.id]))return false;
+  r.v[pr.id]=fromDn(dn(r.v[pr.id])+delta);
+  const x=Object.assign({},DX(r,pr));if(x.e&&dnOk(x.e)){x.e=fromDn(dn(x.e)+delta);setDX(r,pr,x)}
+  return true;
+}
+function calMkRow(db,title,d,sid){
+  const S0=S;let r=null;
+  try{S=db;r=rowFromTpl(tplDefault());
+    db.props.forEach(p=>{if(p.type==='status'){stNorm(p);if(p.def&&(r.v[p.id]==null||r.v[p.id]===''))r.v[p.id]=p.def}});
+    const pr=hDateProp(db,srcBy(db.id,sid));
+    r.v[db.props[0].id]=title;if(pr)r.v[pr.id]=d;
+    db.props.forEach(q=>{if(q.type==='seq'&&(r.v[q.id]==null||r.v[q.id]===''))r.v[q.id]=nextSeq(db,q)});
+    autoSync(db,r);db.rows.push(r)}finally{S=S0}
+  return r;
+}
+function calSyncRow(db,r,title,d,sid){
+  const pr=hDateProp(db,srcBy(db.id,sid));
+  r.v[db.props[0].id]=title;if(pr)r.v[pr.id]=d;
+}
+const calTm=m=>pad2(Math.floor(m/60))+':'+pad2(m%60);
+const calMin=s=>{const m=/^(\d\d):(\d\d)$/.exec(s||'');return m?(+m[1])*60+(+m[2]):null};
+function calIso(n){const t=new Date(n*864e5),u=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth(),t.getUTCDate()));u.setUTCDate(u.getUTCDate()-((u.getUTCDay()+6)%7)+3);const f=new Date(Date.UTC(u.getUTCFullYear(),0,4));return 1+Math.round(((u-f)/864e5-3+((f.getUTCDay()+6)%7))/7)}
+function calLanes(list){
+  const out=[];let cl=[],end=0;
+  const flush=()=>{const n=Math.max(...cl.map(x=>x.l))+1;cl.forEach(x=>{x.n=n});out.push(...cl);cl=[];end=0};
+  list.slice().sort((a,b)=>a.s-b.s||b.e-a.e).forEach(ev=>{
+    if(cl.length&&ev.s>=end)flush();
+    const used=new Set(cl.filter(x=>x.e>ev.s).map(x=>x.l));let l=0;while(used.has(l))l++;
+    cl.push(Object.assign({},ev,{l}));end=Math.max(end,ev.e)});
+  if(cl.length)flush();return out;
+}
+function calShift(dd){
+  const v=calPg().view;
+  if(v==='month'){const t=new Date(CALS.d*864e5);t.setUTCDate(1);t.setUTCMonth(t.getUTCMonth()+dd);CALS.d=Math.round(t.getTime()/864e5)}
+  else CALS.d+=dd*(v==='week'?7:v==='day'?calPg().nd:1);
+}
+
+/* ---------- Fusi orari ----------
+   Gli eventi con orario sono salvati come ora «a muro» nel fuso del dispositivo; il fuso scelto (calPg().tz) cambia solo come vengono mostrati. */
+const calBaseTz=()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'}catch(e){return 'UTC'}};
+const calTzOk=t=>{try{new Intl.DateTimeFormat('en',{timeZone:t});return true}catch(e){return false}};
+/* legge ROOT.cp direttamente: calPg() rigenera la lista eventi e invaliderebbe gli oggetti in modifica durante il trascinamento */
+const calTz=()=>{const t=ROOT.cp&&ROOT.cp.tz;return t&&calTzOk(t)?t:calBaseTz()};
+const calSameTz=()=>calTz()===calBaseTz();
+const TZF={};
+function tzOff(tz,ms){
+  const f=TZF[tz]||(TZF[tz]=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'}));
+  const p={};f.formatToParts(new Date(ms)).forEach(x=>{p[x.type]=+x.value});
+  return Math.round((Date.UTC(p.year,p.month-1,p.day,p.hour%24,p.minute,p.second)-Math.floor(ms/1000)*1000)/60000);
+}
+function wallToMs(tz,d,m){const w=d*864e5+m*6e4;let ms=w-tzOff(tz,w)*6e4;ms=w-tzOff(tz,ms)*6e4;return ms}
+function msToWall(tz,ms){const w=ms+tzOff(tz,ms)*6e4,d=Math.floor(w/864e5);return {dn:d,m:Math.round((w-d*864e5)/6e4)}}
+const calNow=()=>msToWall(calTz(),Date.now());
+function calDisp(ev){
+  if(calSameTz())return ev;
+  const w=msToWall(calTz(),wallToMs(calBaseTz(),dn(ev.d),ev.s));
+  return Object.assign({},ev,{d:fromDn(w.dn),s:w.m,e:w.m+(ev.e-ev.s)});
+}
+function calBack(o){
+  if(calSameTz())return {d:o.d,s:o.s,e:o.e};
+  const w=msToWall(calBaseTz(),wallToMs(calTz(),dn(o.d),o.s));
+  return {d:fromDn(w.dn),s:w.m,e:Math.min(1440,w.m+(o.e-o.s))};
+}
+function calSeg(list){
+  const o=[];
+  list.forEach(ev=>{const D=calDisp(ev);
+    if(D.e<=1440){o.push(D);return}
+    o.push(Object.assign({},D,{e:1440,seg:1}));
+    o.push(Object.assign({},D,{d:fromDn(dn(D.d)+1),s:0,e:Math.min(1440,D.e-1440),seg:2}));
+  });
+  return o;
+}
+const calGmt=o=>'GMT'+(o<0?'−':'+')+pad2(Math.floor(Math.abs(o)/60))+':'+pad2(Math.abs(o)%60);
+function calTzShort(){try{const p=new Intl.DateTimeFormat('it-IT',{timeZone:calTz(),timeZoneName:'short'}).formatToParts(Date.now()).find(x=>x.type==='timeZoneName');return p?p.value:calTz()}catch(e){return calTz()}}
+let TZL=null;
+function calTzList(){
+  if(TZL)return TZL;
+  let ids=[];try{ids=Intl.supportedValuesOf('timeZone')}catch(e){}
+  if(!ids.length)ids=['Europe/Rome','Europe/London','Europe/Paris','Europe/Berlin','America/New_York','America/Los_Angeles','Asia/Kolkata','Asia/Tokyo','Australia/Sydney'];
+  if(!ids.includes('UTC'))ids.push('UTC');
+  const now=Date.now();
+  TZL=ids.map(z=>{let nm='';try{const p=new Intl.DateTimeFormat('it-IT',{timeZone:z,timeZoneName:'long'}).formatToParts(now).find(x=>x.type==='timeZoneName');nm=p?p.value:''}catch(e){}
+    const off=tzOff(z,now);return {z,nm,off,lab:calGmt(off),city:z==='UTC'?'UTC':z.split('/').pop().replace(/_/g,' ')}});
+  TZL.sort((a,b)=>a.off-b.off||a.city.localeCompare(b.city));
+  return TZL;
+}
+function calTzX(z){const o=tzOff(z,Date.now()),a=Math.abs(o),h=Math.floor(a/60),m=a%60;return 'GMT'+(o<0?'-':'+')+h+(m?':'+pad2(m):'')}
+function calTzXs(){const P=calPg(),c=calTz();return (P.tzx||[]).filter(z=>z!==c&&calTzOk(z))}
+function calTzPop(anchor,opt){
+  opt=opt||{};
+  const L=calTzList(),by=z=>L.find(x=>x.z===z),sel=opt.edit||(opt.add?'':calTz());
+  const has=z=>z===calTz()||(calPg().tzx||[]).includes(z);
+  const on=x=>opt.add?has(x.z):x.z===sel;
+  const row=x=>`<button type="button" class="it tzr${on(x)?' on':''}" data-p="z" data-z="${esc(x.z)}"><span class="tzo">${x.lab}</span><span class="tzn">${esc(x.nm)}${x.nm?' — ':''}${esc(x.city)}</span>${on(x)?'<span class="ck">✓</span>':''}</button>`;
+  const list=q=>{
+    q=(q||'').trim().toLowerCase();
+    if(q){const r=L.filter(x=>(x.lab+' '+x.nm+' '+x.city+' '+x.z).toLowerCase().includes(q));return r.length?r.map(row).join(''):'<div class="empty" style="padding:12px">Nessun fuso orario.</div>'}
+    const top=[sel,calTz(),calBaseTz(),'UTC','America/Los_Angeles','America/New_York','Europe/London','Europe/Rome','Asia/Kolkata','Asia/Tokyo'].filter((z,i,a)=>z&&a.indexOf(z)===i).map(by).filter(Boolean);
+    return top.map(row).join('')+'<div class="sep"></div><h5>Tutti i fusi orari</h5>'+L.map(row).join('');
+  };
+  const d=popup(anchor,{width:'460px',cls:'tzpop',
+    build:()=>(opt.edit?'<button type="button" class="it tzrm" data-p="rm">Rimuovi questo fuso orario</button>':'')+`<input type="text" class="psearch" data-pi="q" placeholder="Fuso orario" aria-label="Cerca un fuso orario" autocomplete="off"><div class="tzl">${list('')}</div>`,
+    input:(k,el,pop)=>{pop.querySelector('.tzl').innerHTML=list(el.value)},
+    click:(a,el)=>{
+      const P=calPg(),z=el.dataset.z;P.tzx=(P.tzx||[]).slice();
+      if(a==='rm'){P.tzx=P.tzx.filter(x=>x!==opt.edit)}
+      else if(a!=='z')return;
+      else if(opt.add){if(!has(z))P.tzx.push(z);P.tzx=P.tzx.slice(0,4)}
+      else if(opt.edit){const i=P.tzx.indexOf(opt.edit);if(z!==opt.edit){if(has(z)){if(i>=0)P.tzx.splice(i,1)}else if(i>=0)P.tzx[i]=z;else P.tzx.push(z)}}
+      else{P.tz=z===calBaseTz()?'':z;P.tzx=P.tzx.filter(x=>x!==calTz());CALS.first=true}
+      save();closePop();renderCalPage()}});
+  if(d){const i=d.querySelector('.psearch');if(i)i.focus({preventScroll:true});const o=d.querySelector('.tzr.on');if(o&&d.querySelector('.tzl'))d.querySelector('.tzl').scrollTop=0}
+}
+
+/* ---------- Barra laterale destra (solo pagina Calendario) ---------- */
+const CSD={m:null};
+/* nome del calendario degli eventi con orario (modificabile dalla barra laterale) */
+const calOwnName=()=>(calPg().name||'').trim()||'Eventi del calendario';
+function calOwnRename(w,k){
+  if(!w)return;
+  const P=calPg(),sx=k&&k!=='_own'?ROOT.home.src.find(x=>x.id===k):null;let fin=false;
+  w.innerHTML=`<input type="text" class="csin" maxlength="60" aria-label="Nome del calendario" placeholder="${esc(sx?(ROOT.dbs[sx.db].name||'Database'):'Eventi del calendario')}" value="${esc(sx?sx.name:(P.name||''))}">`;
+  const i=w.querySelector('input');i.focus();i.select();
+  const done=ok=>{if(fin)return;fin=true;if(ok){const v=i.value.trim().slice(0,60);if(sx)sx.name=v;else P.name=v;save()}renderCalSide();if(sx)renderCalPage()};
+  i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();done(true)}else if(e.key==='Escape'){e.preventDefault();done(false)}});
+  i.addEventListener('blur',()=>done(true));
+}
+function renderCalSide(){
+  const a=$('calside'),app=$('app');if(!a)return;
+  const open=isCal()&&!!calPg().side;
+  a.hidden=!open;if(app)app.dataset.cs=open?'open':'';
+  document.querySelectorAll('[data-tb="cside"]').forEach(b=>b.setAttribute('aria-pressed',String(open)));
+  if(!open){a.innerHTML='';return}
+  const P=calPg(),t=calNow().dn,sel=CALS.d==null?t:CALS.d;
+  const ref=CSD.m==null?sel:CSD.m,rd=new Date(ref*864e5),y=rd.getUTCFullYear(),m=rd.getUTCMonth();
+  const first=Math.round(Date.UTC(y,m,1)/864e5),dim=Math.round(Date.UTC(y,m+1,1)/864e5)-first,start=first-wd(first),weeks=Math.ceil((wd(first)+dim)/7);
+  const my=P.events.map(calEff).filter(e=>!(e.db?P.hide.includes(e.sid||e.db):P.hide.includes('_own')));
+  const days=new Set(calSeg(my).map(e=>e.d));calDbEvents().filter(x=>!P.hide.includes(x.sid)).forEach(x=>days.add(x.d));
+  const v=P.view,r0=v==='day'?sel:v==='week'?sel-wd(sel):-1,r1=v==='day'?sel+P.nd-1:v==='week'?sel-wd(sel)+(P.we?6:4):-1;
+  let g='';for(let i=0;i<weeks*7;i++){const n=start+i,k=fromDn(n);
+    g+=`<div class="csc${n>=r0&&n<=r1&&v!=='month'?' rg':''}${n===r0?' r0':''}${n===r1?' r1':''}"><button type="button" class="csd${n<first||n>=first+dim?' out':''}${n===t?' today':''}${n===sel?' sel':''}${days.has(k)?' has':''}" data-cs="day" data-n="${n}">${new Date(n*864e5).getUTCDate()}</button></div>`}
+  const arrow=n=>`<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-arrow-${n}-basic"/></svg>`;
+  const mt=dLab(first,{month:'long',year:'numeric'});
+  const srcs=ROOT.home.src.map(x=>{const db=ROOT.dbs[x.db],pr=db&&hDateProp(db,x);if(!pr)return '';const on=!P.hide.includes(x.id);
+    return `<div class="csrw"><button type="button" class="csr" data-cs="hide" data-k="${esc(x.id)}" aria-pressed="${on}"><i style="--cc:var(--h-${HCOL[(x.c||0)%HCOL.length]})" class="${on?'on':''}"></i><span>${esc(srcName(x))}</span><small>${esc(pr.name)}</small></button><button type="button" class="csed" data-cs="rename" data-k="${esc(x.id)}" aria-label="Rinomina il calendario" title="Rinomina (solo in questa pagina)">${ico('pencil')}</button></div>`}).join('');
+  const own=`<div class="csrw"><button type="button" class="csr" data-cs="hide" data-k="_own" aria-pressed="${!P.hide.includes('_own')}"><i style="--cc:var(--h-blue)" class="${P.hide.includes('_own')?'':'on'}"></i><span>${esc(calOwnName())}</span></button><button type="button" class="csed" data-cs="rename" data-k="_own" aria-label="Rinomina il calendario" title="Rinomina">${ico('pencil')}</button></div>`;
+  const sk=fromDn(sel);
+  const ag=calSeg(my).filter(e=>e.d===sk).sort((x,y2)=>x.s-y2.s).map(e=>`<button type="button" class="cag" data-cal="ev" data-id="${esc(e.id)}" style="--cc:var(--h-${e.col})"><i></i><span>${esc(e.t)||'Senza titolo'}</span><small>${calTm(e.s)}–${calTm(Math.min(e.e,1440))}</small></button>`).join('')
+    +calDbEvents().filter(x=>x.d===sk&&!P.hide.includes(x.sid)&&!my.some(e=>e.row===x.r.id&&e.sid===x.sid)).map(x=>`<button type="button" class="cag" data-home="open" data-db="${x.db.id}" data-hrow="${x.r.id}" style="--cc:var(--h-${x.col})"><i></i><span>${esc(x.t)||'Senza titolo'}</span><small>Tutto il giorno</small></button>`).join('');
+  const tzL=calTzList().find(x=>x.z===calTz());
+  a.style.setProperty('--csw',(P.sw||300)+'px');
+  a.innerHTML=`<div class="csscroll"><div class="csh"><b>${esc(mt)}</b><span><button type="button" class="tbi" data-cs="mprev" aria-label="Mese precedente">${arrow('left')}</button><button type="button" class="tbi" data-cs="mnext" aria-label="Mese successivo">${arrow('right')}</button></span></div>`+
+    `<div class="csw">${['L','M','M','G','V','S','D'].map(x=>`<span>${x}</span>`).join('')}</div><div class="csg">${g}</div>`+
+    `<button type="button" class="csr cstz" data-cal="tz"><span class="csi">${ico('clock')}</span><span>Fuso orario</span><small>${esc(calTzShort())}${tzL?' · '+tzL.lab:''}</small></button>`+
+    `<section><h6>Calendari</h6>${own}${srcs}<button type="button" class="csr csm" data-home="dbs">Gestisci database (${ROOT.home.src.length})</button></section>`+
+    `<section><h6>${esc(dLab(sel,{weekday:'long',day:'numeric',month:'long'}))}</h6>${ag||'<p class="hempty" style="margin:0">Nessun evento.</p>'}</section></div><div class="csresize" role="separator" aria-orientation="vertical" aria-label="Larghezza della barra laterale"></div>`;
+}
+document.addEventListener('pointerdown',e=>{
+  const h=e.target.closest&&e.target.closest('.csresize');if(!h||e.button!==0)return;
+  e.preventDefault();const a=$('calside'),P=calPg();let w=P.sw||300;
+  document.body.style.userSelect='none';document.body.style.cursor='col-resize';
+  const mv=x=>{w=Math.max(240,Math.min(480,Math.round((document.documentElement.clientWidth-x.clientX)/ZF())));a.style.setProperty('--csw',w+'px')};
+  const up=()=>{document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.body.style.userSelect='';document.body.style.cursor='';P.sw=w;save()};
+  document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);
+});
+document.addEventListener('click',e=>{
+  const el=e.target.closest&&e.target.closest('[data-cs]');if(!el||!isCal())return;
+  const a=el.dataset.cs,P=calPg();
+  if(a==='mprev'||a==='mnext'){const base=CSD.m==null?(CALS.d==null?todayDn():CALS.d):CSD.m,t=new Date(base*864e5);t.setUTCDate(1);t.setUTCMonth(t.getUTCMonth()+(a==='next'?1:-1));CSD.m=Math.round(t.getTime()/864e5);renderCalSide()}
+  else if(a==='day'){CALS.d=+el.dataset.n;CSD.m=null;if(P.view==='month'){}CALS.first=false;renderCalPage()}
+  else if(a==='close'){P.side=false;save();renderCalSide();renderTbr()}
+  else if(a==='rename'){calOwnRename(el.closest('.csrw'),el.dataset.k)}
+  else if(a==='hide'){const k=el.dataset.k,i=P.hide.indexOf(k);if(i>=0)P.hide.splice(i,1);else P.hide.push(k);save();renderCalPage()}
+});
+function renderCalPage(){
+  const h=$('calview');if(!h)return;
+  const P=calPg(),t=calNow().dn;if(CALS.d==null)CALS.d=t;
+  const old=h.querySelector('.cws'),sc=old?old.scrollTop:null;
+  const v=P.view,my=P.events.map(calEff).filter(e=>!(e.db?P.hide.includes(e.sid||e.db):P.hide.includes('_own'))),lk=new Set(P.events.map(calEff).filter(e=>e.row).map(e=>e.sid+'|'+e.row)),dbEv=calDbEvents().filter(x=>!lk.has(x.sid+'|'+x.r.id)&&!P.hide.includes(x.sid)),myD=calSeg(my);
+  const dayN=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
+  const evH=x=>`<div class="ev${x.i>0?' evcont':''}" data-home="open" data-db="${x.db.id}" data-sid="${esc(x.sid)}" data-hrow="${x.r.id}" data-day="${x.d}" data-multi="${x.multi?1:0}" style="--cc:var(--h-${x.col})" title="${esc(x.sn||'')}">${esc(x.t)||'<span class="ph">Senza titolo</span>'}</div>`;
+  const arrow=n=>`<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-arrow-${n}-basic"/></svg>`;
+  const ref=v==='month'?CALS.d:CALS.d;
+  const title=dLab(ref,{month:'long',year:'numeric'});
+  let body='';
+  if(v==='month'){
+    const dd=new Date(CALS.d*864e5),y=dd.getUTCFullYear(),m=dd.getUTCMonth();
+    const first=Math.round(Date.UTC(y,m,1)/864e5),dim=Math.round(Date.UTC(y,m+1,1)/864e5)-first,start=first-wd(first),weeks=Math.ceil((wd(first)+dim)/7);
+    let g='';
+    for(let i=0;i<weeks*7;i++){const n=start+i,k=fromDn(n),inM=n>=first&&n<first+dim;
+      const mine=myD.filter(e=>e.d===k).sort((a,b)=>a.s-b.s).map(e=>`<div class="ev" data-cal="ev" data-id="${esc(e.id)}" style="--cc:var(--h-${e.col})">${calTm(e.s)} ${esc(e.t)||'<span class="ph">Senza titolo</span>'}</div>`).join('');
+      g+=`<div class="day${inM?'':' out'}${n===t?' today':''}" data-d="${k}"><div class="dh"><b data-cal="goday" data-n="${n}">${new Date(n*864e5).getUTCDate()}</b></div>${dbEv.filter(x=>x.d===k).map(evH).join('')}${mine}</div>`}
+    body=`<div class="tscroll"><div class="cal">${dayN.map(x=>`<div class="wh">${x}</div>`).join('')}${g}</div></div>`;
+  }else{
+    const days=v==='day'?Array.from({length:P.nd},(_,i)=>CALS.d+i):Array.from({length:P.we?7:5},(_,i)=>CALS.d-wd(CALS.d)+i);
+    const hrs=Array.from({length:23},(_,i)=>`<span class="chl" style="top:calc(var(--hh) * ${i+1})">${pad2(i+1)}:00</span>`).join('');
+    const nm=calNow().m;
+    const cols=days.map(n=>{
+      const k=fromDn(n),L=calLanes(myD.filter(e=>e.d===k));
+      const evs=L.map(e=>{const short=e.e-e.s<=45;
+        return `<button type="button" class="cev${short?' cs':''}" data-cal="ev" data-seg="${e.seg||''}" data-id="${esc(e.id)}" style="--cc:var(--h-${e.col});top:calc(var(--hh) * ${e.s/60});height:calc(var(--hh) * ${(e.e-e.s)/60} - 2px);left:calc(${e.l} * 100% / ${e.n} + 2px);width:calc(100% / ${e.n} - 6px)"><b>${esc(e.t)||'Senza titolo'}</b><small>${calTm(e.s)}–${calTm(e.e)}</small><span class="cevh" data-h="t" aria-hidden="true"></span><span class="cevh" data-h="b" aria-hidden="true"></span></button>`}).join('');
+      return `<div class="cdc${n===t?' today':''}" data-cal="col" data-d="${k}">${evs}${n===t?`<div class="cnow" style="top:calc(var(--hh) * ${nm/60})"></div>`:''}</div>`}).join('');
+    const hd=days.map(n=>`<div class="cdh${n===t?' today':''}"><span>${dayN[wd(n)]}</span><b data-cal="goday" data-n="${n}">${new Date(n*864e5).getUTCDate()}</b></div>`).join('');
+    const adBars=(()=>{
+      const col=n=>days.indexOf(n),segs=[],grp=new Map();
+      dbEv.forEach(x=>{const k=x.sid+'|'+x.r.id;if(!grp.has(k))grp.set(k,[]);grp.get(k).push(x)});
+      grp.forEach(list=>{
+        const all=list.map(x=>dn(x.d)).sort((a,b)=>a-b),first=all[0],last=all[all.length-1],ds=all.filter(n=>days.includes(n)),x0=list[0];
+        if(!ds.length)return;
+        let i=0;
+        while(i<ds.length){let j=i;while(j+1<ds.length&&ds[j+1]===ds[j]+1)j++;
+          const a=ds[i],b=ds[j];
+          if(b>=days[0]&&a<=days[days.length-1]){
+            const ca=Math.max(a,days[0]),cb=Math.min(b,days[days.length-1]);
+            segs.push({x:x0,c0:col(ca),len:cb-ca+1,open:a<days[0]||a>first,next:b>days[days.length-1]||b<last,multi:all.length>1})}
+          i=j+1}
+      });
+      segs.sort((p,q)=>p.c0-q.c0||q.len-p.len);
+      const lanes=[];
+      segs.forEach(sg=>{let l=0;while(lanes[l]!=null&&lanes[l]>sg.c0)l++;lanes[l]=sg.c0+sg.len;sg.l=l});
+      return {segs,L:Math.max(1,lanes.length)};
+    })();
+    const ad=days.map((n,i)=>`<div class="cda" data-d="${fromDn(n)}" style="grid-column:${i+2};grid-row:1 / span ${adBars.L}"></div>`).join('')
+      +adBars.segs.map(sg=>`<div class="ev evbar${sg.open?' evcont':''}${sg.next?' evnext':''}" data-home="open" data-db="${sg.x.db.id}" data-sid="${esc(sg.x.sid)}" data-hrow="${sg.x.r.id}" data-multi="${sg.multi?1:0}" style="--cc:var(--h-${sg.x.col});grid-column:${sg.c0+2} / span ${sg.len};grid-row:${sg.l+1}" title="${esc(sg.x.sn||'')}">${sg.open?'':'<i class="evh" data-h="l"></i>'}${esc(sg.x.t)||'<span class="ph">Senza titolo</span>'}${sg.next?'':'<i class="evh" data-h="r"></i>'}</div>`).join('');
+    const tz=calTzShort(),tzx=calTzXs();
+    const xh=z=>Array.from({length:23},(_,i)=>{const w=msToWall(z,wallToMs(calTz(),days[0],(i+1)*60));return `<span class="chl" style="top:calc(var(--hh) * ${i+1})">${calTm(w.m)}</span>`}).join('');
+    const tzHead=`<div class="cgtzs"><button type="button" class="cgadd" data-cal="tzadd" title="Aggiungi un fuso orario" aria-label="Aggiungi un fuso orario">+</button>${tzx.map(z=>`<button type="button" class="cgtz" data-cal="tzx" data-z="${esc(z)}" title="${esc(z)}" aria-label="Fuso orario: ${esc(z)}">${calTzX(z)}</button>`).join('')}<button type="button" class="cgtz" data-cal="tz" title="Cambia fuso orario" aria-label="Fuso orario: ${esc(tz)}">${esc(tz)}</button></div>`;
+    body=`<div class="cws"><div class="cwk" style="--n:${days.length};--gw:${24+56*(1+tzx.length)}px"><div class="cwh">${tzHead}${hd}</div><div class="cwa"><div class="cg" style="grid-row:1 / span ${adBars.L}">Tutto il giorno</div>${ad}</div>`+
+      `<div class="cwb"><div class="cg cgh">${tzx.map(z=>`<div class="cgc">${xh(z)}</div>`).join('')}<div class="cgc">${hrs}${days.includes(t)?`<span class="cnl" style="top:calc(var(--hh) * ${nm/60})">${calTm(nm)}</span>`:''}</div></div>${cols}</div></div></div>`;
+  }
+  const leg=ROOT.home.src.map(x=>{const db=ROOT.dbs[x.db],pr=db&&hDateProp(db,x);return pr?`<span><i style="--cc:var(--h-${HCOL[(x.c||0)%HCOL.length]})"></i>${esc(srcName(x))} · ${esc(pr.name)}</span>`:''}).join('');
+  h.innerHTML=`<div class="hhead"><div class="ptitle"><button type="button" class="picon" id="cIcon" data-home="calicon" aria-label="Icona della pagina">${calIconHTML()}</button><h1><input id="cTitle" class="title-in" value="${esc(P.title||'')}" placeholder="Calendario" aria-label="Titolo della pagina"></h1></div></div>`+
+    `<div class="ccbar"><div class="cctl"><h2 class="cct">${esc(title)}</h2>${v==='month'?'':`<span class="ccw">Sett. ${calIso(v==='day'?CALS.d:CALS.d-wd(CALS.d)+3)}</span>`}</div>`+
+    `<div class="ccr">`+
+    (v==='day'?`<select id="calN" class="tin" aria-label="Numero di giorni">${[1,2,3,4,5,6].map(n=>`<option value="${n}"${P.nd===n?' selected':''}>${n} ${n===1?'giorno':'giorni'}</option>`).join('')}</select>`:'')+
+    (v==='week'?`<button type="button" class="tb" data-cal="we" aria-pressed="${P.we}" title="${P.we?'Nascondi il weekend':'Mostra il weekend'}">${P.we?'Nascondi weekend':'Mostra weekend'}</button>`:'')+
+    
+    `<select id="calView" class="tin" aria-label="Vista"><option value="day"${v==='day'?' selected':''}>Giorno</option><option value="week"${v==='week'?' selected':''}>Settimana</option><option value="month"${v==='month'?' selected':''}>Mese</option></select>`+
+    `<button type="button" class="tb" data-cal="today">Oggi</button>`+
+    `<button type="button" class="tbi" data-cal="prev" aria-label="Precedente" title="Precedente">${arrow('left')}</button><button type="button" class="tbi" data-cal="next" aria-label="Successivo" title="Successivo">${arrow('right')}</button></div></div>`+
+    (!ROOT.home.src.length&&!my.length?'<p class="hempty">Clicca sulla griglia per creare un evento con orario. Con «Database» puoi aggiungere le scadenze dei tuoi database nella riga «Tutto il giorno».</p>':'')+
+    body;
+  const s=h.querySelector('.cws');
+  calFit();
+  if(s){
+    const hh=parseFloat(getComputedStyle(s.querySelector('.cwb')).getPropertyValue('--hh'))||56;
+    if(sc!=null&&!CALS.first)s.scrollTop=sc;
+    else{const d=calNow();s.scrollTop=Math.max(0,(Math.max(Math.floor(d.m/60)-1,0))*hh-8);CALS.first=false}
+  }
+  renderCalSide();
+}
+/* adatta l'altezza della griglia (e della vista mese) alla finestra, tenendo conto dello zoom dell'interfaccia */
+function calFit(){
+  const h=$('calview');if(!h)return;
+  const z=ZF()||1;
+  [['.cws',200],['.tscroll',200]].forEach(([q,min])=>{
+    const e=h.querySelector(q);if(!e)return;
+    e.style.height='';
+    const top=e.getBoundingClientRect().top;
+    e.style.height=Math.max(min,Math.floor((window.innerHeight-top)/z)-16)+'px';
+  });
+  const c=h.querySelector('.tscroll>.cal');if(c)c.style.setProperty('--wk',String(Math.max(1,Math.round(c.querySelectorAll('.day').length/7))));
+}
+window.addEventListener('resize',()=>{if(isCal())calFit()});
+function calTick(){
+  if(!isCal())return;
+  const h=$('calview'),n=h&&h.querySelector('.cnow');if(!n)return;
+  const m=calNow().m;
+  n.style.top=`calc(var(--hh) * ${m/60})`;
+  const l=h.querySelector('.cnl');if(l){l.style.top=`calc(var(--hh) * ${m/60})`;l.textContent=calTm(m)}
+}
+setInterval(calTick,30000);
+function calEditor(pt,ev,ds,s){
+  const E=ev?Object.assign({},calDisp(ev)):{id:null,t:'',d:ds,s,e:Math.min(1440,s+60),col:'blue',db:'',row:''};
+  if(E.e>1440)E.e=1440;
+  const anchor={getBoundingClientRect:()=>({left:pt.x,right:pt.x,top:pt.y,bottom:pt.y,width:0,height:0,x:pt.x,y:pt.y}),contains:()=>false};
+  const d=popup(anchor,{width:'290px',cls:'calpop',
+    build:()=>`<input type="text" id="cevT" class="tin" data-pi="t" maxlength="200" placeholder="Titolo dell'evento" aria-label="Titolo" value="${esc(E.t)}">`+
+      `<div class="cevr"><input type="date" class="tin" data-pc="d" aria-label="Data" value="${esc(E.d)}"></div>`+
+      (calSameTz()?'':`<div class="cevr"><small class="ph">Orari nel fuso ${esc(calTzShort())}</small></div>`)+`<div class="cevr"><input type="time" class="tin" data-pc="s" aria-label="Inizio" value="${calTm(E.s)}"><span>–</span><input type="time" class="tin" data-pc="e" aria-label="Fine" value="${calTm(E.e>=1440?1439:E.e)}"></div>`+
+      (E.db?'':`<div class="cevc">${HCOL.map(c=>`<button type="button" class="cevsw${E.col===c?' on':''}" style="--cc:var(--h-${c})" data-p="col" data-c="${c}" aria-label="${esc(colName(c))}" title="${esc(colName(c))}" aria-pressed="${E.col===c}"></button>`).join('')}</div>`)+
+      `<div class="cevr"><select class="tin" data-pc="db" aria-label="Collega a un database"><option value="">Nessun database</option>${calDbs().map(db=>opt(db.id,db.name||'Database',E.db===db.id)).join('')}</select></div>`+
+      `<div class="cevb">${E.id?'<button type="button" class="sbtn" data-p="del">Elimina</button>':''}${E.row&&ROOT.dbs[E.db]?'<button type="button" class="sbtn" data-p="open">Apri</button>':''}<button type="button" class="primary" data-p="save">Salva</button></div>`,
+    click:(a,el,pop)=>{
+      if(a==='col'){E.col=el.dataset.c;pop.refresh();const i=pop.querySelector('#cevT');if(i)i.focus({preventScroll:true})}
+      else if(a==='open'){const db=ROOT.dbs[E.db];if(db){closePop();S=db;openPanel(E.row)}}
+      else if(a==='del'){calPg().events=calPg().events.filter(x=>x.id!==E.id);save();closePop();renderCalPage()}
+      else if(a==='save'){
+        if(!dnOk(E.d))return;
+        if(E.e<=E.s)E.e=Math.min(1440,E.s+30);if(E.e<=E.s)E.s=E.e-30;
+        const BK=calBack(E),P=calPg(),o={id:E.id||'ev_'+uid(),t:E.t.trim(),d:BK.d,s:BK.s,e:BK.e,col:E.col,db:'',row:''},i=P.events.findIndex(x=>x.id===o.id);
+        const db=E.db&&ROOT.dbs[E.db]&&!ROOT.dbs[E.db].src?ROOT.dbs[E.db]:null;
+        if(db){let r=E.row&&db.rows.find(x=>x.id===E.row);
+          const sx0=ROOT.home.src.find(x=>x.id===E.sid&&x.db===db.id);
+          if(r)calSyncRow(db,r,o.t,o.d,sx0&&sx0.id);else r=calMkRow(db,o.t,o.d,sx0&&sx0.id);
+          o.db=db.id;o.row=r.id;
+          if(!ROOT.home.src.some(x=>x.db===db.id))srcAdd(db.id);
+          o.sid=(sx0||ROOT.home.src.find(x=>x.db===db.id)).id}
+        if(i>=0)P.events[i]=o;else P.events.push(o);
+        CALS.d=dn(o.d);save();closePop();renderCalPage();
+      }
+    },
+    input:(k,el)=>{if(k==='t')E.t=el.value},
+    change:(k,el,pop)=>{
+      if(k==='db'){if(el.value!==E.db){E.db=el.value;E.row=''}pop.refresh();const i=pop.querySelector('#cevT');if(i)i.focus({preventScroll:true})}
+      else if(k==='d'){if(dnOk(el.value))E.d=el.value}
+      else{const m=calMin(el.value);if(m!=null){const len=E.e-E.s;if(k==='s'){E.s=m;if(E.e<=m)E.e=Math.min(1440,m+Math.max(30,len>0?len:60))}else E.e=m}}
+    }});
+  const i=d&&d.querySelector('#cevT');if(i)i.focus({preventScroll:true});
+}
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='cevT'){e.preventDefault();const b=document.querySelector('.calpop [data-p="save"]');if(b)b.click()}});
+document.addEventListener('input',e=>{const t=e.target;if(t.id!=='cTitle')return;calPg().title=t.value;save();const s=$('sbcalT');if(s)s.textContent=calTitle();renderCrumbs()});
+document.addEventListener('change',e=>{
+  const t=e.target;if(!t)return;
+  if(t.id==='calEn'){calPg().enabled=t.checked;if(!t.checked&&ROOT.cur==='cal')ROOT.cur=ROOT.home.enabled?'home':ROOT.pages[0].id;save();renderPage()}
+  else if(t.id==='calN'){calPg().nd=Math.max(1,Math.min(6,+t.value||1));save();renderCalPage()}
+  else if(t.id==='calView'){calPg().view=t.value;save();CALS.first=true;renderCalPage()}
+});
+document.addEventListener('click',e=>{
+  const g=e.target.closest&&e.target.closest('[data-home="gocal"]');if(g){if(!isCal())goPage('cal');return}
+  const ic=e.target.closest&&e.target.closest('[data-home="calicon"]');if(ic){calIconPop(ic);return}
+  const el=e.target.closest&&e.target.closest('[data-cal]');if(!el||!isCal())return;
+  const a=el.dataset.cal;
+  if(a==='prev'||a==='next'){calShift(a==='next'?1:-1);renderCalPage()}
+  else if(a==='tz'){calTzPop(el)}
+  else if(a==='tzadd'){calTzPop(el,{add:true})}
+  else if(a==='tzx'){calTzPop(el,{edit:el.dataset.z})}
+  else if(a==='we'){const Q=calPg();Q.we=!Q.we;save();renderCalPage()}
+  else if(a==='today'){CALS.d=calNow().dn;CALS.first=true;renderCalPage()}
+  else if(a==='goday'){CALS.d=+el.dataset.n;calPg().view='day';save();CALS.first=true;renderCalPage()}
+  else if(a==='ev'){const ev0=calPg().events.find(x=>x.id===el.dataset.id),ev=ev0&&calEff(ev0);if(ev){const r=el.getBoundingClientRect();calEditor({x:Math.min(r.right+6,innerWidth-300),y:r.top},ev)}}
+  else if(a==='col'){
+    if(e.target.closest('.cev'))return;
+    const r=el.getBoundingClientRect(),m=Math.max(0,Math.min(1410,Math.floor(((e.clientY-r.top)/r.height*1440)/30)*30));
+    calEditor({x:Math.min(e.clientX+8,innerWidth-300),y:Math.max(8,e.clientY-20)},null,el.dataset.d,m);
+  }
+});
+
+/* ---------- Calendario: swipe sinistra/destra ----------
+   Scorrendo la griglia con il dito verso sinistra si va avanti (giorno/settimana/mese), verso destra indietro: come le frecce.
+   Usa gli eventi touch passivi, quindi non toglie nulla allo scroll verticale né al trascinamento degli eventi; se la griglia
+   si è mossa in orizzontale durante il gesto (scroll nativo di una griglia più larga dello schermo) non cambia pagina. */
+const CSW={x:0,y:0,t:0,sc:null,sx:0,on:false};
+let CSA=[];
+/* Transizione a scorrimento: sopra il riquadro (che resta fermo) due copie del contenuto, la vecchia e la nuova, scorrono insieme
+   dentro una finestra che le ritaglia. Il contenuto vero non viene toccato, quindi non cambia né dimensioni né scrollbar. */
+function calSwipe(dir){
+  const h=$('calview');if(!h)return;
+  CSA.forEach(a=>{try{a.cancel()}catch(e){}});CSA=[];
+  h.querySelectorAll('.cswo').forEach(x=>x.remove());
+  const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const old=h.querySelector('.cws,.tscroll');
+  let oc=null,ot=0,ol=0;
+  if(old&&!reduce){oc=old.cloneNode(true);ot=old.scrollTop;ol=old.scrollLeft}
+  calShift(dir);renderCalPage();
+  const nu=h.querySelector('.cws,.tscroll');
+  if(!oc||!nu||!nu.animate)return;
+  const w=nu.clientWidth,hh=nu.clientHeight,nc=nu.cloneNode(true),nt=nu.scrollTop,nl=nu.scrollLeft;
+  const O=document.createElement('div');O.className='cswo';O.setAttribute('aria-hidden','true');
+  O.style.cssText=`left:${nu.offsetLeft+nu.clientLeft}px;top:${nu.offsetTop+nu.clientTop}px;width:${w}px;height:${hh}px`;
+  [oc,nc].forEach(c=>{c.removeAttribute('id');c.classList.add('cswc');
+    c.style.cssText+=`;position:absolute;left:0;top:0;margin:0;border:0;border-radius:0;overflow:hidden;width:${w}px;height:${hh}px;max-height:none`;O.appendChild(c)});
+  h.appendChild(O);
+  oc.scrollTop=ot;oc.scrollLeft=ol;nc.scrollTop=nt;nc.scrollLeft=nl;
+  const o={duration:380,easing:'cubic-bezier(.32,.72,0,1)',fill:'both'};
+  const a1=oc.animate([{transform:'translate3d(0,0,0)'},{transform:`translate3d(${-dir*100}%,0,0)`}],o);
+  const a2=nc.animate([{transform:`translate3d(${dir*100}%,0,0)`},{transform:'translate3d(0,0,0)'}],o);
+  CSA=[a1,a2];a2.onfinish=()=>{O.remove();CSA=[]};
+}
+document.addEventListener('touchstart',e=>{
+  CSW.on=false;
+  if(!isCal()||e.touches.length!==1||CD.st||document.querySelector('.pop'))return;
+  const t=e.target,sc=t.closest&&t.closest('#calview .cws,#calview .tscroll');if(!sc)return;
+  if(t.closest('.cev,.cevh,.evh,.ev,input,select,textarea,[contenteditable="true"]'))return;
+  const f=e.touches[0];CSW.x=f.clientX;CSW.y=f.clientY;CSW.t=Date.now();CSW.sc=sc;CSW.sx=sc.scrollLeft;CSW.on=true;
+},{passive:true});
+document.addEventListener('touchmove',e=>{if(CSW.on&&e.touches.length>1)CSW.on=false},{passive:true});
+document.addEventListener('touchcancel',()=>{CSW.on=false},{passive:true});
+document.addEventListener('touchend',e=>{
+  if(!CSW.on)return;CSW.on=false;
+  if(!isCal()||CD.st||!CSW.sc||!CSW.sc.isConnected)return;
+  const f=e.changedTouches[0];if(!f)return;
+  const dx=f.clientX-CSW.x,dy=f.clientY-CSW.y;
+  if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.5||Date.now()-CSW.t>900)return;
+  if(Math.abs(CSW.sc.scrollLeft-CSW.sx)>2)return;
+  calSwipe(dx<0?1:-1);
+},{passive:true});
+
+/* swipe con due dita sul trackpad (o rotella orizzontale): arriva come evento wheel con deltaX.
+   Si somma il movimento e si cambia pagina una volta sola per gesto (l'inerzia del trackpad continua a mandare eventi). */
+/* Un gesto = una pagina. Dopo il cambio il gesto resta «chiuso» finché dura la sua inerzia; ne inizia uno nuovo quando c'è una pausa,
+   si inverte la direzione o la velocità risale dopo essere scesa (cioè le dita danno un nuovo colpo). */
+const CWH={acc:0,last:0,lock:false,dir:0,prev:0,dec:false,t:0};
+document.addEventListener('wheel',e=>{
+  if(!isCal()||CD.st||e.ctrlKey||document.querySelector('.pop'))return;
+  const sc=e.target.closest&&e.target.closest('#calview .cws,#calview .tscroll');if(!sc)return;
+  if(Math.abs(e.deltaX)<=Math.abs(e.deltaY)*1.2||Math.abs(e.deltaX)<1)return;
+  const now=Date.now(),mag=Math.abs(e.deltaX),dir=e.deltaX>0?1:-1;
+  if(now-CWH.last>100){CWH.lock=false;CWH.acc=0}
+  CWH.last=now;
+  if(CWH.lock){
+    if(dir!==CWH.dir){CWH.lock=false;CWH.acc=0}
+    else{
+      if(mag<CWH.prev-0.5)CWH.dec=true;
+      else if(CWH.dec&&now-CWH.t>250&&mag>CWH.prev*1.25+3){CWH.lock=false;CWH.acc=0}
+      CWH.prev=mag;
+      if(CWH.lock)return;
+    }
+  }
+  CWH.prev=mag;
+  if(CWH.acc&&Math.sign(CWH.acc)!==dir)CWH.acc=0;
+  const can=dir>0?sc.scrollLeft+sc.clientWidth<sc.scrollWidth-1:sc.scrollLeft>0;
+  if(can){CWH.acc=0;return}
+  CWH.acc+=e.deltaX;
+  if(Math.abs(CWH.acc)>=70){CWH.acc=0;CWH.lock=true;CWH.dir=dir;CWH.dec=false;CWH.t=now;calSwipe(dir)}
+},{passive:true});
+
+/* ---------- Calendario: trascinare e ridimensionare ----------
+   - evento con orario: trascina il corpo per spostarlo (anche su un altro giorno), i bordi alto/basso per cambiare durata (passi da 15 min);
+   - scadenza «Tutto il giorno» di un database: trascinala su un altro giorno per cambiare la data, o sulla griglia per darle un orario;
+   - evento collegato a un database: trascinalo sulla riga «Tutto il giorno» per togliergli l'orario. */
+const CD={st:null,sup:0};
+const calSnap=m=>Math.round(m/15)*15;
+function calSetRowDate(dbId,rowId,d,sid){
+  const db=ROOT.dbs[dbId],r=db&&!db.src&&db.rows.find(x=>x.id===rowId);if(!r)return false;
+  const pr=hDateProp(db,srcBy(db.id,sid));
+  if(!pr||pr.type!=='date'){toast('La data di questo database è calcolata da una formula');return false}
+  r.v[pr.id]=d;return true;
+}
+function calDragStart(e){
+  if(e.button!==0||!isCal()||CD.st)return;
+  const root=$('calview');if(!root||!root.contains(e.target))return;
+  const hnd=e.target.closest('.cevh'),tev=e.target.closest('.cev'),dev=e.target.closest('.ev[data-home="open"]'),mev=e.target.closest('.ev[data-cal="ev"]');
+  let st=null;
+  if(tev){
+    if(tev.dataset.seg==='2')return;const ev0=calPg().events.map(calEff).find(x=>x.id===tev.dataset.id);if(!ev0)return;const ev=calDisp(ev0);
+    const col=tev.closest('.cdc'),cr=col.getBoundingClientRect();
+    st={mode:hnd?(hnd.dataset.h==='t'?'rt':'rb'):'mv',el:tev,id:ev.id,o:{d:ev.d,s:ev.s,e:ev.e},linked:!!ev.row,
+      grab:((e.clientY-cr.top)/cr.height*1440)-ev.s};
+  }else if(dev&&e.target.closest('.evh')){
+    const db=ROOT.dbs[dev.dataset.db],r=db&&db.rows.find(x=>x.id===dev.dataset.hrow),pr=db&&hDateProp(db,srcBy(db.id,dev.dataset.sid));
+    if(!r||!pr||pr.type!=='date'||!dnOk(r.v[pr.id]))return;
+    const xe=DX(r,pr).e,s0=dn(r.v[pr.id]);
+    st={mode:'rs',sid:dev.dataset.sid,h:e.target.closest('.evh').dataset.h,el:dev,db:dev.dataset.db,row:dev.dataset.hrow,s0,e0:xe&&dnOk(xe)&&dn(xe)>=s0?dn(xe):s0};
+  }
+  else if(dev){st={mode:'db',el:dev,sid:dev.dataset.sid,db:dev.dataset.db,row:dev.dataset.hrow,day:dev.classList.contains('evbar')?calCellAtX(e.clientX).dataset.d:dev.dataset.day,multi:dev.dataset.multi==='1'}}
+  else if(mev){const ev=calPg().events.find(x=>x.id===mev.dataset.id);if(!ev)return;st={mode:'mm',el:mev,id:ev.id}}
+  if(!st)return;
+  st.x0=e.clientX;st.y0=e.clientY;st.moved=false;st.pid=e.pointerId;CD.st=st;
+  document.addEventListener('pointermove',calDragMove);document.addEventListener('pointerup',calDragEnd);document.addEventListener('pointercancel',calDragEnd);
+}
+function calCellAtX(x){
+  const cs=[...$('calview').querySelectorAll('.cwa .cda')];let best=cs[0],bd=1e9;
+  cs.forEach(c=>{const r=c.getBoundingClientRect(),d=x<r.left?r.left-x:x>r.right?x-r.right:0;if(d<bd){bd=d;best=c}});
+  return best;
+}
+function calColAt(x){
+  const cols=[...$('calview').querySelectorAll('.cdc')];if(!cols.length)return null;
+  let best=cols[0],bd=1e9;
+  cols.forEach(c=>{const r=c.getBoundingClientRect(),d=x<r.left?r.left-x:x>r.right?x-r.right:0;if(d<bd){bd=d;best=c}});
+  return best;
+}
+function calDropClear(){document.querySelectorAll('#calview .cdrop').forEach(x=>x.classList.remove('cdrop','cdrr','cdrs','cdre'))}
+function calDragMove(e){
+  const st=CD.st;if(!st)return;
+  if(!st.moved){
+    if(Math.hypot(e.clientX-st.x0,e.clientY-st.y0)<5)return;
+    st.moved=true;document.body.classList.add('caldragging');st.el.classList.add('cdragging');
+    if(st.mode==='db'||st.mode==='mm'){
+      const r=st.el.getBoundingClientRect(),g=st.el.cloneNode(true);
+      g.classList.add('cghost');g.style.cssText+=`;position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;margin:0;pointer-events:none;z-index:3500`;
+      st.gx=e.clientX-r.left;st.gy=e.clientY-r.top;st.ghost=g;document.body.appendChild(g);
+    }
+  }
+  st.lx=e.clientX;st.ly=e.clientY;
+  if(st.ghost){st.ghost.style.left=(e.clientX-st.gx)+'px';st.ghost.style.top=(e.clientY-st.gy)+'px'}
+  calDragUpdate();
+  const sc=$('calview').querySelector('.cws');
+  clearInterval(st.t);
+  if(sc&&(st.mode==='mv'||st.mode==='rt'||st.mode==='rb'||st.mode==='db')){
+    const r=sc.getBoundingClientRect(),dy=st.ly<r.top+70?-14:st.ly>r.bottom-40?14:0;
+    if(dy&&st.ly>=r.top-20&&st.ly<=r.bottom+20)st.t=setInterval(()=>{sc.scrollTop+=dy;calDragUpdate()},30);
+  }
+}
+function calDragUpdate(){
+  const st=CD.st;if(!st||!st.moved)return;
+  const root=$('calview');calDropClear();
+  if(st.mode==='rs'){
+    const n=dn(calCellAtX(st.lx).dataset.d);let a=st.s0,b=st.e0;
+    if(st.h==='l')a=Math.min(n,st.e0);else b=Math.max(n,st.s0);
+    st.cur={a,b};root.querySelectorAll('.cwa .cda').forEach(c=>{const m=dn(c.dataset.d);if(m>=a&&m<=b){c.classList.add('cdrop','cdrr');if(m===a)c.classList.add('cdrs');if(m===b)c.classList.add('cdre')}});return;
+  }
+  if(st.mode==='mv'||st.mode==='rt'||st.mode==='rb'){
+    st.el.style.pointerEvents='none';
+    const hov=document.elementFromPoint(st.lx,st.ly),ad=hov&&hov.closest&&hov.closest('.cda');
+    if(st.mode==='mv'&&st.linked&&ad){ad.classList.add('cdrop');st.cur={allday:ad.dataset.d};st.el.style.opacity='.45';return}
+    st.el.style.opacity='';
+    const col=calColAt(st.lx),cr=col.getBoundingClientRect(),pm=(st.ly-cr.top)/cr.height*1440;
+    let s=st.o.s,e2=st.o.e,d=st.o.d;
+    if(st.mode==='mv'){const len=st.o.e-st.o.s;s=Math.max(0,Math.min(1440-len,calSnap(pm-st.grab)));e2=s+len;d=col.dataset.d;
+      if(st.el.parentNode!==col)col.appendChild(st.el);
+      st.el.style.left='2px';st.el.style.width='calc(100% - 6px)'}
+    else if(st.mode==='rt'){s=Math.max(0,Math.min(st.o.e-15,calSnap(pm)))}
+    else{e2=Math.max(st.o.s+15,Math.min(1440,calSnap(pm)))}
+    st.el.style.top=`calc(var(--hh) * ${s/60})`;st.el.style.height=`calc(var(--hh) * ${(e2-s)/60} - 2px)`;
+    const sm=st.el.querySelector('small');if(sm)sm.textContent=calTm(s)+'–'+calTm(e2);
+    st.cur={d,s,e:e2};
+  }else{
+    st.ghost&&(st.ghost.style.visibility='hidden');
+    const hov=document.elementFromPoint(st.lx,st.ly);st.ghost&&(st.ghost.style.visibility='');
+    const ar=st.mode==='db'&&root.querySelector('.cwa'),arr=ar&&ar.getBoundingClientRect();
+    if(arr&&st.ly>=arr.top&&st.ly<=arr.bottom){const c=calCellAtX(st.lx);c.classList.add('cdrop');st.cur={t:c};return}
+    const t=hov&&hov.closest&&(st.mode==='db'?hov.closest(st.multi?'.cda,.day[data-d]':'.cdc,.cda,.day[data-d]'):hov.closest('.day[data-d]'));
+    if(t){t.classList.add('cdrop');st.cur={t}}else st.cur=null;
+  }
+}
+function calDragEnd(e){
+  const st=CD.st;if(!st)return;
+  document.removeEventListener('pointermove',calDragMove);document.removeEventListener('pointerup',calDragEnd);document.removeEventListener('pointercancel',calDragEnd);
+  clearInterval(st.t);CD.st=null;document.body.classList.remove('caldragging');
+  st.el.style.pointerEvents='';st.el.style.opacity='';st.el.classList.remove('cdragging');
+  if(st.ghost)st.ghost.remove();calDropClear();
+  if(!st.moved)return;
+  CD.sup=Date.now();
+  const P=calPg();let ch=false;
+  if(st.mode==='mv'||st.mode==='rt'||st.mode==='rb'){
+    const ev=P.events.find(x=>x.id===st.id),c=st.cur;
+    if(ev&&c&&e.type!=='pointercancel'){
+      if(c.allday){const e0=calEff(ev);if(e0.row&&calSetRowDate(e0.db,e0.row,c.allday,e0.sid)){P.events=P.events.filter(x=>x.id!==ev.id);ch=true}}
+      else{const od=ev.d,BK=calBack(c);ev.d=BK.d;ev.s=BK.s;ev.e=BK.e;const e0=calEff(ev);if(e0.row&&BK.d!==od)calSetRowDate(e0.db,e0.row,BK.d,e0.sid);ch=true}
+    }
+  }else if(st.mode==='mm'){
+    const ev=P.events.find(x=>x.id===st.id),t=st.cur&&st.cur.t;
+    if(ev&&t&&t.dataset.d){const D=calDisp(ev);if(t.dataset.d!==D.d){const BK=calBack({d:t.dataset.d,s:D.s,e:D.e});ev.d=BK.d;ev.s=BK.s;ev.e=BK.e;if(ev.row)calSetRowDate(ev.db,ev.row,ev.d,ev.sid);ch=true}}
+  }else if(st.mode==='rs'){
+    const c=st.cur,db=ROOT.dbs[st.db],r=db&&db.rows.find(x=>x.id===st.row),pr=db&&hDateProp(db,srcBy(db.id,st.sid));
+    if(c&&r&&pr&&pr.type==='date'&&e.type!=='pointercancel'&&(c.a!==st.s0||c.b!==st.e0)){
+      r.v[pr.id]=fromDn(c.a);const x=Object.assign({},DX(r,pr));
+      if(c.b>c.a)x.e=fromDn(c.b);else{delete x.e;delete x.tb}
+      setDX(r,pr,x);ch=true}
+  }else if(st.mode==='db'){
+    const t=st.cur&&st.cur.t;
+    if(t&&e.type!=='pointercancel'){
+      if(t.classList.contains('cdc')){
+        const cr=t.getBoundingClientRect(),m=Math.max(0,Math.min(1380,calSnap((st.ly-cr.top)/cr.height*1440-30)));
+        const BK=calBack({d:t.dataset.d,s:m,e:Math.min(1440,m+60)});
+        if(calSetRowDate(st.db,st.row,BK.d,st.sid)){P.events.push({id:'ev_'+uid(),t:'',d:BK.d,s:BK.s,e:BK.e,col:'blue',db:st.db,row:st.row,sid:st.sid});ch=true}
+      }else if(t.dataset.d){
+        if(calShiftRow(st.db,st.row,st.day||t.dataset.d,t.dataset.d,st.sid))ch=true;
+      }
+    }
+  }
+  if(ch){save();CALS.d=CALS.d;}
+  renderCalPage();
+}
+document.addEventListener('pointerdown',calDragStart);
+document.addEventListener('click',e=>{if(Date.now()-CD.sup<400){e.stopPropagation();e.preventDefault()}},true);
+
 function homeBlocksPop(anchor){
   const N=homeBlockNames();
   popup(anchor,{width:'260px',
@@ -9654,17 +10306,26 @@ document.addEventListener('change',e=>{
 function homeDbsPop(anchor){
   popup(anchor,{width:'310px',
     build:()=>'<h5>Database nel calendario</h5>'+Object.values(ROOT.dbs).filter(d=>!d.src).map(db=>{
-      const ds=db.props.filter(isDateP),x=ROOT.home.src.find(y=>y.db===db.id);
-      return `<button class="it ${x?'on':''}" data-p="tog" data-id="${db.id}"${ds.length?'':' disabled'}><span class="ti">${ico('database')}</span>${esc(db.name||'Database')}${ds.length?'':' <small>(nessuna data)</small>'}${x?'<span class="ck">✓</span>':''}</button>`+
-        (x&&ds.length>1?`<div class="hsub">Data: <select data-pc="prop" data-id="${db.id}" aria-label="Proprietà data di ${esc(db.name||'Database')}">${ds.map(q=>opt(q.id,q.name,hDateProp(db,x).id===q.id)).join('')}</select></div>`:'');
+      const ds=db.props.filter(isDateP),xs=ROOT.home.src.filter(y=>y.db===db.id),nm=esc(db.name||'Database');
+      return `<button class="it ${xs.length?'on':''}" data-p="tog" data-id="${db.id}"${ds.length?'':' disabled'}><span class="ti">${ico('database')}</span>${nm}${ds.length?'':' <small>(nessuna data)</small>'}${xs.length?'<span class="ck">✓</span>':''}</button>`+
+      xs.map(x=>`<div class="hsrc">`+
+        `<div class="hsub"><input type="text" class="tin" data-pc="sname" data-sid="${esc(x.id)}" maxlength="60" placeholder="Nome nel calendario (predefinito: ${nm})" aria-label="Nome del calendario" value="${esc(x.name||'')}">`+(xs.length>1?`<button type="button" class="tbi" data-p="srm" data-sid="${esc(x.id)}" aria-label="Rimuovi questo calendario" title="Rimuovi questo calendario">${ico('close')}</button>`:'')+`</div>`+
+        `<div class="hswr">${HCOL.map((c,i)=>`<button type="button" class="cevsw${(x.c||0)%HCOL.length===i?' on':''}" style="--cc:var(--h-${c})" data-p="dcol" data-sid="${esc(x.id)}" data-i="${i}" aria-label="Colore: ${esc(colName(c))}" title="${esc(colName(c))}"></button>`).join('')}</div>`+
+        (ds.length>1?`<div class="hsub">Data: <select data-pc="prop" data-sid="${esc(x.id)}" aria-label="Proprietà data di ${nm}">${ds.filter(q=>q.id===hDateProp(db,x).id||!xs.some(y=>y!==x&&hDateProp(db,y).id===q.id)).map(q=>opt(q.id,q.name,hDateProp(db,x).id===q.id)).join('')}</select></div>`:'')+`</div>`).join('')+
+      (xs.length&&ds.length>xs.length?`<button class="it mit" data-p="sadd" data-id="${db.id}"><span class="mic">${ico('add')}</span><span class="mtx">Aggiungi un’altra data di ${nm}</span></button>`:'');
     }).join(''),
     click:(a,el,d)=>{
+      const ref=()=>{save();d.refresh();homeCalRefresh()};
+      if(a==='dcol'){const x=ROOT.home.src.find(y=>y.id===el.dataset.sid);if(x){x.c=+el.dataset.i;ref()}return}
+      if(a==='srm'){ROOT.home.src=ROOT.home.src.filter(y=>y.id!==el.dataset.sid);const P=calPg();P.hide=P.hide.filter(k=>k!==el.dataset.sid);ref();return}
+      if(a==='sadd'){srcAdd(el.dataset.id);ref();return}
       if(a!=='tog')return;
-      const sr=ROOT.home.src,i=sr.findIndex(y=>y.db===el.dataset.id);
-      if(i>=0)sr.splice(i,1);else sr.push({db:el.dataset.id,prop:null,c:sr.length?Math.max(...sr.map(y=>y.c||0))+1:0});
-      save();d.refresh();renderHomeCal();
+      if(ROOT.home.src.some(y=>y.db===el.dataset.id))ROOT.home.src=ROOT.home.src.filter(y=>y.db!==el.dataset.id);else srcAdd(el.dataset.id);
+      ref();
     },
-    change:(a,el,d)=>{const x=ROOT.home.src.find(y=>y.db===el.dataset.id);if(x){x.prop=el.value;save();d.refresh();renderHomeCal()}}
+    change:(a,el,d)=>{const x=ROOT.home.src.find(y=>y.id===el.dataset.sid);if(!x)return;
+      if(a==='prop')x.prop=el.value;else if(a==='sname')x.name=el.value.trim().slice(0,60);else return;
+      save();if(a==='prop')d.refresh();homeCalRefresh()}
   });
 }
 document.addEventListener('click',e=>{
@@ -9682,26 +10343,27 @@ document.addEventListener('click',e=>{
   else if(a==='icon')homeIconPop(el);
   else if(a==='vmenu')homeViewPop(el,el.dataset.id);
   else if(a==='open'){const db=ROOT.dbs[el.dataset.db];if(db){S=db;openPanel(el.dataset.hrow)}}
-  else if(a==='nav'){
-    const t=new Date(),dd=+el.dataset.d;let y=HN.y??t.getFullYear(),m=HN.m??t.getMonth();
-    if(dd===0){y=t.getFullYear();m=t.getMonth()}else{m+=dd;y+=Math.floor(m/12);m=((m%12)+12)%12}
-    HN={y,m};renderHomeCal();
-  }
+  else if(a==='goev'){CALS.d=+el.dataset.n;CALS.first=true;goPage('cal')}
 });
 function renderPage(keepSb){
   applyAcct();
   const tr=isCollab()?tplRootOf(acctId()):null,none=isCollab()&&!tr,nt=$('notpl');
   if(nt)nt.hidden=!none;
-  if(none){$('dbview').hidden=true;$('homeview').hidden=true;$('graphview').hidden=true;renderSidebar();const c=$('crumbs');if(c)c.innerHTML='';const t=$('tbr');if(t)t.innerHTML='';renderCtBar();return}
-  if(tr&&(ROOT.cur==='home'||ROOT.cur==='graph'||!inScope(pageById(ROOT.cur))))ROOT.cur=tr.id;
-  const hm=isHome(),gm=isGraph();$('dbview').hidden=hm||gm;$('homeview').hidden=!hm;$('graphview').hidden=!gm;
+  if(none){$('dbview').hidden=true;$('homeview').hidden=true;$('graphview').hidden=true;$('calview').hidden=true;renderSidebar();const c=$('crumbs');if(c)c.innerHTML='';const t=$('tbr');if(t)t.innerHTML='';renderCtBar();return}
+  if(tr&&(ROOT.cur==='home'||ROOT.cur==='graph'||ROOT.cur==='cal'||!inScope(pageById(ROOT.cur))))ROOT.cur=tr.id;
+  const hm=isHome(),gm=isGraph(),cm=isCal();$('dbview').hidden=hm||gm||cm;$('homeview').hidden=!hm;$('graphview').hidden=!gm;$('calview').hidden=!cm;
   const hb=document.querySelector('.sbhome');if(hb){hb.setAttribute('aria-current',String(hm));hb.hidden=!ROOT.home.enabled||isCollab()}
   const hT=$('sbhomeT');if(hT)hT.textContent=homeTitle();
   const hI=$('sbhomeI');if(hI)hI.innerHTML=homeIconHTML();
   const gb=document.querySelector('.sbgraph');if(gb){gb.setAttribute('aria-current',String(gm));gb.hidden=!graphPg().enabled||isCollab()}
+  const cb=document.querySelector('.sbcal');if(cb){cb.setAttribute('aria-current',String(cm));cb.hidden=!calPg().enabled||isCollab()}
+  const cT=$('sbcalT');if(cT)cT.textContent=calTitle();
+  const cI=$('sbcalI');if(cI)cI.innerHTML=calIconHTML();
+  if(!cm){const cv=$('calview');if(cv&&cv.firstChild)cv.innerHTML='';renderCalSide()}
   const gT=$('sbgraphT');if(gT)gT.textContent=graphTitle();
   const gI=$('sbgraphI');if(gI)gI.innerHTML=graphIconHTML();
   if(!gm){const gv=$('graphview');if(gv&&gv.firstChild){gv.innerHTML='';if(typeof renderGraph==='function')renderGraph()}}
+  if(cm){renderCtBar();applySb();renderCalPage();if(!keepSb)renderSidebar();renderCrumbs();if(keepSb)markSidebar();return}
   if(gm){renderCtBar();applySb();renderGraphPage();if(!keepSb)renderSidebar();renderCrumbs();if(keepSb)markSidebar();return}
   if(hm){renderCtBar();applySb();renderHome();if(!keepSb)renderSidebar();renderCrumbs();if(keepSb)markSidebar();return}
   renderPageHead();applySb();
@@ -9710,8 +10372,8 @@ function renderPage(keepSb){
   renderCrumbs();renderCtBar();
 }
 function goPage(id,keepSb){
-  if(id==='graph'?!graphPg().enabled:id==='home'?!ROOT.home.enabled:!pageById(id))return;
-  if(isCollab()&&(id==='home'||id==='graph'||!inScope(pageById(id))))return;
+  if(id==='cal'?!calPg().enabled:id==='graph'?!graphPg().enabled:id==='home'?!ROOT.home.enabled:!pageById(id))return;
+  if(isCollab()&&(id==='home'||id==='graph'||id==='cal'||!inScope(pageById(id))))return;
   closePop();closePanel();closeSlash();
   const pv=pageById(id);if(pv)pv.seen=Date.now();
   ROOT.cur=id;save();
@@ -10160,8 +10822,9 @@ function renderSettings(){
      ${row('Telefono',`<input type="tel" class="tin" data-ui="acc" data-k="phone" inputmode="tel" maxlength="24" placeholder="+39 333 1234567" value="${esc(UI.phone)}" autocomplete="tel"><small class="ferr" role="alert"></small>`,'Solo numeri, spazi e prefisso +')}
      ${row('Email',`<input type="text" class="tin" data-ui="acc" data-k="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="100" placeholder="nome@esempio.it" value="${esc(UI.email)}" autocomplete="email"><small class="ferr" role="alert"></small>`,'Solo un indirizzo email')}
      <h3 class="sh">Barra laterale</h3>
-     ${row('Pagina Home',`<label class="chkline"><input type="checkbox" role="switch" class="tgsw" id="homeEn" ${ROOT.home.enabled?'checked':''}><span>Mostra la pagina Home</span></label>`,'Compare in cima alla barra laterale')}
-     ${row('Pagina Grafo',`<label class="chkline"><input type="checkbox" role="switch" class="tgsw" id="graphEn" ${graphPg().enabled?'checked':''}><span>Mostra la pagina Grafo</span></label>`,'Compare sotto la Home nella barra laterale')}`;
+     ${row('Pagina Home',`<label class="chkline"><input type="checkbox" role="switch" class="tgsw" id="homeEn" aria-label="Mostra la pagina Home" ${ROOT.home.enabled?'checked':''}></label>`)}
+     ${row('Pagina Calendario',`<label class="chkline"><input type="checkbox" role="switch" class="tgsw" id="calEn" aria-label="Mostra la pagina Calendario" ${calPg().enabled?'checked':''}></label>`)}
+     ${row('Pagina Grafo',`<label class="chkline"><input type="checkbox" role="switch" class="tgsw" id="graphEn" aria-label="Mostra la pagina Grafo" ${graphPg().enabled?'checked':''}></label>`)}`;
   }else if(sec==='aspetto'){
     content=preview()+
      `<h3 class="sh">Salva tema</h3>`+
@@ -11086,7 +11749,7 @@ function fsApply(sc,adopt,del){
     d.rows=[...m.values()].sort((a,b)=>(ro[a.id]??1e9)-(ro[b.id]??1e9))});
   Object.keys(dbs).forEach(k=>{const d=dbs[k];if(d&&d.src&&!dbs[d.src])delete dbs[k]});
   if(!ROOT.pages.length)ROOT.pages=seedRoot().pages;
-  if(ROOT.cur!=='home'&&ROOT.cur!=='graph'&&!ids.has(ROOT.cur))ROOT.cur=ROOT.pages[0].id;
+  if(ROOT.cur!=='home'&&ROOT.cur!=='graph'&&ROOT.cur!=='cal'&&!ids.has(ROOT.cur))ROOT.cur=ROOT.pages[0].id;
   adopt.forEach(i=>{const r=F[i];if(r)fsNote(r,sc.fileSet)});
   fsAfterApply();
 }
@@ -11249,8 +11912,10 @@ async function fsCacheLoad(){
 }
 /* indicatore discreto: compare solo mentre la sincronizzazione di avvio lavora, o se serve un intervento */
 (()=>{const s=document.createElement('style');s.textContent=
- '#fsBg{position:fixed;left:12px;bottom:12px;z-index:60;font:12px/1.2 var(--font,system-ui,sans-serif);padding:6px 10px;border-radius:99px;border:1px solid var(--line,#ccc);background:var(--surface,#fff);color:var(--fg,#222);box-shadow:0 1px 4px rgba(0,0,0,.15);cursor:default;opacity:.92}'
- +'#fsBg.fs-perm,#fsBg.fs-err{border-color:var(--danger,#d33);cursor:pointer}';
+ '#fsBg{position:fixed;left:calc(var(--sbw,264px) + 12px);bottom:12px;z-index:60;font:12px/1.2 var(--font,system-ui,sans-serif);padding:6px 10px;border-radius:99px;border:1px solid var(--line,#ccc);background:var(--surface,#fff);color:var(--fg,#222);box-shadow:0 1px 4px rgba(0,0,0,.15);cursor:default;opacity:.92}'
+ +'#fsBg.fs-perm,#fsBg.fs-err{border-color:var(--danger,#d33);cursor:pointer}'
+ +'body:has(.app[data-sb="closed"]) #fsBg{left:12px}'
+ +'@media (max-width:800px){#fsBg{left:12px}}';
  document.head.appendChild(s)})();
 function fsBg(st){
   let b=$('fsBg');
@@ -11498,7 +12163,7 @@ function switchAcct(id){
   closePop();closePanel();closeSlash();
   if(from===MAINID)ROOT.mainCur=ROOT.cur;
   ROOT.acct=id;
-  if(id===MAINID){const t=ROOT.mainCur;ROOT.cur=((t==='home'&&ROOT.home.enabled)||(t==='graph'&&graphPg().enabled)||(t&&t!=='home'&&t!=='graph'&&pageById(t)))?t:(ROOT.home.enabled?'home':(ROOT.pages.find(x=>!x.parent&&!x.tplFor)||ROOT.pages[0]).id)}
+  if(id===MAINID){const t=ROOT.mainCur;ROOT.cur=((t==='home'&&ROOT.home.enabled)||(t==='graph'&&graphPg().enabled)||(t==='cal'&&calPg().enabled)||(t&&t!=='home'&&t!=='graph'&&t!=='cal'&&pageById(t)))?t:(ROOT.home.enabled?'home':(ROOT.pages.find(x=>!x.parent&&!x.tplFor)||ROOT.pages[0]).id)}
   else{const r=tplRootOf(id);if(r)ROOT.cur=r.id}
   save();
   if(settingsOpen())location.hash='#database';
@@ -11552,13 +12217,13 @@ function renderTbr(){
   if(panelId&&PD&&PMODE==='full'){const rr=(PD.rows||[]).find(x=>x.id===panelId);if(rr){h.innerHTML=rowTbrInner(rr);return}}
   const p=isSpecial()?null:curPage();
   const app=document.querySelector('.app');if(app)app.classList.toggle('locked',!!(p&&(p.locked||collabLocked())));
-  h.innerHTML=(p?`<span class="led">${p.ed?'Modificato '+esc(blkDate(p.ed)):'Nessuna modifica'}</span><button type="button" class="tbi" data-tb="link" aria-label="Copia link" title="Copia link">${ico('link')}</button>`:'')+`${p?`<button type="button" class="tbi" data-tb="fav" aria-pressed="${!!p.fav}" aria-label="${p.fav?'Rimuovi dai preferiti':'Aggiungi ai preferiti'}" title="${p.fav?'Rimuovi dai preferiti':'Aggiungi ai preferiti'}">${p.fav?icoC('sys-star-fill','accent'):ico('star-outline')}</button>`:''}<button type="button" class="tbi" data-tb="menu" aria-label="Altre azioni" title="Altre azioni">${ico('more')}</button>`;
+  h.innerHTML=(p?`<span class="led">${p.ed?'Modificato '+esc(blkDate(p.ed)):'Nessuna modifica'}</span><button type="button" class="tbi" data-tb="link" aria-label="Copia link" title="Copia link">${ico('link')}</button>`:'')+`${p?`<button type="button" class="tbi" data-tb="fav" aria-pressed="${!!p.fav}" aria-label="${p.fav?'Rimuovi dai preferiti':'Aggiungi ai preferiti'}" title="${p.fav?'Rimuovi dai preferiti':'Aggiungi ai preferiti'}">${p.fav?icoC('sys-star-fill','accent'):ico('star-outline')}</button>`:''}${isCal()?`<button type="button" class="tbi cside" data-tb="cside" aria-pressed="${!!calPg().side}" aria-label="Barra laterale del calendario" title="Barra laterale del calendario">${ico('sidebar-left')}</button>`:''}${isCal()?'':`<button type="button" class="tbi" data-tb="menu" aria-label="Altre azioni" title="Altre azioni">${ico('more')}</button>`}`;
 }
 {const _rc=renderCrumbs;renderCrumbs=function(){_rc.apply(this,arguments);renderTbr()}}
 let _edT;const markEdited=e=>{if(isSpecial()||!e.target.closest||!e.target.closest('.main,#panelHost')||e.target.closest('#tbr,.pop'))return;const p=curPage();if(!p)return;p.ed=Date.now();clearTimeout(_edT);_edT=setTimeout(()=>{save();const l=document.querySelector('#tbr .led');if(l&&!(panelId&&PMODE==='full'))l.textContent='Modificato '+blkDate(p.ed)},500)};
 document.addEventListener('input',markEdited,true);document.addEventListener('change',markEdited,true);
 function pageMenu(anchor){
-  if(isGraph())return;
+  if(isGraph()||isCal())return;
   if(isHome()){
     popup(anchor,{width:'290px',
       build:()=>`<button type="button" class="it mit" data-p="__addview"><span class="mic">${ico('add')}</span><span class="mtx">Aggiungi vista</span></button><div class="sep"></div>`+'<h5>Blocchi della Home</h5>'+homeBlockNames().map(([k,l])=>{const on=!ROOT.home.hide[k];return `<button type="button" class="it mit" data-p="${esc(k)}"><span class="mtx">${l}</span><span class="sw2${on?' on':''}"></span></button>`}).join(''),
@@ -11596,6 +12261,7 @@ function pageMenu(anchor){
   if(d)d.querySelector('.msearch').focus();
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-tb]');if(!b)return;
+  if(b.dataset.tb==='cside'){const P=calPg();P.side=!P.side;save();renderCalSide();renderTbr();return}
   if(b.dataset.tb==='fav'){const q=curPage();if(q){q.fav=!q.fav;save();renderTbr();renderSidebar()}}else if(b.dataset.tb==='link')toast(copyText(location.href)?'Link copiato':'Copia non disponibile qui');else pageMenu(b)});
 /* ---------- barra della pagina di una riga (database): ultima modifica, link, preferiti, menu ⋯ ---------- */
 function findRowAny(id){for(const k in ROOT.dbs){const d=ROOT.dbs[k];const r=(d.rows||[]).find(x=>x.id===id)||(d.templates||[]).find(x=>x.id===id);if(r)return{db:d,r}}return null}
@@ -11681,7 +12347,7 @@ function navPush(k){
 /* chiusa la pagina intera (Esc, ecc.): si torna alla pagina sottostante, che diventa una voce della cronologia */
 {const _cp=closePanel;closePanel=function(){const wasFull=!!panelId&&PMODE==='full';const r=_cp.apply(this,arguments);if(wasFull&&!PGNAV.inGo&&!PGNAV.busy&&ROOT.cur)navPush(ROOT.cur);return r}}
 setTimeout(()=>{if(ROOT.cur&&!PGNAV.st.length){PGNAV.st=[ROOT.cur];PGNAV.i=0}updNav()},0);
-function navOk(k){return k==='graph'?graphPg().enabled:k==='home'||(typeof k==='string'&&k.startsWith('row:')?!!findRowAny(k.slice(4)):!!pageById(k))}
+function navOk(k){return k==='cal'?calPg().enabled:k==='graph'?graphPg().enabled:k==='home'||(typeof k==='string'&&k.startsWith('row:')?!!findRowAny(k.slice(4)):!!pageById(k))}
 function navOpenRow(rid){
   const f=findRowAny(rid);if(!f)return;
   const pg=ROOT.pages.find(p=>JSON.stringify(p.blocks||[]).includes('"db":"'+f.db.id+'"'));
@@ -12820,6 +13486,147 @@ select:not([multiple]):not([size])[aria-expanded="true"]{background-image:url("d
 .trashpop .trempty{color:var(--muted);text-align:center;margin:28px 12px}
 .trashpop .trf{border-top:1px solid var(--line);padding:8px 12px;font-size:12px;color:var(--muted)}
 .app[data-acct="collab"] .sbtrash{display:none}
+/* 10. Pagina Calendario */
+#calview[hidden]{display:none}
+.sbcal{margin-top:-4px}
+#calview .ccbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:6px 0 10px}
+#calview .cctl{display:flex;align-items:baseline;gap:10px}
+#calview .cct{margin:0;font-size:1.35em;font-weight:600;text-transform:capitalize}
+#calview .ccw{color:var(--muted);font-size:.93em}
+#calview .ccr{display:flex;align-items:center;gap:6px}
+#calview .ccr select{min-width:120px}
+#calview .ccr .tb{white-space:nowrap}
+#calview .ev{background:color-mix(in srgb,var(--cc,var(--accent)) 16%,var(--bg));border:1px solid color-mix(in srgb,var(--cc,var(--accent)) 30%,var(--line));border-left:3px solid var(--cc,var(--accent))}
+#calview .ev:hover{background:color-mix(in srgb,var(--cc,var(--accent)) 26%,var(--bg))}
+#calview .cws{position:relative;overflow:auto;height:max(420px,calc(100vh - 250px));border:1px solid var(--line);border-radius:var(--radius);background:var(--bg)}
+#calview .cwk{--hh:56px;min-width:640px}
+#calview .cwh,#calview .cwa,#calview .cwb{display:grid;grid-template-columns:64px repeat(var(--n),minmax(0,1fr))}
+#calview .cwh{position:sticky;top:0;z-index:4;height:42px;background:var(--bg);border-bottom:1px solid var(--line)}
+#calview .cwa{position:sticky;top:42px;z-index:3;background:var(--bg);border-bottom:1px solid var(--line);min-height:32px}
+#calview .cg{display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;color:var(--muted);font-size:11.5px}
+#calview .cwa .cg{align-items:center;padding:0;text-align:center;line-height:1.1}
+#calview .cdh{display:flex;align-items:center;justify-content:center;gap:6px;border-left:1px solid var(--line);color:var(--muted)}
+#calview .cdh b,.cal .dh b[data-cal]{font-weight:600;color:var(--fg);cursor:pointer;min-width:22px;text-align:center;border-radius:99px;padding:1px 6px}
+#calview .cdh.today b,#calview .day.today .dh b{background:var(--accent);color:#fff}
+#calview .cda{border-left:1px solid var(--line);padding:3px;display:flex;flex-direction:column;gap:3px;min-width:0}
+#calview .cwb .cg{position:relative;display:block;height:calc(var(--hh) * 24);padding:0}
+#calview .chl{position:absolute;right:8px;transform:translateY(-50%);font-size:11.5px;color:var(--muted)}
+#calview .cnl{position:absolute;right:4px;transform:translateY(-50%);background:var(--accent);color:#fff;border-radius:5px;padding:1px 5px;font-size:11px;font-weight:600;z-index:2}
+#calview .cdc{position:relative;height:calc(var(--hh) * 24);border-left:1px solid var(--line);cursor:cell;
+  background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--hh) - 1px),var(--line) calc(var(--hh) - 1px),var(--line) var(--hh))}
+#calview .cdc.today{background-color:color-mix(in srgb,var(--accent) 4%,var(--bg))}
+#calview .cnow{position:absolute;left:0;right:0;height:2px;background:var(--accent);z-index:2;pointer-events:none}
+#calview .cev{position:absolute;box-sizing:border-box;overflow:hidden;text-align:left;display:flex;flex-direction:column;gap:1px;padding:4px 8px;cursor:pointer;font:inherit;color:var(--fg);
+  background:color-mix(in srgb,var(--cc) 18%,var(--bg));border:0;border-left:3px solid var(--cc);border-radius:calc(var(--radius)*.7)}
+#calview .cev:hover{background:color-mix(in srgb,var(--cc) 28%,var(--bg))}
+#calview .cev b{font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#calview .cev small{color:var(--muted);font-size:11.5px;white-space:nowrap}
+#calview .cev.cs{flex-direction:row;align-items:center;gap:6px;padding:0 8px}
+#calview .tscroll{border:1px solid var(--line);border-radius:var(--radius);overflow:auto}
+.pop.calpop{display:grid;gap:8px;padding:12px}
+.calpop .cevr{display:flex;align-items:center;gap:6px}
+.calpop .cevr .tin{flex:1;min-width:0}
+.calpop .cevc{display:flex;gap:8px;flex-wrap:wrap}
+.calpop .cevsw{width:22px;height:22px;border-radius:50%;border:2px solid transparent;background:var(--cc);cursor:pointer;padding:0}
+.calpop .cevsw.on{border-color:var(--fg)}
+.calpop .cevb{display:flex;gap:8px;justify-content:flex-end}
+
+/* 12. Calendario: fuso orario e barra laterale destra */
+#calview .cgtz{border:0;background:none;cursor:pointer;border-radius:0;font:inherit;font-size:11.5px;color:var(--muted)}
+#calview .cgtz:hover{background:var(--hover);color:var(--fg)}
+#calview .tscroll>.cal{height:100%;grid-template-rows:auto repeat(var(--wk,5),minmax(104px,1fr))}
+#calview .tscroll>.cal .day{min-height:0}
+.main:has(#calview .cws),.main:has(#calview .tscroll){padding-bottom:8px}
+#calview .cwh,#calview .cwa,#calview .cwb{grid-template-columns:var(--gw,64px) repeat(var(--n),minmax(0,1fr))}
+#calview .cgtzs{display:flex;align-items:stretch;min-width:0}
+#calview .cgtzs .cgtz{flex:1 1 0;min-width:0;display:flex;align-items:flex-end;justify-content:center;padding:0 0 6px;font-weight:600;white-space:nowrap}
+#calview .cgadd{flex:0 0 24px;display:flex;align-items:flex-end;justify-content:center;padding:0 0 4px;border:0;background:none;border-radius:0;cursor:pointer;font:inherit;font-size:17px;line-height:1;color:var(--muted)}
+#calview .cgadd:hover{background:var(--hover);color:var(--fg)}
+#calview .cwb .cgh{display:flex;padding-left:24px}
+#calview .cgc{position:relative;flex:1 1 0;min-width:0;height:100%}
+.tzpop .tzrm{display:block;width:100%;text-align:left;padding:10px 14px;border-radius:0;border-bottom:1px solid var(--line);color:var(--danger)}
+.pop.tzpop{padding:0;display:flex;flex-direction:column;max-height:min(calc(70vh/var(--zm,1)),520px);overflow:hidden}
+.tzpop .psearch{border:0;border-bottom:1px solid var(--line);border-radius:0;margin:0;padding:12px 14px;width:100%;background:transparent}
+.tzpop .psearch:focus{outline:0}
+.tzpop .tzl{overflow:auto;padding:4px 0 6px}
+.tzpop .tzr{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 14px;border-radius:0}
+.tzpop .tzo{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tzpop .tzn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.tzpop .tzr:hover{background:var(--hover)}
+.calside{position:sticky;top:0;align-self:flex-start;height:calc(100vh/var(--zm,1));height:calc(100dvh/var(--zm,1));width:var(--csw,300px);flex:none;background:var(--surface);border-left:1px solid var(--line);display:flex;flex-direction:column;padding:0}
+.calside .csscroll{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:calc(var(--hh,44px) + 8px) 12px 24px}
+.calside .csresize{position:absolute;top:0;left:-3px;bottom:0;width:6px;cursor:col-resize;touch-action:none}
+.calside .csresize:hover{background:var(--accent);opacity:.35}
+.app[data-cs="open"] .tbr{background:var(--surface);border-bottom-left-radius:0}
+.csscrim{display:none}
+.calside[hidden]{display:none}
+.tbi.cside .ic{transform:scaleX(-1)}
+.calside .csh{display:flex;align-items:center;justify-content:space-between;font-weight:600;text-transform:capitalize}
+.calside .csh .tbi{width:26px;height:26px}
+.calside .csw,.calside .csg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.calside .csc{display:flex;justify-content:center;align-items:center;height:32px;min-width:0}
+.calside .csc.rg{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.calside .csc.r0{border-radius:16px 0 0 16px}.calside .csc.r1{border-radius:0 16px 16px 0}.calside .csc.r0.r1{border-radius:16px}
+.calside .csw span{text-align:center;font-size:11px;color:var(--muted);padding:2px 0}
+.calside .csd{position:relative;flex:none;height:30px;width:30px;padding:0;border-radius:50%;font-size:12.5px;line-height:30px;text-align:center;color:var(--fg)}
+.calside .csd:hover{background:var(--hover)}
+.calside .csd.out{color:var(--muted);opacity:.55}
+.calside .csd.today{background:var(--accent);color:#fff;opacity:1}
+.calside .csd.sel:not(.today){background:var(--accent);color:var(--accent-fg);opacity:1}
+.calside .csd.has::after{content:'';position:absolute;bottom:3px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--accent)}
+.calside .csd.today.has::after,.calside .csd.sel.has::after{background:#fff}
+.calside h6{margin:0 0 4px;padding:0 4px;font-size:.85em;color:var(--muted);font-weight:600;text-transform:capitalize}
+.calside .csr{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:6px 8px;border-radius:var(--radius)}
+.calside .csr:hover{background:var(--hover)}
+.calside .csr>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.calside .csr small,.calside .cag small{color:var(--muted);font-size:11.5px;white-space:nowrap}
+.calside .csr i{width:14px;height:14px;border-radius:4px;flex:none;border:2px solid var(--cc);background:transparent}
+.calside .csr i.on{background:var(--cc)}
+.calside .csm{color:var(--muted)}
+.calside .cstz>span:nth-of-type(2){flex:none}.calside .cstz small{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.calside .csi .ic{width:16px;height:16px}
+.calside .cag{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:6px 8px;border-radius:var(--radius)}
+.calside .cag:hover{background:var(--hover)}
+.calside .cag i{width:3px;align-self:stretch;border-radius:2px;background:var(--cc);flex:none}
+.calside .cag span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+#calview .cwa{align-content:start}
+#calview .cwa .cda{padding:0;display:block;min-height:32px}
+#calview .evbar{position:relative;z-index:1;align-self:start;margin:3px 4px;padding:3px 8px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:calc(var(--radius)*.7);cursor:pointer}
+#calview .evbar.evcont{margin-left:-1px;border-left:1px solid color-mix(in srgb,var(--cc,var(--accent)) 30%,var(--line));border-top-left-radius:0;border-bottom-left-radius:0;opacity:1}
+#calview .evbar .evh{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize;touch-action:none;z-index:2}
+#calview .evbar .evh[data-h="l"]{left:0}#calview .evbar .evh[data-h="r"]{right:0}
+#calview .evbar:hover .evh{background:color-mix(in srgb,var(--cc,var(--accent)) 35%,transparent)}
+#calview .evbar.evnext{margin-right:-1px;border-top-right-radius:0;border-bottom-right-radius:0}
+.sbhome{margin:0;min-height:28px;padding-block:3px}
+.sbscroll>.sbhome:not([hidden])~.sbhome:not([hidden]){margin-top:-10px}
+.sbcal,.sbgraph{margin-top:0}
+.sbscroll>.sbhome:not([hidden])~.sbhome:not([hidden]){margin-top:-10px}
+/* 11. Calendario: trascinamento */
+#calview .cev{touch-action:none;user-select:none;cursor:grab}
+#calview .cev.cdragging{cursor:grabbing;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+#calview .cevh{position:absolute;left:0;right:0;height:7px;cursor:ns-resize;z-index:1}
+#calview .cevh[data-h="t"]{top:0}
+#calview .cevh[data-h="b"]{bottom:0}
+#calview .ev[data-home="open"],#calview .ev[data-cal="ev"]{cursor:grab;user-select:none}
+.cghost{box-shadow:0 6px 18px rgba(0,0,0,.2);opacity:.92;border-radius:calc(var(--radius)*.7);background:var(--bg)}
+body.caldragging,body.caldragging *{cursor:grabbing!important;user-select:none!important}
+#calview .cdrop{background-color:color-mix(in srgb,var(--accent) 12%,var(--bg))!important;outline:2px dashed var(--accent);outline-offset:-2px}
+
+/* trascinando su più giorni, il tratteggio contorna solo l'intero intervallo (niente linee interne) */
+#calview .cdrop.cdrr{--dh:repeating-linear-gradient(90deg,var(--accent) 0 6px,transparent 6px 10px);--dv:repeating-linear-gradient(180deg,var(--accent) 0 6px,transparent 6px 10px);outline:0;background-repeat:no-repeat;background-image:var(--dh),var(--dh);background-size:100% 2px,100% 2px;background-position:top,bottom}
+#calview .cdrop.cdrr.cdrs{background-image:var(--dh),var(--dh),var(--dv);background-size:100% 2px,100% 2px,2px 100%;background-position:top,bottom,left}
+#calview .cdrop.cdrr.cdre{background-image:var(--dh),var(--dh),var(--dv);background-size:100% 2px,100% 2px,2px 100%;background-position:top,bottom,right}
+#calview .cdrop.cdrr.cdrs.cdre{background-image:var(--dh),var(--dh),var(--dv),var(--dv);background-size:100% 2px,100% 2px,2px 100%,2px 100%;background-position:top,bottom,left,right}
+#calview .cws,#calview .tscroll{overscroll-behavior-x:contain}
+#calview{position:relative}
+#calview .cswo{position:absolute;z-index:3;overflow:hidden;pointer-events:none;background:var(--bg);border-radius:max(0px,calc(var(--radius) - 1px))}
+#calview .cswc{will-change:transform;backface-visibility:hidden;pointer-events:none}
+#sidebar,.calside{background:var(--surface)}
+.hswr{display:flex;gap:6px;padding:2px 10px 8px 34px;flex-wrap:wrap}
+.hswr .cevsw{width:18px;height:18px;border-radius:50%;border:2px solid transparent;background:var(--cc);cursor:pointer;padding:0}
+.hswr .cevsw.on{border-color:var(--fg)}
 </style>
+
 
 </body></html>
