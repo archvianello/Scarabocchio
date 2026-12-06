@@ -14235,7 +14235,8 @@ table.vt th[data-cc],table.vt td[data-cc]{background:color-mix(in srgb,var(--cc)
 .blk-t .mn::after{content:attr(data-l);margin-left:4px}
 .blk-t .mn:hover{background:color-mix(in srgb,var(--fg) 13%,transparent)}
 .blk-t .mn .ic{display:inline-block;width:1em;height:1em;color:var(--muted);vertical-align:-.15em}
-.blk-t .mn .mnc{font-size:0!important;line-height:0;letter-spacing:0;display:inline-block;width:0;height:0;max-width:0;overflow:hidden;white-space:nowrap;text-indent:-9999px;color:transparent!important;-webkit-text-fill-color:transparent;-webkit-text-size-adjust:none;text-size-adjust:none;vertical-align:baseline;pointer-events:none}
+.blk-t .mn .mnc{font-size:0!important;line-height:0;letter-spacing:0;display:inline-block;position:absolute;visibility:hidden;width:0;height:0;max-width:0;overflow:hidden;clip-path:inset(100%);opacity:0;white-space:nowrap;text-indent:-9999px;color:transparent!important;-webkit-text-fill-color:transparent;-webkit-text-size-adjust:none;text-size-adjust:none;pointer-events:none}
+.blk-t .mn{position:relative}
 .blk-t .mn-page{text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--fg) 30%,transparent);text-underline-offset:3px}
 .blk-t .mn-user{background:color-mix(in srgb,var(--c,var(--h-blue)) 20%,var(--bg));color:color-mix(in srgb,var(--c,var(--h-blue)) 62%,var(--fg))}
 .blk-t .mn-user:hover{background:color-mix(in srgb,var(--c,var(--h-blue)) 30%,var(--bg))}
