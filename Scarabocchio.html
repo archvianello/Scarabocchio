@@ -14188,6 +14188,24 @@ body.caldragging,body.caldragging *{cursor:grabbing!important;user-select:none!i
 .hswr{display:flex;gap:6px;padding:2px 10px 8px 34px;flex-wrap:wrap}
 .hswr .cevsw{width:18px;height:18px;border-radius:50%;border:2px solid transparent;background:var(--cc);cursor:pointer;padding:0}
 .hswr .cevsw.on{border-color:var(--fg)}
+
+/* calendario su cellulare: barra comandi che va a capo, intestazioni dei giorni su due righe, griglia stretta senza testi sovrapposti */
+@media (max-width:600px){
+  #calview{min-width:0;max-width:100%}
+  #calview .ccbar,#calview .ccr{min-width:0;max-width:100%}
+  #calview .ccr{flex-wrap:wrap}
+  #calview .ccr select{min-width:0;max-width:100%}
+  #calview .cwk{--gw:56px!important}
+  #calview .cwh{height:48px}
+  #calview .cdh{flex-direction:column;gap:1px;line-height:1.1;font-size:11px;min-width:0;overflow:hidden}
+  #calview .cdh b{min-width:22px;padding:2px 3px;font-size:13px}
+  #calview .cg{font-size:10px}
+  #calview .cwa .cg{font-size:9.5px;padding:0 2px;overflow:hidden}
+  #calview .cev{padding:2px 4px}
+  #calview .cev b{font-size:11px}
+  #calview .cev small{font-size:10px}
+  #calview .cgtzs .cgtz{font-size:10px}
+}
 </style>
 
 
