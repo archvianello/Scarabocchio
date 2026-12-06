@@ -8689,7 +8689,10 @@ document.addEventListener('pointermove',e=>{
   if(!BD||e.pointerId!==BD.pid)return;
   if(!BD.on){
     if(Math.hypot(e.clientX-BD.x,e.clientY-BD.y)<6)return;
-    BD.on=true;closePop();closeSlash();BD.w.classList.add('bdrag');document.body.classList.add('bdragging');
+    BD.on=true;closePop();closeSlash();
+    if(BS&&BS.ed===BD.ed&&BS.ids.length>1&&BS.ids.includes(BD.id)){const Ls=edList(BD.ed);BD.ms=Ls?Ls.filter(b=>BS.ids.includes(b.id)).map(b=>b.id):null;if(BD.ms&&BD.ms.length<2)BD.ms=null}
+    BD.ws=BD.ms?BD.ms.map(id=>BD.ed.querySelector(':scope>.blk[data-id="'+id+'"]')).filter(Boolean):[BD.w];
+    BD.ws.forEach(x=>x.classList.add('bdrag'));document.body.classList.add('bdragging');
     BD.line=document.createElement('div');BD.line.className='bline';document.body.appendChild(BD.line);
     try{BD.h.setPointerCapture(e.pointerId)}catch(x){}
   }
@@ -8707,12 +8710,12 @@ function bdFrame(){
 }
 function bdUpdate(cx,cy){
   /* rect/clientX/clientY sono in pixel a schermo; la linea e' dentro la pagina zoomata: stile = schermo / zoom */
-  const Z=ZF(),e={clientX:cx,clientY:cy};
+  const Z=ZF(),e={clientX:cx,clientY:cy},ws=BD.ws||[BD.w];
   const under=document.elementFromPoint(e.clientX,e.clientY),te=under&&under.closest('.editor');
-  if(te&&rootEd(te)===rootEd(BD.ed)&&!BD.w.contains(te)&&!(isCols(BD.w.dataset.type)&&(te.dataset.owner==='col'||te.dataset.owner==='kid')))BD.t=te;
+  if(te&&rootEd(te)===rootEd(BD.ed)&&!ws.some(x=>x.contains(te))&&!(ws.some(x=>isCols(x.dataset.type))&&(te.dataset.owner==='col'||te.dataset.owner==='kid')))BD.t=te;
   const T=BD.t,tb=under&&under.closest('.blk');
   BD.side=null;
-  if(tb&&tb!==BD.w&&!BD.w.contains(tb)&&!isCols(tb.dataset.type)&&!isCols(BD.w.dataset.type)){
+  if(!BD.ms&&tb&&tb!==BD.w&&!BD.w.contains(tb)&&!isCols(tb.dataset.type)&&!isCols(BD.w.dataset.type)){
     const e2=tb.parentElement.closest('.editor');
     if(e2&&rootEd(e2)===rootEd(BD.ed)){
       const r=tb.getBoundingClientRect(),dir=e.clientX>=r.left&&e.clientX<=r.left+32*Z?'l':e.clientX<=r.right&&e.clientX>=r.right-32*Z?'r':null;
@@ -8725,7 +8728,7 @@ function bdUpdate(cx,cy){
     Object.assign(BD.line.style,{top:r.top/Z+'px',height:r.height/Z+'px',left:((BD.side.dir==='l'?r.left:r.right)/Z-2)+'px',width:'3px'});
     return;
   }
-  const others=[...T.children].filter(b=>b.classList.contains('blk')&&b!==BD.w);
+  const others=[...T.children].filter(b=>b.classList.contains('blk')&&!ws.includes(b));
   let idx=others.findIndex(b=>{const r=b.getBoundingClientRect();return e.clientY<r.top+r.height/2});
   if(idx<0)idx=others.length;
   BD.idx=idx;
@@ -8736,7 +8739,7 @@ function bdUpdate(cx,cy){
 function bdEnd(e,cancel){
   if(!BD||e.pointerId!==BD.pid)return;
   const d=BD;BD=null;if(d.raf)cancelAnimationFrame(d.raf);if(!d.on)return;
-  d.line.remove();d.w.classList.remove('bdrag');document.body.classList.remove('bdragging');
+  d.line.remove();(d.ws||[d.w]).forEach(x=>x.classList.remove('bdrag'));document.body.classList.remove('bdragging');
   bdSkip=true;setTimeout(()=>{bdSkip=false},0);
   if(cancel)return;
   if(d.side){
@@ -8756,10 +8759,13 @@ function bdEnd(e,cancel){
   }
   const L=edList(d.ed),L2=edList(d.t);if(!L||!L2)return;
   const i=L.findIndex(b=>b.id===d.id);if(i<0)return;
-  const [b]=L.splice(i,1);
-  L2.splice(Math.min(d.idx,L2.length),0,b);
+  let mv=null;
+  if(d.ms){mv=L.filter(x=>d.ms.includes(x.id));if(mv.length<2)mv=null}
+  if(mv){const gone=new Set(mv.map(x=>x.id));for(let k=L.length-1;k>=0;k--)if(gone.has(L[k].id))L.splice(k,1);L2.splice(Math.min(d.idx,L2.length),0,...mv)}
+  else{const [b]=L.splice(i,1);L2.splice(Math.min(d.idx,L2.length),0,b)}
   if(!L.length&&L!==L2){if(d.ed.dataset.owner==='col')dropCol(d.ed,L);else if(d.ed.dataset.owner!=='kid')L.push(newBlock())}
   renderEditor(rootEd(d.ed));
+  if(mv&&d.t&&d.t.isConnected){try{bsSet(d.t,d.ms)}catch(x){}}
 }
 document.addEventListener('pointerup',e=>bdEnd(e,false));
 document.addEventListener('pointercancel',e=>bdEnd(e,true));
