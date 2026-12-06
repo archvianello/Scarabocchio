@@ -655,6 +655,7 @@ a.sbhome{text-decoration:none}
   .app[data-sbm="open"] .sbscrim{display:block;position:fixed;inset:0;z-index:54;background:rgba(0,0,0,.4)}
   .sbresize{display:none}
   .pop{z-index:57}
+  .cal,#calview .cwk{min-width:0!important}
   .main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 }
 @media (prefers-reduced-motion:reduce){#sidebar{transition:none}}
@@ -1604,6 +1605,16 @@ body:has(#gs) .pop{z-index:120}
 .rt.on{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .rext{margin:8px 0 2px;padding:4px;border-radius:var(--radius);background:var(--hover)}.rext .it{width:100%}.rdv{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;gap:8px}.rdv input{width:96px;text-align:right;padding:5px 8px;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);font:inherit;color:var(--fg)}
 .rnote{font-size:calc(var(--fs)*.9);color:var(--muted);padding:8px 0 2px}
+
+/* mobile: maniglia ⋮⋮ dei blocchi sempre raggiungibile (si mostra sul blocco toccato): trascina per spostare, tocco per le opzioni */
+@media (max-width:600px){
+  .app:not(.locked) .editor .bh,.app:not(.locked) .ccol .bh,.app:not(.locked) .tg-kids .blk .bh,.app:not(.locked) .blk.callout .cbody .bh{display:flex;left:-30px;gap:0}
+  .app:not(.locked) .editor .bh [data-ed="add"]{display:none}
+  .app:not(.locked) .editor .bh button{width:30px;height:32px}
+  .app:not(.locked) .editor .blk.hot>.bh{opacity:1}
+  .main{padding-left:max(34px,env(safe-area-inset-left,0px))}
+  #panel,#panel[data-mode="center"],#panel[data-mode="full"]{padding-left:34px;--ppl:34px}
+}
 </style>
 
 <div class="app" id="app" data-sb="open">
@@ -10442,7 +10453,7 @@ function renderCalPage(){
   const old=h.querySelector('.cws'),sc=old?old.scrollTop:null;
   const v=P.view,my=P.events.map(calEff).filter(e=>!(e.db?P.hide.includes(e.sid||e.db):P.hide.includes('_own'))),lk=new Set(P.events.map(calEff).filter(e=>e.row).map(e=>e.sid+'|'+e.row)),dbEv=calDbEvents().filter(x=>!lk.has(x.sid+'|'+x.r.id)&&!P.hide.includes(x.sid)),myD=calSeg(my);
   const dayN=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
-  const evH=x=>`<div class="ev${x.i>0?' evcont':''}" data-home="open" data-db="${x.db.id}" data-sid="${esc(x.sid)}" data-hrow="${x.r.id}" data-day="${x.d}" data-multi="${x.multi?1:0}" style="--cc:var(--h-${x.col})" title="${esc(x.sn||'')}">${esc(x.t)||'<span class="ph">Senza titolo</span>'}</div>`;
+  const evH=x=>`<div class="ev${x.i>0?' evcont':''}${dn(x.d)<t?' past':''}" data-home="open" data-db="${x.db.id}" data-sid="${esc(x.sid)}" data-hrow="${x.r.id}" data-day="${x.d}" data-multi="${x.multi?1:0}" style="--cc:var(--h-${x.col})" title="${esc(x.sn||'')}">${esc(x.t)||'<span class="ph">Senza titolo</span>'}</div>`;
   const arrow=n=>`<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-arrow-${n}-basic"/></svg>`;
   const ref=v==='month'?CALS.d:CALS.d;
   const title=dLab(ref,{month:'long',year:'numeric'});
@@ -10452,7 +10463,7 @@ function renderCalPage(){
     const first=Math.round(Date.UTC(y,m,1)/864e5),dim=Math.round(Date.UTC(y,m+1,1)/864e5)-first,start=first-wd(first),weeks=Math.ceil((wd(first)+dim)/7);
     let g='';
     for(let i=0;i<weeks*7;i++){const n=start+i,k=fromDn(n),inM=n>=first&&n<first+dim;
-      const mine=myD.filter(e=>e.d===k).sort((a,b)=>a.s-b.s).map(e=>`<div class="ev" data-cal="ev" data-id="${esc(e.id)}" style="--cc:var(--h-${e.col})">${calTm(e.s)} ${esc(e.t)||'<span class="ph">Senza titolo</span>'}</div>`).join('');
+      const mine=myD.filter(e=>e.d===k).sort((a,b)=>a.s-b.s).map(e=>`<div class="ev${n<t||(n===t&&e.e<=calNow().m)?' past':''}" data-cal="ev" data-id="${esc(e.id)}" style="--cc:var(--h-${e.col})">${calTm(e.s)} ${esc(e.t)||'<span class="ph">Senza titolo</span>'}</div>`).join('');
       g+=`<div class="day${inM?'':' out'}${n===t?' today':''}" data-d="${k}"><div class="dh"><b data-cal="goday" data-n="${n}">${new Date(n*864e5).getUTCDate()}</b></div>${dbEv.filter(x=>x.d===k).map(evH).join('')}${mine}</div>`}
     body=`<div class="tscroll"><div class="cal">${dayN.map(x=>`<div class="wh">${x}</div>`).join('')}${g}</div></div>`;
   }else{
@@ -10462,7 +10473,7 @@ function renderCalPage(){
     const cols=days.map(n=>{
       const k=fromDn(n),L=calLanes(myD.filter(e=>e.d===k));
       const evs=L.map(e=>{const short=e.e-e.s<=45;
-        return `<button type="button" class="cev${short?' cs':''}" data-cal="ev" data-seg="${e.seg||''}" data-id="${esc(e.id)}" style="--cc:var(--h-${e.col});top:calc(var(--hh) * ${e.s/60});height:calc(var(--hh) * ${(e.e-e.s)/60} - 2px);left:calc(${e.l} * 100% / ${e.n} + 2px);width:calc(100% / ${e.n} - 6px)"><b>${esc(e.t)||'Senza titolo'}</b><small>${calTm(e.s)}–${calTm(e.e)}</small><span class="cevh" data-h="t" aria-hidden="true"></span><span class="cevh" data-h="b" aria-hidden="true"></span></button>`}).join('');
+        return `<button type="button" class="cev${short?' cs':''}${n<t||(n===t&&e.e<=nm)?' past':''}" data-cal="ev" data-seg="${e.seg||''}" data-id="${esc(e.id)}" style="--cc:var(--h-${e.col});top:calc(var(--hh) * ${e.s/60});height:calc(var(--hh) * ${(e.e-e.s)/60} - 2px);left:calc(${e.l} * 100% / ${e.n} + 2px);width:calc(100% / ${e.n} - 6px)"><b>${esc(e.t)||'Senza titolo'}</b><small>${calTm(e.s)}–${calTm(e.e)}</small><span class="cevh" data-h="t" aria-hidden="true"></span><span class="cevh" data-h="b" aria-hidden="true"></span></button>`}).join('');
       return `<div class="cdc${n===t?' today':''}" data-cal="col" data-d="${k}">${evs}${n===t?`<div class="cnow" style="top:calc(var(--hh) * ${nm/60})"></div>`:''}</div>`}).join('');
     const hd=days.map(n=>`<div class="cdh${n===t?' today':''}"><span>${dayN[wd(n)]}</span><b data-cal="goday" data-n="${n}">${new Date(n*864e5).getUTCDate()}</b></div>`).join('');
     const adBars=(()=>{
@@ -10485,7 +10496,7 @@ function renderCalPage(){
       return {segs,L:Math.max(1,lanes.length)};
     })();
     const ad=days.map((n,i)=>`<div class="cda" data-d="${fromDn(n)}" style="grid-column:${i+2};grid-row:1 / span ${adBars.L}"></div>`).join('')
-      +adBars.segs.map(sg=>`<div class="ev evbar${sg.open?' evcont':''}${sg.next?' evnext':''}" data-home="open" data-db="${sg.x.db.id}" data-sid="${esc(sg.x.sid)}" data-hrow="${sg.x.r.id}" data-multi="${sg.multi?1:0}" style="--cc:var(--h-${sg.x.col});grid-column:${sg.c0+2} / span ${sg.len};grid-row:${sg.l+1}" title="${esc(sg.x.sn||'')}">${sg.open?'':'<i class="evh" data-h="l"></i>'}${esc(sg.x.t)||'<span class="ph">Senza titolo</span>'}${sg.next?'':'<i class="evh" data-h="r"></i>'}</div>`).join('');
+      +adBars.segs.map(sg=>`<div class="ev evbar${sg.open?' evcont':''}${sg.next?' evnext':''}${days[sg.c0+sg.len-1]<t?' past':''}" data-home="open" data-db="${sg.x.db.id}" data-sid="${esc(sg.x.sid)}" data-hrow="${sg.x.r.id}" data-multi="${sg.multi?1:0}" style="--cc:var(--h-${sg.x.col});grid-column:${sg.c0+2} / span ${sg.len};grid-row:${sg.l+1}" title="${esc(sg.x.sn||'')}">${sg.open?'':'<i class="evh" data-h="l"></i>'}${esc(sg.x.t)||'<span class="ph">Senza titolo</span>'}${sg.next?'':'<i class="evh" data-h="r"></i>'}</div>`).join('');
     const tz=calTzShort(),tzx=calTzXs();
     const xh=z=>Array.from({length:23},(_,i)=>{const w=msToWall(z,wallToMs(calTz(),days[0],(i+1)*60));return `<span class="chl" style="top:calc(var(--hh) * ${i+1})">${calTm(w.m)}</span>`}).join('');
     const tzHead=`<div class="cgtzs"><button type="button" class="cgadd" data-cal="tzadd" title="Aggiungi un fuso orario" aria-label="Aggiungi un fuso orario">+</button>${tzx.map(z=>`<button type="button" class="cgtz" data-cal="tzx" data-z="${esc(z)}" title="${esc(z)}" aria-label="Fuso orario: ${esc(z)}">${calTzX(z)}</button>`).join('')}<button type="button" class="cgtz" data-cal="tz" title="Cambia fuso orario" aria-label="Fuso orario: ${esc(tz)}">${esc(tz)}</button></div>`;
@@ -14045,7 +14056,7 @@ select:not([multiple]):not([size])[aria-expanded="true"]{background-image:url("d
 #calview .ccr{display:flex;align-items:center;gap:6px}
 #calview .ccr select{min-width:120px}
 #calview .ccr .tb{white-space:nowrap}
-#calview .ev{background:color-mix(in srgb,var(--cc,var(--accent)) 16%,var(--bg));border:1px solid color-mix(in srgb,var(--cc,var(--accent)) 30%,var(--line));border-left:3px solid var(--cc,var(--accent))}
+#calview .ev{background:color-mix(in srgb,var(--cc,var(--accent)) 16%,var(--bg));border:1px solid color-mix(in srgb,var(--cc,var(--accent)) 30%,var(--line))}
 #calview .ev:hover{background:color-mix(in srgb,var(--cc,var(--accent)) 26%,var(--bg))}
 #calview .cws{position:relative;overflow:auto;height:max(420px,calc(100vh - 250px));border:1px solid var(--line);border-radius:var(--radius);background:var(--bg)}
 #calview .cwk{--hh:56px;min-width:640px}
@@ -14066,7 +14077,8 @@ select:not([multiple]):not([size])[aria-expanded="true"]{background-image:url("d
 #calview .cdc.today{background-color:color-mix(in srgb,var(--accent) 4%,var(--bg))}
 #calview .cnow{position:absolute;left:0;right:0;height:2px;background:var(--accent);z-index:2;pointer-events:none}
 #calview .cev{position:absolute;box-sizing:border-box;overflow:hidden;text-align:left;display:flex;flex-direction:column;gap:1px;padding:4px 8px;cursor:pointer;font:inherit;color:var(--fg);
-  background:color-mix(in srgb,var(--cc) 18%,var(--bg));border:0;border-left:3px solid var(--cc);border-radius:calc(var(--radius)*.7)}
+  background:color-mix(in srgb,var(--cc) 18%,var(--bg));border:1px solid color-mix(in srgb,var(--cc) 30%,var(--line));border-radius:calc(var(--radius)*.7)}
+#calview .ev.past.ev,#calview .cev.past{opacity:.5}
 #calview .cev:hover{background:color-mix(in srgb,var(--cc) 28%,var(--bg))}
 #calview .cev b{font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #calview .cev small{color:var(--muted);font-size:11.5px;white-space:nowrap}
