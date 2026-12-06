@@ -7632,7 +7632,7 @@ function mountDbs(root){
 
 /* ---------- Menzioni con @: pagine, persone, date con promemoria ----------
    Nel testo del blocco ogni menzione occupa un solo carattere segnaposto (U+FFFC); le sue informazioni stanno in b.mn, nello stesso ordine. */
-const MN='￼';
+const MN='\uFFFC';
 const MN_WD=['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'];
 const mnNorm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 function mnDateLabel(m){
@@ -7670,13 +7670,37 @@ function blkInner(b){
 function bTxt(b){
   const t=String(b&&b.text||'');if(t.indexOf(MN)<0)return t;
   let i=0;const mn=(b&&b.mn)||[];
-  return t.replace(/￼/g,()=>{const m=mn[i++];return m?'@'+mnLabel(m):''});
+  return t.replace(/\uFFFC/g,()=>{const m=mn[i++];return m?'@'+mnLabel(m):''});
 }
 function mnSync(el,b){
   const L=[...el.querySelectorAll('.mn')].map(c=>{try{return JSON.parse(c.dataset.m)}catch(e){return null}}).filter(Boolean);
   if(L.length)b.mn=L;else delete b.mn;
 }
-const mnCount=t=>(String(t).match(/￼/g)||[]).length;
+/* ripara i segnaposto rimasti come testo (Android li mostra come «OBJ»): li trasforma di nuovo in chip dal modello, o li toglie */
+function mnRepair(root){
+  (root||document).querySelectorAll('.blk-t').forEach(el=>{
+    if(el===document.activeElement)return;
+    const raw=el.textContent.split('\uFFFC').length-1;
+    if(raw===el.querySelectorAll('.mn').length)return;
+    const b=curBlock(el),mn=b&&Array.isArray(b.mn)?b.mn:[];
+    const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),list=[];let k=0,n;
+    while((n=w.nextNode())){const c=n.nodeValue.split('\uFFFC').length-1;if(!c)continue;
+      list.push({n,from:k,inChip:!!(n.parentNode.closest&&n.parentNode.closest('.mn'))});k+=c}
+    list.forEach(({n,from,inChip})=>{
+      if(inChip)return;
+      const parts=n.nodeValue.split('\uFFFC'),fr=document.createDocumentFragment();
+      parts.forEach((t,j)=>{
+        if(t)fr.appendChild(document.createTextNode(t));
+        if(j<parts.length-1){const m=mn[from+j];if(m){const tp=document.createElement('template');tp.innerHTML=mnHTML(m);if(tp.content.firstChild)fr.appendChild(tp.content.firstChild)}}
+      });
+      n.parentNode.replaceChild(fr,n);
+    });
+  });
+}
+(function(){let t=0;const go=()=>{try{mnRepair(document)}catch(e){}
+  new MutationObserver(()=>{clearTimeout(t);t=setTimeout(()=>{try{mnRepair(document)}catch(e){}},200)}).observe(document.body,{childList:true,subtree:true,characterData:true})};
+  if(document.body)go();else addEventListener('DOMContentLoaded',go)})();
+const mnCount=t=>(String(t).match(/\uFFFC/g)||[]).length;
 function mnInsert(ed,id,start,end,m){
   const L=edList(ed),b=L&&L.find(x=>x.id===id);if(!b)return -1;
   const idx=mnCount(b.text.slice(0,start));
@@ -7755,7 +7779,7 @@ function drawAt(){
 }
 function atCheck(el,b,ed){
   if(lockedAt(el)){closeAt();return}
-  const off=caretOffset(el),m=b.text.slice(0,off).match(/(?:^|\s)@([^@\n￼]{0,32})$/);
+  const off=caretOffset(el),m=b.text.slice(0,off).match(/(?:^|\s)@([^@\n\uFFFC]{0,32})$/);
   if(!m){closeAt();return}
   const q=m[1];
   if(!atm||atm.id!==b.id||atm.ed!==ed)atm={ed,id:b.id,i:0,query:''};
