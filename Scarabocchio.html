@@ -1821,12 +1821,13 @@ html:has(#mailview:not([hidden])){scrollbar-gutter:stable}
 .mcmp .mdact .mprim:hover{filter:brightness(.93);background:var(--btn,var(--accent))}
 /* filtri e viste */
 .mailside .csrw .msr{padding-right:34px}
-#mailview .mtools .tbi[aria-pressed="true"]{color:var(--accent)}
+#mailview .mtools .tbi[aria-pressed="true"],#mailview .mtools .tbi.has{color:var(--accent)}
 #mailview .matt{display:inline-flex;flex:none;color:var(--muted)}
 #mailview .matt .ic{width:14px;height:14px}
 .matl{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;margin:0 0 18px;border:1px solid var(--line);border-radius:var(--radius);color:var(--muted)}
 .matl .ic{width:15px;height:15px}
 #mailview .mflt{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+#mailview .mflt{align-items:center}
 .mfc{display:inline-flex;align-items:center;gap:5px;padding:2px 6px 2px 10px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--fg);font:inherit;font-size:12.5px;cursor:pointer}
 .mfc .ic{width:12px;height:12px;color:var(--muted)}
 .mfc:hover{background:var(--hover)}
@@ -1913,6 +1914,9 @@ html:has(#mailview:not([hidden])){scrollbar-gutter:stable}
 .mvp .mvd .mvg{display:inline-flex;color:var(--muted);cursor:grab;opacity:.7}
 .mvp .mvd .mvg .ic{width:14px;height:14px}
 .mvp .mvd .mve{margin-left:auto}
+.mvp .fsr.drg{opacity:.4}
+.mvp .mvr.fadd2,.mvp .mvr.fadd2>.ic{color:var(--muted)}
+.mvp .mvr.danger,.mvp .mvr.danger>.ic{color:var(--danger)}
 .mvp .mvd .mvdel{margin-left:auto;display:none}
 .mvp .mvd:hover .mvdel{display:inline-flex}
 .mvp .mvd .mvdel+.mve{margin-left:0}
@@ -3073,7 +3077,7 @@ function fixMailPg(o){
    if(!c.vc||typeof c.vc!=='object'||Array.isArray(c.vc))c.vc={};
    Object.keys(c.vc).forEach(k=>{const v=c.vc[k];if(!v||typeof v!=='object'||Array.isArray(v)){delete c.vc[k];return}
      v.filters=(Array.isArray(v.filters)?v.filters:[]).filter(f=>f&&typeof f.p==='string').slice(0,20).map(f=>({p:f.p.slice(0,40),op:typeof f.op==='string'?f.op.slice(0,12):'',v:typeof f.v==='string'?f.v.slice(0,200):'',vals:S(f.vals,30,60)}));
-     v.group=typeof v.group==='string'?v.group.slice(0,44):'date';v.gord=S(v.gord,200,100);v.ghid=S(v.ghid,200,100);v.order=S(v.order,40,40);v.hid=S(v.hid,40,40)});}
+     v.group=typeof v.group==='string'?v.group.slice(0,44):'date';v.gord=S(v.gord,200,100);v.ghid=S(v.ghid,200,100);v.order=S(v.order,40,40);v.hid=S(v.hid,40,40);v.sorts=(Array.isArray(v.sorts)?v.sorts:[]).filter(x=>x&&typeof x.prop==='string').slice(0,10).map(x=>({prop:x.prop.slice(0,40),dir:x.dir==='desc'?'desc':'asc'}))});}
   c.snips=(Array.isArray(c.snips)?c.snips:[]).filter(x=>x&&typeof x.id==='string'&&typeof x.text==='string').slice(0,50).map(x=>({id:x.id.slice(0,40),name:String(x.name||'Snippet').slice(0,60),text:x.text.slice(0,5000),sc:String(x.sc||'').replace(/[^\p{L}\p{N}_-]/gu,'').slice(0,30),ic:ICONS[x.ic]?x.ic:'',icc:iconColor(x.icc)}));
    c.openIn=['side','center','full'].includes(c.openIn)?c.openIn:'center';
    {const A=Array.isArray(c.accts)?c.accts:[];c.accts=A.filter(a=>a&&typeof a==='object'&&typeof a.id==='string'&&a.id&&a.id!=='main').slice(0,10).map(a=>({id:a.id.slice(0,40),name:String(a.name||'').slice(0,40),email:String(a.email||'').slice(0,120),col:ICOL_SLOTS.includes(a.col)?a.col:'blue'}));const ids=new Set(c.accts.map(a=>a.id));c.mails.forEach(m=>{if(!m.ac||!ids.has(m.ac))delete m.ac})}
@@ -13312,7 +13316,8 @@ function mailList(P){
   if(q)a=P.mails.filter(m=>m.box!=='trash'&&(m.from+' '+m.subj+' '+m.snip).toLowerCase().includes(q));
   if(mailFltOn(MS.flt))a=a.filter(m=>mailFltMatch(m,MS.flt));
   if(!q)a=a.filter(m=>mailCfgMatch(m,P,P.folder));
-  return a.sort((x,y)=>y.ts-x.ts);
+  const c0=q?null:P.vc&&P.vc[P.folder],cmp=c0?mailSortFn(P,c0.sorts):null;
+  return a.sort((x,y)=>(cmp&&cmp(x,y))||y.ts-x.ts);
 }
 function mailCount(P,k){
   if(typeof k==='string'&&k.startsWith('v:'))return P.mails.filter(m=>mailIn(m,k,P)&&!m.read).length;
@@ -13820,8 +13825,9 @@ function mailCfg(P,k){
   if(!P.vc||typeof P.vc!=='object')P.vc={};
   const all=mProps(P).map(p=>p.id);
   let c=P.vc[k];
-  if(!c)c=P.vc[k]={filters:[],group:'date',gord:[],ghid:[],order:all.slice(),hid:MHID.slice(),pvis:2};
-  ['filters','gord','ghid','order','hid'].forEach(x=>{if(!Array.isArray(c[x]))c[x]=[]});
+  if(!c)c=P.vc[k]={filters:[],sorts:[],group:'date',gord:[],ghid:[],order:all.slice(),hid:MHID.slice(),pvis:2};
+  ['filters','gord','ghid','order','hid','sorts'].forEach(x=>{if(!Array.isArray(c[x]))c[x]=[]});
+  c.sorts=c.sorts.filter((x,i,a)=>x&&typeof x.prop==='string'&&all.includes(x.prop)&&a.findIndex(y=>y&&y.prop===x.prop)===i);c.sorts.forEach(x=>{if(x.dir!=='desc')x.dir='asc'});
   if(typeof c.group!=='string')c.group='date';
   c.order=c.order.filter(x=>all.includes(x));all.forEach(x=>{if(!c.order.includes(x))c.order.push(x)});
   if(c.pvis!==2){if(!c.hid.includes('prio'))c.hid.push('prio');c.pvis=2}
@@ -13878,6 +13884,39 @@ function mailFltSum(P,f){
   if(p.type==='checkbox')return op;
   return f.op==='empty'||f.op==='nempty'?op:op+' «'+(f.v||'')+'»';
 }
+/* ---- ordinamento (stesso modello dei database: cfg.sorts=[{prop,dir}], il primo criterio vince) ---- */
+const mSortText=p=>['text','person','url'].includes(p.type);
+const mSortLbl=(p,d)=>mSortText(p)?(d==='desc'?'Ordina Z → A':'Ordina A → Z'):(d==='desc'?'Ordina decrescente':'Ordina crescente');
+function mSortVal(m,p,P){
+  const v=mVal(m,p.id),str=x=>String(x==null?'':x).trim().toLowerCase(),ix=(a,k)=>{const i=a.findIndex(x=>x[0]===k);return i<0?null:i};
+  if(p.id==='date')return m.ts;
+  if(p.id==='att'||p.type==='checkbox')return v?1:0;
+  if(p.id==='acct')return str(mAcName(mAcOf(P,v)));
+  if(p.id==='body')return str(v).replace(/\s+/g,' ').slice(0,200);
+  if(p.id==='prio')return v?ix(MPR,v):null;
+  if(p.id==='cat')return v?ix(MCAT,v):null;
+  if(p.id==='labels'){const ks=Object.keys(MAIL_LABELS),n=[].concat(v||[]).map(k=>ks.indexOf(k)).filter(i=>i>=0);return n.length?Math.min(...n):null}
+  if(p.type==='number')return v===''||v==null||isNaN(+v)?null:+v;
+  if(p.type==='select'||p.type==='status'||p.type==='multi'){const o=mOpts(P,p).map(x=>x[0]),n=[].concat(v==null?[]:v).map(x=>o.indexOf(String(x))).filter(i=>i>=0);return n.length?Math.min(...n):null}
+  return str(Array.isArray(v)?v.join(' '):v);
+}
+/* comparatore per i criteri della vista; i valori vuoti vanno sempre in fondo */
+function mailSortFn(P,sorts){
+  const S=(Array.isArray(sorts)?sorts:[]).map(x=>({p:x&&mProp(P,x.prop),d:x&&x.dir==='desc'?-1:1})).filter(x=>x.p);
+  if(!S.length)return null;
+  const col=new Intl.Collator('it',{numeric:true,sensitivity:'base'});
+  return (a,b)=>{
+    for(const x of S){
+      const u=mSortVal(a,x.p,P),w=mSortVal(b,x.p,P),ue=u==null||u==='',we=w==null||w==='';
+      if(ue||we){if(ue&&we)continue;return ue?1:-1}
+      const r=typeof u==='number'&&typeof w==='number'?u-w:col.compare(String(u),String(w));
+      if(r)return r*x.d;
+    }
+    return 0;
+  };
+}
+/* ordine dei gruppi: segue la data (più recenti prima; più vecchie prima se si ordina per data crescente) */
+const mailGrpBase=(P,c,list)=>{const x=(c.sorts||[])[0],asc=c.group==='date'&&x&&x.prop==='date'&&x.dir==='asc';return (list||P.mails.filter(m=>mailIn(m,P.folder,P))).slice().sort((a,b)=>asc?a.ts-b.ts:b.ts-a.ts)};
 /* ---- raggruppamento ---- */
 const MGB=[['date','Data','calendar','Raggruppa per data'],['fav','Contrassegnate','star','Raggruppa per email contrassegnate'],['imp','Importante','flag','Raggruppa per priorità «Importante»'],['dom','Persona o dominio','user','Raggruppa per persone e aziende'],['prio','Priorità','circle-four-eighths','Raggruppa per la proprietà «Priorità»'],['label','Etichetta','tag','Raggruppa per la proprietà «Etichetta»'],['cat','Categoria','circle-dot','Raggruppa per la proprietà «Categoria»'],['unread','Non letta','mail','Dividi in non lette e lette']];
 const mGbList=P=>MGB.concat(mProps(P).filter(p=>p.custom&&['select','status','person','text'].includes(p.type)).map(p=>['p:'+p.id,p.name,mIc(p),'Raggruppa per la proprietà «'+p.name+'»']));
@@ -13953,14 +13992,19 @@ function mailRow(m,P,cfg){
 function mailBodyRows(list,P,cfg){
   const gk=cfg.group;
   if(!gk||gk==='none')return list.map(m=>mailRow(m,P,cfg)).join('');
-  const defs=mailGroupDefs(P,gk,list,cfg),by={};
+  const defs=mailGroupDefs(P,gk,mailGrpBase(P,cfg,list),cfg),by={};
   list.forEach(m=>{const g=mailGroupOf(m,gk)[0];(by[g]=by[g]||[]).push(m)});
   return defs.filter(g=>by[g[0]]&&!cfg.ghid.includes(g[0])).map(g=>`<div class="mgrp">${g[2]?mchip(g[1],g[2]):esc(g[1])}<small>${by[g[0]].length}</small></div>`+by[g[0]].map(m=>mailRow(m,P,cfg)).join('')).join('');
 }
 function mailFltChips(){
-  const P=mailPg(),c=mailCfg(P,P.folder),F=c.filters.map((f,i)=>[f,i]).filter(x=>mFltActive(x[0]));
-  if(!F.length)return '';
-  return `<div class="mflt">${F.map(([f,i])=>{const s=mailFltSum(P,f),t=esc(mailFltName(P,f))+(s?': '+esc(s):'');return `<button type="button" class="mfc" data-ml="fltrm" data-k="${i}" title="Rimuovi il filtro" aria-label="Rimuovi il filtro: ${t}">${t}${ico('close')}</button>`}).join('')}<button type="button" class="mfc mfx" data-ml="fltclr">Azzera</button></div>`;
+  const P=mailPg(),c=mailCfg(P,P.folder),F=c.filters.map((f,i)=>[f,i]).filter(x=>mFltActive(x[0])),ns=c.sorts.length;
+  if((!F.length&&!ns)||c.fh)return '';
+  let h='';
+  if(ns){const p0=mProp(P,c.sorts[0].prop);h+=`<button type="button" class="fbtn on" data-ml="sortchip" aria-label="Ordinamento" title="Ordinamento">${ico('arrows-swap-vertically')}<span>${ns===1&&p0?esc(p0.name):ns+' ordinamenti'}</span>${ico('chevron-down')}</button>`}
+  h+=F.map(([f,i])=>{const s=mailFltSum(P,f),t=esc(mailFltName(P,f))+(s?': '+esc(s):'');return `<button type="button" class="mfc" data-ml="fltrm" data-k="${i}" title="Rimuovi il filtro" aria-label="Rimuovi il filtro: ${t}">${t}${ico('close')}</button>`}).join('');
+  if(F.length)h+=`<button type="button" class="mfc mfx" data-ml="fltclr">Azzera</button>`;
+  h+=`<button type="button" class="fbtn" data-ml="fltadd" aria-label="Aggiungi filtro" title="Aggiungi filtro">${ico('add')}<span>Filtra</span></button>`;
+  return `<div class="mflt">${h}</div>`;
 }
 /* ---- menu «Modifica vista», filtri, gruppi, proprietà ---- */
 function mailViewPop(anchor,start){
@@ -14011,8 +14055,8 @@ function mailViewPop(anchor,start){
         +MCOL.map(cl=>`<button type="button" class="it" data-p="oc:${cl}"><span class="mc" style="--cc:var(--h-${cl})">${MCN[cl]}</span>${o[2]===cl?CKS:''}</button>`).join('');
     },
     menu(){
-      const c=C(),gk=c.group||'date',g=gk==='none'?'Nessuno':(mGbList(P).find(x=>x[0]===gk)||[0,'Data'])[1],nf=c.filters.filter(mFltActive).length,np=mProps(P).length-c.hid.length,A=mailActs(P);
-      return hd('Modifica vista')+row('groups','Raggruppa',g,'go:grp',1)+row('filtered','Filtra',nf?nf+(nf===1?' filtro':' filtri'):'','go:flt',1)+row('list','Proprietà',np+(np===1?' proprietà':' proprietà'),'go:prp',1)+'<div class="mvsep"></div>'+row('sliders-horizontal','Personalizza azioni al passaggio','','go:acts',1,A.map(id=>(mactInfo(id)||[])[1]).filter(Boolean).join(', ')||'Nessuna');
+      const c=C(),gk=c.group||'date',g=gk==='none'?'Nessuno':(mGbList(P).find(x=>x[0]===gk)||[0,'Data'])[1],nf=c.filters.filter(mFltActive).length,ns=c.sorts.length,np=mProps(P).length-c.hid.length,A=mailActs(P);
+      return hd('Modifica vista')+row('groups','Raggruppa',g,'go:grp',1)+row('filtered','Filtra',nf?nf+(nf===1?' filtro':' filtri'):'','go:flt',1)+row('arrows-swap-vertically','Ordina',ns?ns+(ns===1?' ordinamento':' ordinamenti'):'','go:srt',1)+row('list','Proprietà',np+(np===1?' proprietà':' proprietà'),'go:prp',1)+'<div class="mvsep"></div>'+row('sliders-horizontal','Personalizza azioni al passaggio','','go:acts',1,A.map(id=>(mactInfo(id)||[])[1]).filter(Boolean).join(', ')||'Nessuna');
     },
     flt(){
       const c=C(),q=st.q.trim().toLowerCase(),ap=c.filters.map((f,i)=>[f,i]);
@@ -14033,11 +14077,22 @@ function mailViewPop(anchor,start){
       if(p.type==='checkbox')return top;
       return top+(f.op==='empty'||f.op==='nempty'?'':`<input class="psearch mvq" data-pi="fv" value="${esc(f.v||'')}" placeholder="Valore…" autocomplete="off"><div class="mvs">Separa più valori con «|».</div>`);
     },
+    srt(){
+      const c=C(),used=c.sorts.map(x=>x.prop),av=mProps(P).filter(p=>!used.includes(p.id));
+      if(!c.sorts.length){
+        const q=st.q.trim().toLowerCase(),L=av.filter(p=>!q||p.name.toLowerCase().includes(q)).map(p=>`<button type="button" class="mvr" data-p="spick:${esc(p.id)}">${ico(mIc(p))}<span>${esc(p.name)}</span></button>`).join('')||'<div class="mvs">Nessuna proprietà trovata.</div>';
+        return (nav.length?hd('Ordina',1):'')+sch('Ordina per…','q',st.q)+`<div class="mvl">${L}</div>`;
+      }
+      const chd=ico('chevron-down');
+      const srow=(x,i)=>{const p=mProp(P,x.prop)||mProps(P)[0];
+        return `<div class="frw fsr" draggable="true" data-dk="s" data-i="${i}"><span class="fgrip" aria-hidden="true">${ico('grip-six')}</span><button type="button" class="fsel fsp" data-p="sp" data-i="${i}"><span class="fi">${ico(mIc(p))}</span><span class="ft">${esc(p.name)}</span>${chd}</button><button type="button" class="fsel fsd" data-p="sd" data-i="${i}"><span class="ft">${mSortLbl(p,x.dir)}</span>${chd}</button><button type="button" class="tbi" data-p="sdel" data-i="${i}" aria-label="Rimuovi ordinamento" title="Rimuovi ordinamento">${ico('close')}</button></div>`};
+      return (nav.length?hd('Ordina',1):'')+`<div class="fpb">${c.sorts.map(srow).join('')}<button type="button" class="mvr fadd2" data-p="sadd"${av.length?'':' disabled'}>${ico('add')}<span>Aggiungi ordinamento</span></button></div><div class="mvsep"></div><button type="button" class="mvr danger" data-p="sclr">${ico('delete')}<span>Elimina ordinamento</span></button>`;
+    },
     grp(){
       const c=C(),gk=c.group||'date',cur=gk==='none'?null:(mGbList(P).find(x=>x[0]===gk)||MGB[0]);
       let h=hd('Gruppi',1)+row(cur?cur[2]:'groups','Raggruppa per',cur?cur[1]:'Nessuno','go:gby',1);
       if(!cur)return h+'<div class="mvs">Le email non sono raggruppate.</div>';
-      const base=P.mails.filter(m=>mailIn(m,P.folder,P)).sort((a,b)=>b.ts-a.ts),defs=mailGroupDefs(P,gk,base,c),q=st.q.trim().toLowerCase();
+      const base=mailGrpBase(P,c),defs=mailGroupDefs(P,gk,base,c),q=st.q.trim().toLowerCase();
       const g=(x,i)=>`<div class="mvr mvd${c.ghid.includes(x[0])?' off':''}" draggable="true" data-dk="g" data-i="${esc(x[0])}"><span class="mvg">${ico('grip-six')}</span>${x[2]?mchip(x[1],x[2]):`<span>${esc(x[1])}</span>`}<button type="button" class="mve on" data-p="gh:${esc(x[0])}" aria-label="${c.ghid.includes(x[0])?'Mostra':'Nascondi'}">${ico(c.ghid.includes(x[0])?'view-off':'view')}</button></div>`;
       const vis=defs.filter(x=>!c.ghid.includes(x[0])&&(!q||x[1].toLowerCase().includes(q))),hid=defs.filter(x=>c.ghid.includes(x[0]));
       return h+sch('Cerca '+esc(cur[1].toLowerCase())+'…','q',st.q)+`<div class="mvl"><div class="mvs">Gruppi visibili</div>${vis.map(g).join('')||'<div class="mvs">Nessuno</div>'}<div class="mvs">Gruppi nascosti</div>${hid.map(g).join('')||'<div class="mvs">Nessuno</div>'}</div><div class="mvsep"></div><button type="button" class="mvr" data-p="grm">${ico('delete')}<span>Rimuovi raggruppamento</span></button>`;
@@ -14073,7 +14128,7 @@ function mailViewPop(anchor,start){
     }
   };
   let d=null;
-  const fit=()=>{if(!d)return;const r=d.getBoundingClientRect();if(r.bottom>innerHeight-8)d.style.top=Math.max(8,parseFloat(d.style.top)-(r.bottom-innerHeight+8)/ZF())+'px'};
+  const fit=()=>{if(!d)return;const Z=ZF();d.style.width=Math.min(st.pg==='srt'&&C().sorts.length?420:330,(innerWidth-16)/Z)+'px';let r=d.getBoundingClientRect();if(r.right>innerWidth-8)d.style.left=Math.max(8,innerWidth-r.width-8)/Z+'px';r=d.getBoundingClientRect();if(r.bottom>innerHeight-8)d.style.top=Math.max(8,parseFloat(d.style.top)-(r.bottom-innerHeight+8)/ZF())+'px'};
   const rr=()=>{d.refresh();const i=d.querySelector('[data-pi="'+st.qf+'"]');if(i&&st.qf){i.focus();try{i.setSelectionRange(i.value.length,i.value.length)}catch(e){}}fit()};
   const apply=()=>{save();renderMailPage();rr()};
   const mv=(arr,a,b)=>{const i=arr.indexOf(a),j=arr.indexOf(b);if(i<0||j<0||i===j)return;arr.splice(i,1);arr.splice(arr.indexOf(b)+(i<j?1:0),0,a)};
@@ -14092,7 +14147,7 @@ function mailViewPop(anchor,start){
       if(w==='oplus'){st.add=!st.add;st.qf='onew';rr();return}
       if(w==='go'){st.add=false;nav.push(st.pg);st.pg=x;st.q='';st.q2='';rr();return}
       if(w==='back'){if(st.pg==='fed'){const f=c.filters[st.fi];if(f&&!mFltActive(f))c.filters.splice(st.fi,1);save();renderMailPage()}st.pg=nav.pop()||'menu';st.q='';st.q2='';rr();return}
-      if(w==='fa'){
+      if(w==='fa'){c.fh=false;
         const b=MFBOOL.find(y=>y[0]===x),ex=c.filters.findIndex(f=>f.p===x);
         if(b){if(ex>=0)c.filters.splice(ex,1);else c.filters.push({p:x,op:'',v:'',vals:[]});apply();return}
         const p=mProp(P,x);if(!p)return;
@@ -14104,6 +14159,12 @@ function mailViewPop(anchor,start){
       if(w==='fop'){const f=c.filters[st.fi],p=f&&mProp(P,f.p);if(!p)return;const o=mOps(p),j=o.findIndex(y=>y[0]===f.op);f.op=o[(j+1)%o.length][0];apply();return}
       if(w==='fv'){const f=c.filters[st.fi];if(!f)return;f.vals=f.vals||[];const j=f.vals.indexOf(x);if(j>=0)f.vals.splice(j,1);else f.vals.push(x);apply();return}
       if(w==='fvd'){const f=c.filters[st.fi];if(f){f.v=f.v===x?'':x;apply()}return}
+      if(w==='spick'){if(!mProp(P,x))return;c.sorts.push({prop:x,dir:'asc'});c.fh=false;st.q='';apply();return}
+      if(w==='sclr'){c.sorts=[];save();renderMailPage();closePop();return}
+      if(w==='sdel'){c.sorts.splice(+el.dataset.i,1);if(!c.sorts.length){save();renderMailPage();closePop();return}apply();return}
+      if(w==='sadd'){const u=c.sorts.map(y=>y.prop);fMenu(el,mProps(P).filter(p=>!u.includes(p.id)).map(p=>({ic:ico(mIc(p)),l:p.name,v:p.id})),it=>{c.sorts.push({prop:it.v,dir:'asc'});c.fh=false;apply()});return}
+      if(w==='sp'){const k=+el.dataset.i,y0=c.sorts[k];if(!y0)return;const u=c.sorts.filter((_,j)=>j!==k).map(y=>y.prop);fMenu(el,mProps(P).filter(p=>!u.includes(p.id)).map(p=>({ic:ico(mIc(p)),l:p.name,v:p.id,on:p.id===y0.prop})),it=>{y0.prop=it.v;apply()});return}
+      if(w==='sd'){const k=+el.dataset.i,y0=c.sorts[k];if(!y0)return;const p=mProp(P,y0.prop)||mProps(P)[0];fMenu(el,['asc','desc'].map(d2=>({l:mSortLbl(p,d2),v:d2,on:d2===y0.dir})),it=>{y0.dir=it.v;apply()});return}
       if(w==='gset'){c.group=x;c.gord=[];c.ghid=[];save();renderMailPage();st.pg=nav.pop()||'grp';rr();return}
       if(w==='gh'){const j=c.ghid.indexOf(x);if(j>=0)c.ghid.splice(j,1);else c.ghid.push(x);apply();return}
       if(w==='grm'){c.group='none';c.gord=[];c.ghid=[];apply();return}
@@ -14132,18 +14193,19 @@ function mailViewPop(anchor,start){
     });
     let drag=null;
     d.addEventListener('dragstart',e=>{const r=e.target.closest&&e.target.closest('[data-dk]');if(!r)return;drag={k:r.dataset.dk,i:r.dataset.i};e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',drag.i)}catch(_){}r.classList.add('drg')});
-    d.addEventListener('dragover',e=>{const r=e.target.closest&&e.target.closest('[data-dk]');if(drag&&r&&r.dataset.dk===drag.k){e.preventDefault();d.querySelectorAll('.drop').forEach(y=>y.classList.remove('drop'));r.classList.add('drop')}});
-    d.addEventListener('dragend',()=>{drag=null;d.querySelectorAll('.drg,.drop').forEach(y=>y.classList.remove('drg','drop'))});
+    d.addEventListener('dragover',e=>{const r=e.target.closest&&e.target.closest('[data-dk]');if(drag&&r&&r.dataset.dk===drag.k){e.preventDefault();d.querySelectorAll('.drop,.fdb,.fda').forEach(y=>y.classList.remove('drop','fdb','fda'));if(drag.k==='s'){const b=r.getBoundingClientRect();r.classList.add(e.clientY<b.top+b.height/2?'fdb':'fda')}else r.classList.add('drop')}});
+    d.addEventListener('dragend',()=>{drag=null;d.querySelectorAll('.drg,.drop,.fdb,.fda').forEach(y=>y.classList.remove('drg','drop','fdb','fda'))});
     d.addEventListener('drop',e=>{
       const r=e.target.closest&&e.target.closest('[data-dk]');if(!drag||!r||r.dataset.dk!==drag.k)return;e.preventDefault();
       const c=C();
       if(drag.k==='p')mv(c.order,drag.i,r.dataset.i);
       else if(drag.k==='ac'){const A=mailActs(P);mv(A,drag.i,r.dataset.i);P.acts=A}
-      else{const base=P.mails.filter(m=>mailIn(m,P.folder,P)).sort((a,b)=>b.ts-a.ts),ids=mailGroupDefs(P,c.group,base,c).map(x=>x[0]);mv(ids,drag.i,r.dataset.i);c.gord=ids}
+      else if(drag.k==='s'){const f0=+drag.i,t0=+r.dataset.i,after=r.classList.contains('fda');if(f0!==t0){const [mm]=c.sorts.splice(f0,1);let t=t0>f0?t0-1:t0;if(after)t++;c.sorts.splice(t,0,mm)}}
+      else{const base=mailGrpBase(P,c),ids=mailGroupDefs(P,c.group,base,c).map(x=>x[0]);mv(ids,drag.i,r.dataset.i);c.gord=ids}
       drag=null;apply();
     });
     fit();
-    if(start==='flt'&&!matchMedia('(hover:none)').matches){const q=d.querySelector('.mvq');if(q)q.focus()}
+    if((start==='flt'||start==='srt')&&!matchMedia('(hover:none)').matches){const q=d.querySelector('.mvq');if(q)q.focus()}
   }
 }
 /* ---- modifica di una cella (priorità, categoria, etichette, proprietà aggiunte) ---- */
@@ -14493,7 +14555,8 @@ function renderMailPage(){
   if(!list.length||!body)body=`<div class="mempty">${ico(q?'search':cur[2])}<b>${(q||fa)?'Nessun risultato':'Nessuna email'}</b><span>${q?'Prova con un’altra ricerca.':fa?'Prova a cambiare o azzerare i filtri.':'Non ci sono messaggi in questa vista.'}</span></div>`;
   h.innerHTML=head+`<div class="mbar"><div class="mfold">${q?ico('search'):mfIco(cur)}<span>${q?'Risultati per «'+esc(q)+'»':esc(cur[1])}</span>${n&&!q?`<small>${n}</small>`:''}</div>
     <div class="mtools">${mailEmptyBtn(P,list)}<button type="button" class="mauto" data-ml="autolabel" title="Crea un’etichetta automatica" aria-label="Crea un’etichetta automatica">${ico('magic-wand')}<span class="mautot">Etichetta auto</span></button>
-    <button type="button" class="tbi" data-ml="filter" aria-pressed="${fa}" aria-label="Filtra" title="Filtra">${ico('filtered')}</button>
+    <button type="button" class="tbi${fa?' has':''}" data-ml="filter" aria-label="Filtra" title="${(fa||cfg.sorts.length)?(cfg.fh?'Mostra filtri e ordinamento':'Nascondi filtri e ordinamento'):'Filtra'}">${ico('filtered')}</button>
+    <button type="button" class="tbi${cfg.sorts.length?' has':''}" data-ml="sort" aria-label="Ordina" title="Ordina">${ico('arrows-swap-vertically')}</button>
     <button type="button" class="tbi" data-ml="viewmenu" aria-label="Modifica vista" title="Modifica vista">${ico('sliders-horizontal')}</button>
     <button type="button" class="tbi" data-ml="refresh" aria-label="Aggiorna" title="Aggiorna">${ico('refresh')}</button></div></div>`+mailNote(P,q)+mailFltChips()+`<div class="mlist" role="list">${body}</div>`;
 }
@@ -14527,7 +14590,9 @@ document.addEventListener('click',e=>{
   const a=el.dataset.ml,P=mailPg(),m=el.dataset.id?P.mails.find(x=>x.id===el.dataset.id):null;
   const upd=()=>{save();mailRefresh()};
   if(MS.cmp&&(a==='folder'||a==='open'))mailCmpClose();
-  if(a==='filter'){mailViewPop(el,'flt');return}
+  if(a==='filter'){const c=mailCfg(P,P.folder);if(c.filters.some(mFltActive)||c.sorts.length){c.fh=!c.fh;save();renderMailPage();return}mailViewPop(el,'flt');return}
+  if(a==='sort'||a==='sortchip'){mailViewPop(el,'srt');return}
+  if(a==='fltadd'){mailViewPop(el,'flt');return}
   if(a==='viewmenu'){mailViewPop(el,'menu');return}
   if(a==='viewnew'){mailNewViewPop(el);return}
   if(a==='viewedit'){mailViewEditPop(el,el.dataset.k);return}
