@@ -64,7 +64,7 @@
 /* Layout: intestazione + schede delle viste + barra strumenti + area dati (tabella, board, lista, galleria) + pannello laterale per la riga aperta */
 :root{
   --bg:#ffffff; --surface:#fbfbfa; --fg:#37352f; --muted:#787774; --line:#e9e9e7; --hover:#f1f1ef;
-  --accent:#2383e2; --accent-fg:#ffffff; --second:#d44c47; --second-fg:#ffffff; --danger:#d44c47; --shadow:0 8px 28px rgba(15,15,15,.16);
+  --accent:#2383e2; --accent-fg:#ffffff; --second:#d44c47; --second-fg:#ffffff; --icon:#5f5e5b; --danger:#d44c47; --shadow:0 8px 28px rgba(15,15,15,.16);
   --font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
   --font-head:var(--font); --fs:14px; --radius:6px; --pad:7px; --btn:var(--accent); --btn-fg:var(--accent-fg);
   --h-gray:#9b9a97; --h-blue:#2f80c9; --h-accent:var(--accent); --h-green:#2f9e6c; --h-yellow:#d6a21d; --h-orange:#d9730d;
@@ -72,10 +72,10 @@
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#191919; --surface:#202020; --fg:#e6e6e4; --muted:#9b9a97; --line:#2f2f2f; --hover:#2a2a2a;
-  --accent:#4a9cf0; --accent-fg:#0d1b2a; --second:#ff7369; --second-fg:#2a0d0b; --danger:#ff7369; --shadow:0 8px 28px rgba(0,0,0,.55); color-scheme:dark}}
+  --accent:#4a9cf0; --accent-fg:#0d1b2a; --second:#ff7369; --second-fg:#2a0d0b; --icon:#f5f5f4; --danger:#ff7369; --shadow:0 8px 28px rgba(0,0,0,.55); color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#191919; --surface:#202020; --fg:#e6e6e4; --muted:#9b9a97; --line:#2f2f2f; --hover:#2a2a2a;
-  --accent:#4a9cf0; --accent-fg:#0d1b2a; --second:#ff7369; --second-fg:#2a0d0b; --danger:#ff7369; --shadow:0 8px 28px rgba(0,0,0,.55); color-scheme:dark}
+  --accent:#4a9cf0; --accent-fg:#0d1b2a; --second:#ff7369; --second-fg:#2a0d0b; --icon:#f5f5f4; --danger:#ff7369; --shadow:0 8px 28px rgba(0,0,0,.55); color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font:14px/1.45 var(--font);padding-block:24px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:none;width:100%;margin:0}
@@ -3050,7 +3050,7 @@ function fixMailPg(o){
   Object.keys(c.vo).forEach(k=>{const v=c.vo[k];if(!FOLD.includes(k)||!v||typeof v!=='object'||Array.isArray(v)){delete c.vo[k];return}v.name=typeof v.name==='string'?v.name.slice(0,60):'';v.icon=typeof v.icon==='string'?v.icon.slice(0,40):'';v.iconColor=typeof v.iconColor==='string'?v.iconColor.slice(0,30):''});
   const VB=['inbox','action','read'];
   c.vdel=(Array.isArray(c.vdel)?c.vdel:[]).filter((x,i,a)=>VB.includes(x)&&a.indexOf(x)===i);
-  c.folder=!c.vdel.includes(c.folder)&&(FOLD.includes(c.folder)||(typeof c.folder==='string'&&c.views.some(v=>'v:'+v.id===c.folder)))?c.folder:(VB.find(x=>!c.vdel.includes(x))||'all');
+  c.folder=!c.vdel.includes(c.folder)&&(FOLD.includes(c.folder)||(typeof c.folder==='string'&&(c.folder.startsWith('lb:')||c.views.some(v=>'v:'+v.id===c.folder))))?c.folder:(VB.find(x=>!c.vdel.includes(x))||'all');
   const CL=['blue','pink','yellow','green','purple','orange','brown','red','gray'];
   {const so=a=>{if(!Array.isArray(a))return undefined;const seen=new Set(),out=[];a.forEach(x=>{if(!Array.isArray(x)||typeof x[0]!=='string'||typeof x[1]!=='string')return;const k=x[0].slice(0,40);if(seen.has(k))return;seen.add(k);out.push([k,x[1].slice(0,60)||'Opzione',CL.includes(x[2])?x[2]:'gray'])});return out.slice(0,50)};
    const po=c.po&&typeof c.po==='object'&&!Array.isArray(c.po)?c.po:{};c.po={};
@@ -13276,7 +13276,7 @@ try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyUI
    Elenco delle email con raggruppamento per data; la barra laterale (viste e cartelle) sta a destra come nel Calendario.
    I messaggi sono d’esempio e vivono in ROOT.mp.mails: nessun account di posta è ancora collegato. */
 const MAIL_VIEWS=[['inbox','Posta in arrivo','inbox'],['action','Da fare','checkmark-square'],['read','Letti','book']];
-const MAIL_BOXES=[['all','Tutta la posta','mail'],['sent','Inviati','send'],['drafts','Bozze','drafts'],['archive','Archivio','archive'],['snoozed','Posticipate','clock'],['spam','Spam','flag'],['trash','Cestino','delete']];
+const MAIL_BOXES=[['all','Posta in arrivo','mail'],['sent','Inviati','send'],['drafts','Bozze','drafts'],['archive','Archivio','archive'],['snoozed','Posticipate','clock'],['spam','Spam','flag'],['trash','Cestino','delete']];
 const MAIL_LABELS={todo:['Da fare','blue'],net:['Rete','pink'],sup:['Supporto','yellow'],sys:['Sistema','gray'],inv:['Fatture','green']};
 const MS={ren:null,open:null,q:'',mode:'center',pb:'center',cmp:null,flt:null};
 function mailPg(){return fixMailPg(ROOT)}
@@ -13301,9 +13301,11 @@ const mBuiltin=id=>[...MAIL_VIEWS,...MAIL_BOXES].find(x=>x[0]===id);
 const mViewsOn=P=>MAIL_VIEWS.filter(x=>!(P.vdel||[]).includes(x[0]));
 const mailHome=P=>(mViewsOn(P)[0]||['all'])[0];
 function mailViewObj(id){const P=mailPg();if(mBuiltin(id)){P.vo=P.vo&&typeof P.vo==='object'?P.vo:{};return P.vo[id]||(P.vo[id]={name:'',icon:'',iconColor:''})}return (P.views||[]).find(x=>x.id===id)}
-const mailFolders=P=>mViewsOn(P).concat((P.views||[]).map(v=>['v:'+v.id,v.name,ICONS[v.icon]?v.icon:'filtered',v.iconColor||'']),MAIL_BOXES).map(x=>mvo(P,x));
+const mailLbF=()=>Object.keys(MAIL_LABELS).map(k=>['lb:'+k,MAIL_LABELS[k][0],'tag',MAIL_LABELS[k][1]]);
+const mailFolders=P=>mViewsOn(P).concat((P.views||[]).map(v=>['v:'+v.id,v.name,ICONS[v.icon]?v.icon:'filtered',v.iconColor||'']),mailLbF(),MAIL_BOXES).map(x=>mvo(P,x));
 const mSn=m=>!!(m.sn&&m.sn>Date.now());
 function mailIn(m,f,P){
+  if(typeof f==='string'&&f.startsWith('lb:'))return m.labels.includes(f.slice(3))&&m.box!=='spam'&&m.box!=='trash'&&m.box!=='drafts'&&!mSn(m)&&mailCfgMatch(m,P||mailPg(),f);
   if(typeof f==='string'&&f.startsWith('v:')){const v=((P||mailPg()).views||[]).find(x=>'v:'+x.id===f);return !!v&&m.box!=='spam'&&m.box!=='trash'&&!mSn(m)&&mailFltMatch(m,v.f)&&mailCfgMatch(m,P||mailPg(),f)}
   switch(f){
     case 'inbox':return m.box==='inbox'&&!mSn(m);
@@ -13311,7 +13313,7 @@ function mailIn(m,f,P){
     case 'read':return m.box==='inbox'&&!mSn(m)&&m.read;
     case 'archive':return m.box==='archive';
     case 'snoozed':return m.box==='inbox'&&mSn(m);
-    case 'all':return m.box!=='spam'&&m.box!=='trash';
+    case 'all':return m.box!=='spam'&&m.box!=='trash'&&m.box!=='sent'&&m.box!=='drafts'&&m.box!=='archive';
     default:return m.box===f;
   }
 }
@@ -13325,7 +13327,7 @@ function mailList(P){
   return a.sort((x,y)=>(cmp&&cmp(x,y))||y.ts-x.ts);
 }
 function mailCount(P,k){
-  if(typeof k==='string'&&k.startsWith('v:'))return P.mails.filter(m=>mailIn(m,k,P)&&!m.read).length;
+  if(typeof k==='string'&&(k.startsWith('v:')||k.startsWith('lb:')))return P.mails.filter(m=>mailIn(m,k,P)&&!m.read).length;
   if(k==='inbox')return P.mails.filter(m=>m.box==='inbox'&&!m.read&&!mSn(m)).length;
   if(k==='action')return P.mails.filter(m=>mailIn(m,'action',P)&&!m.read).length;
   if(k==='drafts')return P.mails.filter(m=>m.box==='drafts').length;
@@ -14577,6 +14579,7 @@ function renderMailSide(){
   a.innerHTML=`<div class="csscroll"><div class="msw">${ico('search')}<input type="search" class="msearch" id="mailQ" placeholder="Cerca" aria-label="Cerca nella posta" value="${esc(MS.q)}" autocomplete="off"></div>
     <button type="button" class="mcompose" data-ml="compose">${ico('compose')}Scrivi</button>
     <section><h6>Viste</h6>${mViewsOn(P).map(brow).join('')}${(P.views||[]).map(v=>`<div class="csrw">${MS.ren===v.id?`<div class="msr on">${icoC(ICONS[v.icon]?v.icon:'filtered',v.iconColor||'')}<input class="msren" value="${esc(v.name)}" maxlength="60" aria-label="Nome della vista" autocomplete="off"></div>`:row(['v:'+v.id,v.name,ICONS[v.icon]?v.icon:'filtered',v.iconColor||''])}<button type="button" class="csed" data-ml="viewedit" data-k="${esc(v.id)}" aria-label="Modifica vista" title="Modifica vista">${ico('pencil')}</button></div>`).join('')}<button type="button" class="msr mm" data-ml="viewnew">${ico('add')}<span>Nuova vista</span></button></section>
+    ${mailLbF().length?`<section><h6>Etichette</h6>${mailLbF().map(x=>row(x)).join('')}</section>`:''}
     <section><h6>Posta</h6>${MAIL_BOXES.map(brow).join('')}</section></div><div class="msresize" role="separator" aria-orientation="vertical" aria-label="Larghezza della barra laterale"></div>`;
 }
 document.addEventListener('pointerdown',e=>{
@@ -16226,6 +16229,10 @@ table.vt th[data-cc],table.vt td[data-cc]{background:color-mix(in srgb,var(--cc)
 .slashmenu{overscroll-behavior:contain}
 .atmenu .slh{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
+/* icone cestino piu grandi */
+svg.ic:has(use[href="#i-delete"]){transform:scale(1.3);transform-origin:center}
+/* icone: grigio scuro di default (restano solo quelle con colore scelto e quelle su sfondi pieni) */
+svg.ic:not([style*="color"]):not(:is(.primary,.tab.on,.badge,.ibd,.sbmb,.av,.csd.today,.csd.sel,.dpd.on,.dpd.td,.tdy,.sel,[aria-pressed="true"],.laytile.on,.bdok,.split) *){color:var(--icon)}
 /* secondo colore principale: notifiche, promemoria, oggi */
 .dtr,.dtr.late{color:var(--second)}
 .blk-t .mn-date[data-fire],.blk-t .mn-date.late,.blk-t .mn-date.late .ic,.blk-t .mn-date[data-fire] .ic{color:var(--second)}
