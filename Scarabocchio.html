@@ -1897,6 +1897,7 @@ html:has(#mailview:not([hidden])){scrollbar-gutter:stable}
 .mvp .pvr.drg{opacity:.4}.mvp .pvr.drop{box-shadow:0 2px 0 var(--accent)}.mvp .pvr .pvn{flex:1;min-width:0}
 /* menu delle viste della pagina Email: STESSA grafica dei menu del database (.pop .it.mit, h5, .vmhead, .sep). Non cambiare padding/altezze/pesi qui: vedi REGOLE-MENU-SCARABOCCHIO.md */
 .pop.mvp{padding:6px;font-size:var(--fs)}
+.pop.mvp .mal-ft{position:sticky;bottom:0;background:var(--bg);margin:0 -6px -6px;padding:0 6px 6px;z-index:1}
 .mvp .mvh{display:flex;align-items:center;gap:6px;padding:6px 8px 4px;color:var(--muted);font-weight:500;font-size:var(--fs)}
 .mvp .mvh:has(.mvb){padding:0;margin-bottom:6px}
 .mvp .mvh>span{flex:1;min-width:0}
@@ -5947,11 +5948,17 @@ function popup(anchor,o){
   closePop();
   const d=document.createElement('div');d.className='pop'+(o.cls?' '+o.cls:'');if(o.width)d.style.width=o.width;
   document.body.appendChild(d);popEl=d;popAnchor=anchor;
-  d.refresh=()=>{d.innerHTML=o.build()};
+  d.refresh=()=>{const sc=d.scrollTop;d.innerHTML=o.build();d.scrollTop=sc;if(d._pl)d._pl()};
   d.refresh();
-  const r=anchor.getBoundingClientRect(),w=d.offsetWidth,h=d.offsetHeight;
-  d.style.left=Math.max(8,Math.min(r.left,innerWidth-w*ZF()-8))/ZF()+'px';
-  let t=r.bottom+4;if(t+h*ZF()>innerHeight-8)t=Math.max(8,innerHeight-h*ZF()-8);d.style.top=t/ZF()+'px';
+  const r=anchor.getBoundingClientRect();
+  /* posizione sotto l’àncora, spostata verso l’alto se non ci sta; se è comunque più alta dello schermo, si limita l’altezza e si scorre dentro */
+  d._pl=()=>{
+    const w=d.offsetWidth;let h=d.offsetHeight;
+    d.style.left=Math.max(8,Math.min(r.left,innerWidth-w*ZF()-8))/ZF()+'px';
+    if(h*ZF()>innerHeight-16){d.style.maxHeight=((innerHeight-16)/ZF())+'px';h=d.offsetHeight}
+    let t=r.bottom+4;if(t+h*ZF()>innerHeight-8)t=Math.max(8,innerHeight-h*ZF()-8);d.style.top=t/ZF()+'px';
+  };
+  d._pl();
   d.addEventListener('click',e=>{const t=e.target.closest('[data-p]');if(t&&o.click)o.click(t.dataset.p,t,d,e)});
   d.addEventListener('change',e=>{const t=e.target.closest('[data-pc]');if(t&&o.change)o.change(t.dataset.pc,t,d,e)});
   d.addEventListener('input',e=>{const t=e.target.closest('[data-pi]');if(t&&o.input)o.input(t.dataset.pi,t,d,e)});
@@ -14723,8 +14730,9 @@ function mailLabelPop(anchor,key){
       if(nLab)h+=`<label class="lk-r"><span>Crea subito le pagine per le ${nLab} email già etichettate</span><span class="chkline"><input type="checkbox" role="switch" class="tgsw" data-pc="bf" ${st.bf?'checked':''}><span></span></span></label>`;
       h+=`<div class="mvmut" style="padding:2px 10px 6px">Ogni email crea una sola pagina per etichetta: se togli l’etichetta e la rimetti ne viene creata una nuova.</div>`;
     }
-    h+=`<div class="mvsep"></div><button type="button" class="mvr mal-go" data-p="save">${ico('checkmark')}<span>Salva</span></button>`;
+    h+=`<div class="mal-ft"><div class="mvsep"></div><button type="button" class="mvr mal-go" data-p="save">${ico('checkmark')}<span>Salva</span></button>`;
     if(L0)h+=`<button type="button" class="mvr" data-p="unlink">${ico('delete')}<span>Scollega il database</span></button>`;
+    h+=`</div>`;
     return h;
   };
   const d=popup(anchor,{width:'360px',cls:'mvp',build,
@@ -14758,7 +14766,7 @@ function mailLabelPop(anchor,key){
       if(k==='on'){st.on=el.checked;return}
       if(k==='bf'){st.bf=el.checked;return}
     }});
-  if(d){d.style.maxHeight='min(600px,86vh)';d.style.overflowY='auto';const i=d.querySelector('[data-pi="name"]');if(i){i.focus();i.select()}
+  if(d){d.style.maxHeight='min(640px,calc((100vh - 16px)/var(--zm,1)))';d.style.overflowY='auto';d._pl();const i=d.querySelector('[data-pi="name"]');if(i){i.focus();i.select()}
     d.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.dataset&&e.target.dataset.pi==='name'){e.preventDefault();d.querySelector('[data-p="save"]').click()}})}
 }
 function renderMailSide(){
