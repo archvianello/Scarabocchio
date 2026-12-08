@@ -1,4 +1,5 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+
 <style id="rec-css">
 .blk.recblk{margin:6px 0;padding:14px 16px;border-radius:calc(var(--radius)*1.3)}
 .blk.recblk[data-bg],.blk.recblk:not([data-bg]){border-radius:calc(var(--radius)*1.3)}
@@ -63,7 +64,7 @@
 /* Layout: intestazione + schede delle viste + barra strumenti + area dati (tabella, board, lista, galleria) + pannello laterale per la riga aperta */
 :root{
   --bg:#ffffff; --surface:#fbfbfa; --fg:#37352f; --muted:#787774; --line:#e9e9e7; --hover:#f1f1ef;
-  --accent:#2383e2; --accent-fg:#ffffff; --danger:#d44c47; --shadow:0 8px 28px rgba(15,15,15,.16);
+  --accent:#2383e2; --accent-fg:#ffffff; --second:#d44c47; --second-fg:#ffffff; --danger:#d44c47; --shadow:0 8px 28px rgba(15,15,15,.16);
   --font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
   --font-head:var(--font); --fs:14px; --radius:6px; --pad:7px; --btn:var(--accent); --btn-fg:var(--accent-fg);
   --h-gray:#9b9a97; --h-blue:#2f80c9; --h-accent:var(--accent); --h-green:#2f9e6c; --h-yellow:#d6a21d; --h-orange:#d9730d;
@@ -71,10 +72,10 @@
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#191919; --surface:#202020; --fg:#e6e6e4; --muted:#9b9a97; --line:#2f2f2f; --hover:#2a2a2a;
-  --accent:#4a9cf0; --accent-fg:#0d1b2a; --danger:#ff7369; --shadow:0 8px 28px rgba(0,0,0,.55); color-scheme:dark}}
+  --accent:#4a9cf0; --accent-fg:#0d1b2a; --second:#ff7369; --second-fg:#2a0d0b; --danger:#ff7369; --shadow:0 8px 28px rgba(0,0,0,.55); color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#191919; --surface:#202020; --fg:#e6e6e4; --muted:#9b9a97; --line:#2f2f2f; --hover:#2a2a2a;
-  --accent:#4a9cf0; --accent-fg:#0d1b2a; --danger:#ff7369; --shadow:0 8px 28px rgba(0,0,0,.55); color-scheme:dark}
+  --accent:#4a9cf0; --accent-fg:#0d1b2a; --second:#ff7369; --second-fg:#2a0d0b; --danger:#ff7369; --shadow:0 8px 28px rgba(0,0,0,.55); color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font:14px/1.45 var(--font);padding-block:24px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:none;width:100%;margin:0}
@@ -7822,7 +7823,7 @@ const FONTS=[['Inter','sans'],['DM Sans','sans'],['Work Sans','sans'],['Nunito',
 const FALL={sans:"system-ui,-apple-system,'Segoe UI',sans-serif",serif:"Georgia,'Times New Roman',serif",mono:"ui-monospace,Menlo,Consolas,monospace"};
 const SLOTS=['blue','green','yellow','orange','red','purple','pink','brown'];
 const TAGN=['Design','Sviluppo','Contenuti','Ricerca','Urgente','Idea','Cliente','Archivio'];
-const DEF_UI={font:'Inter',head:'Inter',size:14,zoom:100,radius:6,check:'round',density:'normal',mode:'system',primary:'#2383e2',
+const DEF_UI={font:'Inter',head:'Inter',size:14,zoom:100,radius:6,check:'round',density:'normal',mode:'system',primary:'#2383e2',second:'#d44c47',
   colorNames:{},savedThemes:[],
   colors:{blue:'#2f80c9',green:'#2f9e6c',yellow:'#d6a21d',orange:'#d9730d',red:'#d44c47',purple:'#9065b0',pink:'#c14c8a',brown:'#9f6b53'},
   btn:'primary',btnStyle:'solid',card:'plain',name:'',first:'',last:'',phone:'',email:'',avatar:{type:'initials',emoji:'user',color:'blue',image:''}};
@@ -7847,6 +7848,7 @@ function mergeUI(base,r){
   const u=structuredClone(base);if(!r||typeof r!=='object')return u;
   ['font','head'].forEach(k=>{if(typeof r[k]==='string'&&/^[A-Za-z0-9 ]{2,40}$/.test(r[k].trim()))u[k]=r[k].trim()});
   if(typeof r.primary==='string'&&HEX.test(r.primary))u.primary=r.primary.toLowerCase();
+  if(typeof r.second==='string'&&HEX.test(r.second))u.second=r.second.toLowerCase();
   if(r.colorNames&&typeof r.colorNames==='object')SLOTS.forEach(s=>{const n=r.colorNames[s];if(typeof n==='string'&&n.trim())u.colorNames[s]=n.trim().slice(0,24)});
   if(r.colors&&typeof r.colors==='object')SLOTS.forEach(s=>{if(typeof r.colors[s]==='string'&&HEX.test(r.colors[s]))u.colors[s]=r.colors[s].toLowerCase()});
   u.size=14;u.zoom=numOf(r.zoom,50,200,u.zoom||100);u.radius=numOf(r.radius,0,20,u.radius);
@@ -7901,6 +7903,8 @@ function applyUI(){
   if(UI.mode==='system')r.removeAttribute('data-theme');else r.setAttribute('data-theme',UI.mode);
   if(UI.primary===DEF_UI.primary){s.removeProperty('--accent');s.removeProperty('--accent-fg')}
   else{let a=UI.primary;if(isDark()&&lum(a)<.18)a=lighten(a,.4);s.setProperty('--accent',a);s.setProperty('--accent-fg',lum(a)>.4?'#111111':'#ffffff')}
+  if(UI.second===DEF_UI.second){s.removeProperty('--second');s.removeProperty('--second-fg')}
+  else{let a=UI.second;if(isDark()&&lum(a)<.18)a=lighten(a,.4);s.setProperty('--second',a);s.setProperty('--second-fg',lum(a)>.4?'#111111':'#ffffff')}
   SLOTS.forEach(k=>s.setProperty('--h-'+k,UI.colors[k]));
   s.setProperty('--btn','var(--accent)');s.setProperty('--btn-fg','var(--accent-fg)');
   s.setProperty('--font',fontStack(UI.font));s.setProperty('--font-head',fontStack(UI.head));
@@ -10768,13 +10772,13 @@ const calTzOk=t=>{try{new Intl.DateTimeFormat('en',{timeZone:t});return true}cat
 const calTz=()=>{const t=ROOT.cp&&ROOT.cp.tz;return t&&calTzOk(t)?t:calBaseTz()};
 const calSameTz=()=>calTz()===calBaseTz();
 const TZF={};
-function tzOff(tz,ms){
+function calTzOff(tz,ms){
   const f=TZF[tz]||(TZF[tz]=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'}));
   const p={};f.formatToParts(new Date(ms)).forEach(x=>{p[x.type]=+x.value});
   return Math.round((Date.UTC(p.year,p.month-1,p.day,p.hour%24,p.minute,p.second)-Math.floor(ms/1000)*1000)/60000);
 }
-function wallToMs(tz,d,m){const w=d*864e5+m*6e4;let ms=w-tzOff(tz,w)*6e4;ms=w-tzOff(tz,ms)*6e4;return ms}
-function msToWall(tz,ms){const w=ms+tzOff(tz,ms)*6e4,d=Math.floor(w/864e5);return {dn:d,m:Math.round((w-d*864e5)/6e4)}}
+function wallToMs(tz,d,m){const w=d*864e5+m*6e4;let ms=w-calTzOff(tz,w)*6e4;ms=w-calTzOff(tz,ms)*6e4;return ms}
+function msToWall(tz,ms){const w=ms+calTzOff(tz,ms)*6e4,d=Math.floor(w/864e5);return {dn:d,m:Math.round((w-d*864e5)/6e4)}}
 const calNow=()=>msToWall(calTz(),Date.now());
 function calDisp(ev){
   if(calSameTz())return ev;
@@ -10805,11 +10809,11 @@ function calTzList(){
   if(!ids.includes('UTC'))ids.push('UTC');
   const now=Date.now();
   TZL=ids.map(z=>{let nm='';try{const p=new Intl.DateTimeFormat('it-IT',{timeZone:z,timeZoneName:'long'}).formatToParts(now).find(x=>x.type==='timeZoneName');nm=p?p.value:''}catch(e){}
-    const off=tzOff(z,now);return {z,nm,off,lab:calGmt(off),city:z==='UTC'?'UTC':z.split('/').pop().replace(/_/g,' ')}});
+    const off=calTzOff(z,now);return {z,nm,off,lab:calGmt(off),city:z==='UTC'?'UTC':z.split('/').pop().replace(/_/g,' ')}});
   TZL.sort((a,b)=>a.off-b.off||a.city.localeCompare(b.city));
   return TZL;
 }
-function calTzX(z){const o=tzOff(z,Date.now()),a=Math.abs(o),h=Math.floor(a/60),m=a%60;return 'GMT'+(o<0?'-':'+')+h+(m?':'+pad2(m):'')}
+function calTzX(z){const o=calTzOff(z,Date.now()),a=Math.abs(o),h=Math.floor(a/60),m=a%60;return 'GMT'+(o<0?'-':'+')+h+(m?':'+pad2(m):'')}
 function calTzXs(){const P=calPg(),c=calTz();return (P.tzx||[]).filter(z=>z!==c&&calTzOk(z))}
 function calTzPop(anchor,opt){
   opt=opt||{};
@@ -11885,6 +11889,7 @@ function renderSettings(){
      row('Arrotondamento',range('radius',0,20,'Arrotondamento degli angoli'),'Pulsanti, card, tag e menu')+
      `<h3 class="sh">Font</h3>${fontGrid('font','Font del testo')}${fontGrid('head','Font dei titoli')}`+
      `<h3 class="sh">Colori</h3><h4>Colore principale</h4><p class="sdesc">Selezioni, focus, tab attiva, link e interruttori.</p>${crow('primary','Principale',UI.primary,'')}
+      <h4>Secondo colore principale</h4><p class="sdesc">Notifiche, testo dei promemoria e data di oggi nei calendari.</p>${crow('second','Secondo',UI.second,'')}
       <h4>Colori secondari</h4><p class="sdesc">Otto colori per tag, stati, pulsanti e card. Puoi rinominarli: i nomi compaiono dove scegli un colore. Il grigio dei tag vuoti resta neutro.</p>
       <div class="cgrid">${SLOTS.map((s,i)=>`<div class="crow"><input type="color" data-ui="color" data-k="c:${s}" value="${UI.colors[s]}" aria-label="Colore ${i+1}"><input type="text" data-ui="hex" data-k="c:${s}" value="${UI.colors[s]}" maxlength="7" spellcheck="false" aria-label="Codice colore ${i+1}"><input type="text" class="tin cname" data-ui="cname" data-s="${s}" maxlength="24" placeholder="Colore ${i+1}" value="${esc(UI.colorNames[s]||'')}" aria-label="Nome del colore ${i+1}"><span class="chip c-${s}">${TAGN[i]}</span></div>`).join('')}</div>`+
      `<h3 class="sh">Componenti</h3>`+
@@ -13151,7 +13156,7 @@ document.addEventListener('keydown',e=>{const t=e.target;
   if(t.dataset&&t.dataset.ui==='thname'){if(e.key==='Enter'){e.preventDefault();thCommit(t,true)}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();thCommit(t,false)}}
   else if(t.classList&&t.classList.contains('sv')&&t.dataset.uiAct==='thuse'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.click()}},true);
 document.addEventListener('focusout',e=>{const t=e.target;if(t.dataset&&t.dataset.ui==='thname')thCommit(t,true)});
-function setColor(k,v){if(k==='primary')UI.primary=v;else UI.colors[k.slice(2)]=v}
+function setColor(k,v){if(k==='primary')UI.primary=v;else if(k==='second')UI.second=v;else UI.colors[k.slice(2)]=v}
 document.addEventListener('click',e=>{
   if(e.target.closest&&e.target.closest('[data-ui="thname"]'))return;
   const el=e.target.closest('[data-ui-act]');if(!el)return;
@@ -16220,6 +16225,24 @@ table.vt th[data-cc],table.vt td[data-cc]{background:color-mix(in srgb,var(--cc)
 .atmenu{width:340px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .slashmenu{overscroll-behavior:contain}
 .atmenu .slh{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* secondo colore principale: notifiche, promemoria, oggi */
+.dtr,.dtr.late{color:var(--second)}
+.blk-t .mn-date[data-fire],.blk-t .mn-date.late,.blk-t .mn-date.late .ic,.blk-t .mn-date[data-fire] .ic{color:var(--second)}
+.ibd,.sbmb{background:var(--second);color:var(--second-fg)}
+.inbc .ud{background:radial-gradient(circle,var(--second) 0 4px,transparent 4.5px)}
+.inbc .l3.red{color:var(--second)}
+.dpg button.tdy,.dpd.td{background:var(--second);color:var(--second-fg);box-shadow:none;opacity:1;border-radius:50%}
+.dpg button.sel.tdy,.dpd.on.td{background:var(--accent);color:var(--accent-fg);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--second)}
+.tls.tdy span{background:var(--second);color:var(--second-fg)}
+.tltd{background:var(--second)}
+.avh.today b,.day.today .dh b,#calview .cdh.today b,#calview .day.today .dh b{background:var(--second);color:var(--second-fg);border-radius:99px;padding:1px 6px}
+#calview .cdc.today{background-color:color-mix(in srgb,var(--second) 5%,var(--bg))}
+#calview .cnow{background:var(--second)}
+#calview .cnl{background:var(--second);color:var(--second-fg)}
+.calside .csd.today{background:var(--second);color:var(--second-fg);opacity:1}
+.calside .csd.today.has::after{background:var(--second-fg)}
+.calside .csd.sel.today{background:var(--second);color:var(--second-fg);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
 </style>
 
 <script>
@@ -16241,4 +16264,5 @@ table.vt th[data-cc],table.vt td[data-cc]{background:color-mix(in srgb,var(--cc)
   upd();
 })();
 </script>
+
 </body></html>
