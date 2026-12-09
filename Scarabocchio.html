@@ -7581,7 +7581,20 @@ function mapAfter(host,v){
   const fit=()=>{if(!pts.length)return;if(pts.length===1)m.setView(pts[0],14);else m.fitBounds(L.latLngBounds(pts),{padding:[40,40],maxZoom:14})};
   const missing=[];
   items.forEach(it=>{const c=geo[it.a];if(Array.isArray(c))addMark(it,c);else missing.push(it)});
-  fit();setTimeout(()=>{if(MAPI.q===my)m.invalidateSize()},60);
+  fit();
+  /* al primo caricamento il contenitore può avere dimensioni nulle (pagina in costruzione, scheda nascosta): la mappa va
+     ridimensionata e ri-centrata appena il contenitore ha una misura valida, e riprovata per qualche istante */
+  let sized=box.clientWidth>0&&box.clientHeight>0;
+  const fix=()=>{
+    if(MAPI.q!==my||!box.isConnected)return;
+    if(!(box.clientWidth>0&&box.clientHeight>0))return;
+    try{m.invalidateSize()}catch(e){}
+    try{if(vl)vl.getMaplibreMap().resize()}catch(e){}
+    if(!sized){sized=true;fit()}
+  };
+  if(window.ResizeObserver){const ro=new ResizeObserver(()=>{if(MAPI.q!==my||!box.isConnected){ro.disconnect();return}fix()});ro.observe(box)}
+  [60,300,900,2000].forEach(t=>setTimeout(fix,t));
+  requestAnimationFrame(()=>requestAnimationFrame(fix));
   const fails=[];let netFail=false,done=0;
   const status=()=>{if(MAPI.q!==my)return;
     let t='';
@@ -12079,7 +12092,16 @@ function fsUiMd(u){
   if(!u||typeof u!=='object')return '';
   const a=u.avatar||{},pr=[['Nome',u.first],['Cognome',u.last],['Telefono',u.phone],['Email',u.email],['Icona',a.type==='emoji'?'emoji '+(a.emoji||''):a.type==='image'?'immagine':'iniziali']].filter(x=>x[1]).map(x=>'- '+x[0]+': '+x[1]).join('\n');
   const th=structuredClone(u);['name','first','last','phone','email','avatar'].forEach(k=>delete th[k]);
-  return '\n## Profilo\n\n'+pr+'\n\n## Aspetto\n\n```json\n'+JSON.stringify(th,null,2)+'\n```\n';
+  const co='- Colore principale: '+(u.primary||'')+'\n- Secondo colore principale: '+(u.second||'');
+  return '\n## Profilo\n\n'+pr+'\n\n## Colori\n\n'+co+'\n\n## Aspetto\n\n```json\n'+JSON.stringify(th,null,2)+'\n```\n'+fsCalMd();
+}
+/* appuntamenti del calendario (ROOT.cp.events): elenco leggibile in _radice.md, i dati completi restano nel blocco nascosto */
+function fsCalMd(){
+  try{
+    const ev=(ROOT.cp&&Array.isArray(ROOT.cp.events)?ROOT.cp.events:[]).slice().sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.s-b.s);
+    const hm=m=>{m=Math.max(0,Math.min(1440,Math.round(m)));return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+    return '\n## Calendario\n\n'+(ev.length?ev.map(e=>'- '+e.d+' '+hm(e.s)+'–'+hm(e.e)+' · '+String(e.t||'Senza titolo').replace(/\s+/g,' ')+(e.col&&e.col!=='accent'?' ('+e.col+')':'')).join('\n'):'Nessun appuntamento.')+'\n';
+  }catch(x){return ''}
 }
 /* profilo e aspetto arrivati dalla cartella */
 function fsApplyUI(u){
@@ -12100,7 +12122,7 @@ function fsMd(w){
     let bd='';try{bd=t.kind==='page'&&rp?blocksMd(rp.blocks):t.kind==='row'&&t.row?blocksMd(t.row.blocks):Object.values(t.dbs||{}).filter(d=>!d.src).map(d=>'## '+(d.name||'Database')+'\n\n'+(d.props||[]).map(q=>'- '+q.name+' ('+q.type+')').join('\n')+'\n').join('\n')}catch(e){}
     body='# '+(t.title||'Senza titolo')+'\n\n> Nel cestino dal '+new Date(t.at).toLocaleDateString('it-IT')+'. Dopo 30 giorni viene eliminato anche da questa cartella.\n\n'+bd}
   else if(w.kind==='db'){head=fsFront({title:w.db.name||'',id:w.db.id});body='# '+(w.db.name||'Database')+'\n\n'+(w.db.props||[]).map(p=>'- '+p.name+' ('+p.type+')').join('\n')+'\n'}
-  else{head=fsFront({title:'Impostazioni condivise'});body='# Impostazioni condivise\n\nHome, collaboratori, tag e modelli, profilo e aspetto. Non modificare a mano.\n'+fsUiMd(w.ui)}
+  else{head=fsFront({title:'Impostazioni condivise'});body='# Impostazioni condivise\n\nHome, collaboratori, tag e modelli, profilo, colori, aspetto e appuntamenti del calendario. Non modificare a mano.\n'+fsUiMd(w.ui)}
   return head+body;
 }
 function fsText(w){const hb=fsMd(w);w.h=fsHash(hb);return hb+'\n<!-- dbv:'+JSON.stringify(w).replace(/--/g,'-\\u002d')+' -->\n'}
@@ -13632,7 +13654,7 @@ function mailAvailPop(anchor){
   if(!d)return;
   mailPopFit2(d,anchor);
   const draw=()=>{const g=d.querySelector('#avgrid'),t=g?g.scrollTop:8*H;d.refresh();const g2=d.querySelector('#avgrid');if(g2)g2.scrollTop=t};
-  const g0=d.querySelector('#avgrid');if(g0)g0.scrollTop=8*H;
+  const g0=d.querySelector('#avgrid');if(g0){const f=MAV.blocks.length?Math.min(...MAV.blocks.map(x=>{const z=new Date(x.s);return z.getHours()+z.getMinutes()/60})):8;g0.scrollTop=Math.max(0,Math.min(f,8)-1)*H}
   /* trascina su un giorno per aggiungere un blocco; un clic crea un blocco lungo quanto la durata */
   d.addEventListener('pointerdown',e=>{
     const c=e.target.closest&&e.target.closest('.avc');if(!c||e.target.closest('.avb')||e.button)return;
@@ -13649,6 +13671,8 @@ function mailCalConfirm(id){
   const P=mailPg(),m=P.mails.find(x=>x.id===id);if(!m||!m.cal||!m.cal.pick||m.cal.conf)return;
   const t=m.cal.pick,who=String(m.from||'').replace(/^A:\s*/,'').trim()||'Mittente',tm=x=>new Date(x).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}),dl=new Date(t).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'}),txt='Ciao, mi va bene '+dl+' alle '+tm(t)+'.';
   m.cal.conf=t;m.cal.cf=Date.now()+2500;m.cal.cw=who;m.read=true;
+  try{const C=calPg(),dt=new Date(t),s0=dt.getHours()*60+dt.getMinutes(),dur0=Math.max(30,m.cal.dur||30);
+    C.events.push({id:'ev_'+uid(),t:String(m.cal.title||m.subj||'Appuntamento').slice(0,200)+(who?' · '+who:''),d:`${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())}`,s:Math.min(1410,s0),e:Math.min(1440,s0+dur0),col:'accent',db:'',row:''})}catch(x){}
   P.mails.push({id:'ml_'+uid(),from:'A: '+who,to:who,subj:/^re:/i.test(m.subj||'')?m.subj:'Re: '+(m.subj||''),snip:txt,body:txt,ts:Date.now(),box:'sent',labels:[],read:true,fav:false,n:1,att:false,chk:false});
   save();mailRefresh();toast('Orario inviato · tra poco arriva la conferma');
   setTimeout(()=>{const w=window.__mailWoke||0;try{mailPg()}catch(e){return}if((window.__mailWoke||0)!==w){save();if(isMail())mailRefresh();else sbMailBadge();toast('Nuova email: appuntamento confermato')}},3000);
@@ -13658,16 +13682,16 @@ function mailCalHTML(cal,o){
   o=o||{};const H=36,D=5,now=Date.now(),dur=cal.dur||30,ft=t=>new Date(t).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
   const dayOf=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
   const bl=(cal.blocks||[]).filter(b=>b.e>now);
-  const first=bl.length?Math.min(...bl.map(b=>dayOf(b.s))):dayOf(now),last=bl.length?Math.max(...bl.map(b=>dayOf(b.s))):first;
+  const SL=[];bl.forEach(b=>{for(let x=b.s;x+dur*6e4<=b.e;x+=dur*6e4)if(x>now)SL.push(x)});
+  const first=SL.length?dayOf(Math.min(...SL)):dayOf(now),last=SL.length?dayOf(Math.max(...SL)):first;
   const off=Math.max(0,o.off||0),b0=new Date(first);b0.setDate(b0.getDate()+off*D);
   const ds=Array.from({length:D},(_,i)=>{const d=new Date(b0);d.setDate(d.getDate()+i);return d});
   let sh=8,eh=18;
-  if(bl.length){sh=Math.max(0,Math.floor(Math.min(...bl.map(b=>(b.s-dayOf(b.s))/36e5)))-1);eh=Math.min(24,Math.ceil(Math.max(...bl.map(b=>(b.e-dayOf(b.s))/36e5)))+1)}
+  if(SL.length){sh=Math.max(0,Math.floor(Math.min(...SL.map(x=>(x-dayOf(x))/36e5)))-1);eh=Math.min(24,Math.ceil(Math.max(...SL.map(x=>(x-dayOf(x))/36e5+dur/60)))+1)}
   if(eh-sh<6){eh=Math.min(24,sh+6);sh=Math.max(0,eh-6)}
   let n=0;const tod=dayOf(now);
   const cols=ds.map(d=>{
-    const t0=d.getTime(),sl=[];
-    bl.filter(b=>b.s>=t0&&b.s<t0+864e5).forEach(b=>{for(let x=b.s;x+dur*6e4<=b.e;x+=dur*6e4)if(x>now)sl.push(x)});
+    const t0=d.getTime(),sl=SL.filter(x=>x>=t0&&x<t0+864e5);
     n+=sl.length;
     return `<div class="avc" style="height:${(eh-sh)*H}px;cursor:default">${sl.map(x=>{const st=`top:${((x-t0)/6e4-sh*60)/60*H+1}px;height:${dur/60*H-2}px`;
       return o.id&&!cal.conf?`<button type="button" class="avslot${cal.pick===x?' on':''}" data-ml="calpick" data-id="${o.id}" data-t="${x}" style="${st}">${ft(x)}</button>`:`<div class="avslot${cal.conf===x?' on':''}" style="${st};pointer-events:none">${ft(x)}</div>`}).join('')}</div>`}).join('');
