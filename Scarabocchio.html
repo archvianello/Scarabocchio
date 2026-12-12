@@ -917,7 +917,7 @@ a.sbhome{text-decoration:none}
 .btnblk>.bc{display:block}.bah b{white-space:nowrap}.bah .bsel{min-width:0;max-width:200px;text-overflow:ellipsis}
 .brow{display:flex;align-items:center;gap:6px}
 .bbtn{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);color:var(--fg);font-weight:500;cursor:pointer}
-.bbtn.bico{padding:5px 12px;min-width:54px;justify-content:center}.bbtn:hover{background:var(--hover)}.btnblk[data-color]:not([data-color=""]) .bbtn{color:var(--tc)}.blk.btnblk[data-bg]{background:none}.btnblk[data-bg]:not([data-bg=""]) .bbtn{background:color-mix(in srgb,var(--bgc) 20%,var(--bg));border-color:color-mix(in srgb,var(--bgc) 35%,var(--line))}.btnblk[data-bg]:not([data-bg=""]) .bbtn:hover{background:color-mix(in srgb,var(--bgc) 30%,var(--bg))}.bwarn{color:var(--h-red)}.bdd{display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-align:left;color:var(--fg)}.bdd span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bpanel .bdd .ic,.bpanel .bpadd .ic,.bpanel .bfx .tbi .ic{width:16px;height:16px;flex:none}.bpanel .bdd>.ic:first-child{color:var(--muted)}.bed{min-height:40px;border:1px solid var(--line);border-radius:8px;padding:6px 6px 6px 44px}.bchips,.bfl2{display:flex;flex-wrap:wrap;gap:4px}.bvn{border:0;background:none;color:var(--muted);font:inherit;font-size:12px}.fmd>.bfl2{flex:none;padding:8px 12px;max-height:80px;overflow:auto}.bfx{display:flex;gap:4px;align-items:flex-start}.bfx>:first-child{flex:1}.bprow .bfx{flex:1;min-width:0}.bfx input[type=date].bin{width:150px;flex:none}.bbtn .ic{width:16px;height:16px}
+.bdd span.bbdg,.bpanel span.bbdg{flex:none;width:16px;min-width:16px;max-width:16px;height:16px;overflow:visible;text-overflow:clip;padding:0}.bbdg{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:var(--fg);color:var(--bg);font-size:10px;font-weight:700;line-height:1;flex:none}.bbtn.bico{padding:5px 12px;min-width:54px;justify-content:center}.bbtn:hover{background:var(--hover)}.btnblk[data-color]:not([data-color=""]) .bbtn{color:var(--tc)}.blk.btnblk[data-bg]{background:none}.btnblk[data-bg]:not([data-bg=""]) .bbtn{background:color-mix(in srgb,var(--bgc) 20%,var(--bg));border-color:color-mix(in srgb,var(--bgc) 35%,var(--line))}.btnblk[data-bg]:not([data-bg=""]) .bbtn:hover{background:color-mix(in srgb,var(--bgc) 30%,var(--bg))}.bwarn{color:var(--h-red)}.bdd{display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-align:left;color:var(--fg)}.bdd span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bpanel .bdd .ic,.bpanel .bpadd .ic,.bpanel .bfx .tbi .ic{width:16px;height:16px;flex:none}.bpanel .bdd>.ic:first-child{color:var(--muted)}.bed{min-height:40px;border:1px solid var(--line);border-radius:8px;padding:6px 6px 6px 44px}.bchips,.bfl2{display:flex;flex-wrap:wrap;gap:4px}.bvn{border:0;background:none;color:var(--muted);font:inherit;font-size:12px}.fmd>.bfl2{flex:none;padding:8px 12px;max-height:80px;overflow:auto}.bfx{display:flex;gap:4px;align-items:flex-start}.bfx>:first-child{flex:1}.bprow .bfx{flex:1;min-width:0}.bfx input[type=date].bin{width:150px;flex:none}.bbtn .ic{width:16px;height:16px}
 .bgear{color:var(--muted);opacity:0}.btnblk:hover .bgear,.bgear[aria-expanded="true"],.bgear:focus-visible{opacity:1}
 .app.locked .bgear,#panel.plocked .bgear,.app.locked .bpanel,#panel.plocked .bpanel{display:none}
 .bpanel{margin-top:8px;max-width:520px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);display:flex;flex-direction:column;gap:8px}
@@ -8994,7 +8994,7 @@ function btnWarn(b){
   for(const a of b.acts||[]){
     if(a.type==='insert'&&!bBlocks(a).some(x=>x.type!=='text'||String(x.text||'').trim()))return 'Manca il contenuto da inserire';
     if(a.type==='open'&&!a.page&&!String(a.url||'').trim())return 'Manca la pagina o l’URL';
-    if((a.type==='delpages'&&!ROOT.dbs[a.target])||(a.type==='editpages'&&a.target!=='@added'&&!ROOT.dbs[a.target])||(a.type==='addpage'&&a.target!=='sub'&&!ROOT.dbs[a.target]))return 'Manca il database';
+    if((a.type==='delpages'&&!ROOT.dbs[a.target])||(a.type==='editpages'&&!isAdRef(a.target)&&!ROOT.dbs[a.target])||(a.type==='addpage'&&a.target!=='sub'&&!ROOT.dbs[a.target]))return 'Manca il database';
   }
   if((b.acts||[]).some(a=>a.type==='notify'&&!bTos(a).length))return 'Manca il destinatario';
   return '';
@@ -9002,7 +9002,7 @@ function btnWarn(b){
 const bTos=a=>a.tos||(a.tos=[a.to||'@me']);
 const bWho=()=>[['@me','Chi clicca','user'],['@creator','Creatore della pagina','user'],...allPeople().filter(x=>!x.main).map(x=>[x.id,personName(x),'user'])];
 function bPick(el,items,cb){
-  popup(el,{width:'260px',build:()=>`<input type="search" class="msearch" placeholder="Cerca…" aria-label="Cerca">`+items.map(([k,l,ic],n)=>`<button type="button" class="it mit" data-p="${n}"><span class="mic">${ico(ic||'document')}</span><span class="mtx">${esc(l)}</span></button>`).join(''),click:n=>{closePop();cb(items[n][0])}});
+  popup(el,{width:'260px',build:()=>`<input type="search" class="msearch" placeholder="Cerca…" aria-label="Cerca">`+items.map(([k,l,ic],n)=>`<button type="button" class="it mit" data-p="${n}"><span class="mic">${ic&&ic[0]==='<'?ic:ico(ic||'document')}</span><span class="mtx">${esc(l)}</span></button>`).join(''),click:n=>{closePop();cb(items[n][0])}});
   const d=popEl,q=d&&d.querySelector('input');if(q){q.addEventListener('input',()=>d.querySelectorAll('.it').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(q.value.toLowerCase())));q.focus()}
 }
 function bConfetti(el){
@@ -9023,7 +9023,17 @@ function bFlt(a,db){
   delete a.fprop;delete a.fval;return a.filters;
 }
 const bFltLbl=a=>{const n=fCount(a.filters);return n?'Pagine che corrispondono a '+n+(n===1?' regola':' regole'):'Tutte le pagine'};
-const bAddDb=(b,a)=>{const L=b.acts||[],p=L.slice(0,L.indexOf(a)).reverse().find(x=>x.type==='addpage');return p?ROOT.dbs[p.target]:null};
+/* pagine aggiunte: ogni azione «Aggiungi pagina» ha un numero progressivo (bollino 1, 2…); le altre azioni la richiamano con '@added:<id azione>' */
+const isAdRef=t=>typeof t==='string'&&t.startsWith('@added');
+const bAdds=(b,a)=>{const L=b.acts||[],k=L.indexOf(a);return L.slice(0,k<0?L.length:k).filter(x=>x.type==='addpage')};
+const bAddN=(b,id)=>(b.acts||[]).filter(x=>x.type==='addpage').findIndex(x=>x.id===id)+1;
+function bAddAct(b,a,ref){const L=bAdds(b,a);if(ref==null||ref==='@added')return L[L.length-1]||null;const id=String(ref).slice(7);return L.find(x=>x.id===id)||null}
+const bAddDb=(b,a,ref)=>{const p=bAddAct(b,a,ref===undefined?a.target:ref);return p?ROOT.dbs[p.target]:null};
+const bTgtDb=(b,a)=>isAdRef(a.target)?bAddDb(b,a):ROOT.dbs[a.target];
+const bBadge=n=>`<span class="bbdg">${n}</span>`;
+function bNormRefs(b){(b.acts||[]).forEach(a=>{
+  if(a.type==='editpages'&&isAdRef(a.target)){const p=bAddAct(b,a,a.target);a.target=p?'@added:'+p.id:''}
+  if(a.type==='open'&&isAdRef(a.page)){const p=bAddAct(b,a,a.page);a.page=p?'@added:'+p.id:''}})}
 const BPOS=[['below','sotto il pulsante'],['above','sopra il pulsante']];
 const BPT=['text','number','url','phone','email','place','select','status','multi','date','checkbox'];
 const btnPropsOf=db=>(db&&db.props?db.props.filter((x,i)=>i>0&&BPT.includes(x.type)):[]);
@@ -9053,7 +9063,8 @@ function btnActHTML(a,i,n,b){
     body=`<label class="bl">Messaggio di conferma</label>${bAt(`<textarea class="bta" data-ba="msg" rows="2">${esc(a.msg||'')}</textarea>`)}<label class="bl">Testo del pulsante Continua</label>${fld('ok',a.ok)}<label class="bl">Testo del pulsante Annulla</label>${fld('no',a.no)}`;
   }else if(a.type==='open'){
     const pgs=ROOT.pages.filter(inScope);
-    body=`<label class="bl">URL</label>${fld('url',a.url,'https://…')}<label class="bl">oppure una pagina</label><button type="button" class="bpadd" data-ed="btnpg">${ico('document')}${esc(a.page==='@added'?'Pagina aggiunta':a.page&&pageById(a.page)?pTitle(pageById(a.page)):'Seleziona pagina')}${ico('chevron-down')}</button>`;
+    const ap=isAdRef(a.page)?bAddAct(b,a,a.page):null,apDb=ap&&ROOT.dbs[ap.target];
+    body=`<label class="bl">URL</label>${fld('url',a.url,'https://…')}<label class="bl">oppure una pagina</label><button type="button" class="bpadd" data-ed="btnpg">${ap?bBadge(bAddN(b,ap.id)):ico('document')}${esc(ap?'Pagina aggiunta':a.page&&pageById(a.page)?pTitle(pageById(a.page)):'Seleziona pagina')}${ico('chevron-down')}</button>${apDb?`<label class="bl">Apri in</label><select class="bsel wide" data-ba="mode" aria-label="Modalità di apertura">${Object.entries(OPEN_IN).map(([k,v])=>`<option value="${k}"${(a.mode||'center')===k?' selected':''}>${v[0]}</option>`).join('')}</select>`:''}`;
   }else if(a.type==='addpage'){
     const dbs=Object.values(ROOT.dbs).filter(x=>!x.src);
     head+=`<select class="bsel" data-ba="target" aria-label="Destinazione"><option value="sub"${a.target==='sub'?' selected':''}>Sottopagina di questa pagina</option>${dbs.map(x=>`<option value="${x.id}"${a.target===x.id?' selected':''}>${esc(dbLabel(x))}</option>`).join('')}</select>`;
@@ -9061,8 +9072,8 @@ function btnActHTML(a,i,n,b){
     if(db&&(db.templates||[]).length)head+=`<span>come</span><select class="bsel" data-ba="tpl" aria-label="Modello"><option value="">Vuota</option>${db.templates.map(t=>`<option value="${t.id}"${a.tpl===t.id?' selected':''}>${esc(String(t.v[db.props[0].id]||'Modello'))}</option>`).join('')}</select>`;
     body=`<label class="bl">Titolo della nuova pagina</label>${bAt(fld('title',a.title,'Senza titolo'))}${db&&!db.src?btnPropsHTML(a,db):''}`;
   }else if(a.type==='editpages'){
-    const dbs=Object.values(ROOT.dbs).filter(x=>!x.src),ad=a.target==='@added',db=ad?bAddDb(b,a):ROOT.dbs[a.target];
-    head+=`<select class="bsel" data-ba="target" aria-label="Database">${added?`<option value="@added"${ad?' selected':''}>Pagina aggiunta</option>`:''}${dbs.length?dbs.map(x=>`<option value="${x.id}"${a.target===x.id?' selected':''}>${esc(dbLabel(x))}</option>`).join(''):'<option value="">Nessun database</option>'}</select>`;
+    const dbs=Object.values(ROOT.dbs).filter(x=>!x.src),ad=isAdRef(a.target),db=ad?bAddDb(b,a):ROOT.dbs[a.target];
+    head+=`<select class="bsel" data-ba="target" aria-label="Database">${bAdds(b,a).map(x=>`<option value="@added:${x.id}" data-n="${bAddN(b,x.id)}"${a.target==='@added:'+x.id?' selected':''}>Pagina aggiunta</option>`).join('')}${dbs.length?dbs.map(x=>`<option value="${x.id}"${a.target===x.id?' selected':''}>${esc(dbLabel(x))}</option>`).join(''):'<option value="">Nessun database</option>'}</select>`;
     body=ad&&db?`<label class="bl">Imposta</label>${btnPropsHTML(a,db)}`:db?(bFlt(a,db),`<label class="bl">Pagine da modificare</label><button type="button" class="bsel wide bdd bflt" data-ed="btnflt" aria-label="Filtro delle pagine da modificare">${TIC.filter}<span>${esc(bFltLbl(a))}</span>${ico('chevron-down')}</button><label class="bl">Imposta</label>${btnPropsHTML(a,db)}`):'<p class="bnote">Crea prima un database in questa pagina.</p>';
   }else if(a.type==='delpages'){
     const dbs=Object.values(ROOT.dbs).filter(x=>!x.src),db=ROOT.dbs[a.target];
@@ -9079,22 +9090,24 @@ function btnActHTML(a,i,n,b){
   return `<div class="bcard bact" data-a="${a.id}"><div class="bah" draggable="true"><span class="bai">${ico(d.ic)}</span>${head}<span class="bsp"></span><button type="button" class="tbi" data-ed="btnmore" aria-label="Opzioni azione" title="Opzioni azione">${ico('more')}</button></div><div class="bab">${body}</div></div>`;
 }
 /* menu a tendina e icone come nel resto dell'app */
-function bOpt(sel,v,l){
+function bOpt(sel,v,l,nn){
   const k=sel.ba||'',c=x=>ico(x);
   if(sel.bp){if(v==='fx')return [c('formula'),esc(l)];if(v==='pick'||v[0]==='{')return [c(v==='{Ora attivazione}'?'clock':'calendar'),esc(l)];
     if(!v)return [c('close'),esc(l)];const p=Object.values(ROOT.dbs).flatMap(d=>d.props||[]).find(x=>x.id===sel.bp),o=p&&(p.options||[]).find(x=>x.name===v);
     return o?['',`<span class="chip c-${o.color||'gray'}">${esc(v)}</span>`]:[c(v==='1'?'checkmark-square':'close'),esc(l)]}
   if(k==='pos')return [c(v==='above'?'arrow-up':'arrow-down'),esc(l)];
+  if(k==='mode'&&OPEN_IN[v])return [ico(OPEN_IN[v][2]),esc(l)];
+  if(k==='target'&&isAdRef(v))return [bBadge(nn||1),esc(l)];
   if(k==='target'){const d=ROOT.dbs[v];return [d&&d.icon&&ICONS[d.icon]?icoC(d.icon,d.iconColor):c(v==='sub'?'document':v==='@added'?'add':'database'),esc(l)]}
   return [c('document'),esc(l)];
 }
 function bStyle(h){
   const t=document.createElement('template');t.innerHTML=h;
   t.content.querySelectorAll('select').forEach(x=>{
-    const d=Object.assign({},x.dataset),O=[...x.options].map(o=>[o.getAttribute('value')??o.textContent,o.textContent]);
+    const d=Object.assign({},x.dataset),O=[...x.options].map(o=>[o.getAttribute('value')??o.textContent,o.textContent,o.dataset.n||'']);
     if(d.bp&&!O.some(o=>o[0]==='fx'))O.push(['fx','Formula personalizzata']);
     const cur=(x.querySelector('option[selected]')||x.options[0]),v=cur?cur.getAttribute('value')??cur.textContent:'';
-    const [ic,l]=bOpt(d,v,cur?cur.textContent:'Nessuno');
+    const [ic,l]=bOpt(d,v,cur?cur.textContent:'Nessuno',cur&&cur.dataset.n);
     const at=Object.entries(d).map(([k,y])=>`data-${k}="${esc(y)}"`).join(' ');
     const w=document.createElement('template');w.innerHTML=`<button type="button" class="${x.className} bdd" data-ed="btndd" data-o="${esc(JSON.stringify(O))}">${ic}<span>${l}</span>${ico('chevron-down')}</button><input type="hidden" ${at} value="${esc(v)}">`;
     x.replaceWith(w.content);
@@ -9103,7 +9116,7 @@ function bStyle(h){
   return t.innerHTML;
 }
 function btnPanelHTML(b){
-  const acts=Array.isArray(b.acts)?b.acts:[],ic=b.icon&&ICONS[b.icon]?icoC(b.icon,b.iconColor):ico('smile');
+  bNormRefs(b);const acts=Array.isArray(b.acts)?b.acts:[],ic=b.icon&&ICONS[b.icon]?icoC(b.icon,b.iconColor):ico('smile');
   return bStyle(`<div class="bpanel" role="group" aria-label="Impostazioni del pulsante"><div class="bph"><button type="button" class="ricon big bicon" data-ed="btnicon" aria-label="Icona del pulsante" title="Icona">${ic}</button><input type="text" class="bname" data-bi="label" value="${esc(b.label||'')}" placeholder="Nuovo pulsante" aria-label="Nome del pulsante"></div>
   <div class="bsec">Quando</div><div class="bcard bwhen"><span class="bai">${ico('cursor-click')}</span><span><b>Il pulsante</b> viene cliccato</span></div><div class="bflow" aria-hidden="true"><i></i></div>
   <div class="bsec">Fai</div>${acts.map((a,i)=>btnActHTML(a,i,acts.length,b)).join('')}<button type="button" class="bcard badd" data-ed="btnadd"><span class="bai">${ico('add')}</span><span>${acts.length?'Aggiungi azione':'Nuova azione'}</span></button><button type="button" class="bdone" data-ed="btndone">Fine</button></div>`);
@@ -9135,7 +9148,7 @@ const btnVal=(p,v)=>{const t=p.type;if(t==='number'){const n=parseFloat(v);retur
 function btnApply(db,row,list,c){(list||[]).forEach(e=>{const p=db.props.find(x=>x.id===e.pid);if(p)row.v[p.id]=btnVal(p,e.val==='pick'?'':bRes(e.val,c,row,db))})}
 async function btnRun(ed,b){
   if(!(b.acts||[]).length){toast('Aggiungi un’azione dalle impostazioni del pulsante');return}
-  const C={vars:{},added:null};
+  const C={vars:{},added:null,by:{}};
   const fx=()=>{};
   for(const a of b.acts){
     if(a.type==='vars'){(a.vars||[]).forEach(v=>{C.vars[v.name]=bRes(v.val,C)})}
@@ -9145,13 +9158,14 @@ async function btnRun(ed,b){
       const nb=bCopy(bBlocks(a),C);
       L.splice(a.pos==='above'?i:i+1,0,...nb);renderEditor(ed,null);
     }else if(a.type==='open'){
-      if(a.page==='@added'&&C.added){fx();if(C.added.page)goPage(C.added.page);else goRow(C.added.row.id);return}
+      if(isAdRef(a.page)){const A=a.page==='@added'?C.added:C.by[a.page.slice(7)];
+        if(A){fx();if(A.page)goPage(A.page);else{const rid=A.row.id,m=a.mode||'center';goRow(rid);setTimeout(()=>{if(panelId===rid&&OPEN_IN[m])pmodeSet(m,true)},140)}return}}
       const pg=a.page&&pageById(a.page);
       if(pg)goPage(pg.id);
       else if(a.url&&a.url.trim()){let u=a.url.trim();if(!/^[a-z][a-z0-9+.-]*:/i.test(u))u='https://'+u;if(/^(https?|mailto|tel):/i.test(u))window.open(u,'_blank','noopener');else toast('Link non valido')}
       else toast('Nessuna pagina o URL impostato');
     }else if(a.type==='editpages'){
-      if(a.target==='@added'){const x=C.added;if(x&&x.row){btnApply(x.db,x.row,a.props,C);save();renderEditor(ed,null)}continue}
+      if(isAdRef(a.target)){const x=a.target==='@added'?C.added:C.by[a.target.slice(7)];if(x&&x.row){btnApply(x.db,x.row,a.props,C);save();renderEditor(ed,null)}continue}
       const db=ROOT.dbs[a.target];if(!db||db.src){toast('Database non trovato');continue}
       const FL=bFlt(a,db),S0=S;let rows;S=db;try{rows=(db.rows||[]).filter(rw=>fPass(rw,FL,a.fjoin))}finally{S=S0}
       rows.forEach(rw=>btnApply(db,rw,a.props,C));save();renderEditor(ed,null);toast(rows.length+(rows.length===1?' pagina modificata':' pagine modificate'));
@@ -9174,12 +9188,12 @@ async function btnRun(ed,b){
     }else if(a.type==='addpage'){
       if(a.target&&a.target!=='sub'){
         const db=ROOT.dbs[a.target];if(!db||db.src||!db.props||!db.props.length){toast('Database non trovato');continue}
-        const tp=(db.templates||[]).find(x=>x.id===a.tpl),row={id:uid(),body:tp&&tp.body||'',v:tp?JSON.parse(JSON.stringify(tp.v)):{},by:acctId(),ct:Date.now()};if(tp){if(tp.blocks)row.blocks=bCopy(tp.blocks,C);row.icon=tp.icon}row.v[db.props[0].id]=bRes(a.title,C);btnApply(db,row,a.props,C);C.added={db,row};(db.rows=db.rows||[]).push(row);
+        const tp=(db.templates||[]).find(x=>x.id===a.tpl),row={id:uid(),body:tp&&tp.body||'',v:tp?JSON.parse(JSON.stringify(tp.v)):{},by:acctId(),ct:Date.now()};if(tp){if(tp.blocks)row.blocks=bCopy(tp.blocks,C);row.icon=tp.icon}row.v[db.props[0].id]=bRes(a.title,C);btnApply(db,row,a.props,C);C.added=C.by[a.id]={db,row};(db.rows=db.rows||[]).push(row);
         save();renderEditor(ed,null);toast('Pagina aggiunta a '+dbLabel(db));
       }else{
         const cp=ROOT.cur&&pageById(ROOT.cur);if(!cp){toast('Apri una pagina per aggiungere una sottopagina');continue}
         const np={id:'pg_'+uid(),title:bRes(a.title,C),icon:'',parent:cp.id,open:true,fav:false,by:acctId(),blocks:[newBlock()]};
-        ROOT.pages.push(np);cp.open=true;C.added={page:np.id};
+        ROOT.pages.push(np);cp.open=true;C.added=C.by[a.id]={page:np.id};
         if(edList(ed)===cp.blocks){const L=cp.blocks,nb=newBlock('page');nb.page=np.id;const i=L.findIndex(x=>x.id===b.id);L.splice(i<0?L.length:i+1,0,nb)}else pgLink(cp.id,np.id);
         save();renderSidebar();renderEditor(ed,null);toast('Sottopagina creata');
       }
@@ -9225,15 +9239,15 @@ document.addEventListener('click',e=>{
     const vs=ar.slice(0,ix+(ar[ix].type==='vars'?0:1)).flatMap(x=>x.vars||[]),names=BTOK.concat(vs.map(v=>v.name));
     const send=v=>{f.value=v;f.dispatchEvent(new Event('input',{bubbles:true}))};
     if(a==='btnat'){bPick(el,[...names.map(n=>['{'+n+'}',n,'at']),...ROOT.pages.filter(inScope).map(p=>[pTitle(p),pTitle(p),'document'])],v=>send(f.value+v));return}
-    const pid=f.dataset.bp,act=ar[ix];bFx(ed,b,ix,el,f,pid,act.target==='@added'?bAddDb(b,act):ROOT.dbs[act.target]);return}
+    const pid=f.dataset.bp,act=ar[ix];bFx(ed,b,ix,el,f,pid,bTgtDb(b,act));return}
   if(a==='btndd'){const hid=el.nextElementSibling,O=JSON.parse(el.dataset.o),d=hid.dataset;
-    popup(el,{width:'260px',build:()=>O.map(([v,l],n)=>{const [ic,h]=bOpt(d,v,l);return `<button type="button" class="it mit" data-p="${n}"><span class="mic">${ic}</span><span class="mtx">${h}</span>${hid.value===v?CKS:''}</button>`}).join(''),
+    popup(el,{width:d.ba==='mode'?'300px':'260px',build:()=>O.map(([v,l,nn],n)=>{const [ic,h]=bOpt(d,v,l,nn),ds=d.ba==='mode'&&OPEN_IN[v]?`<small style="display:block;color:var(--muted);font-size:12px;white-space:normal;line-height:1.3">${OPEN_IN[v][1]}</small>`:'';return `<button type="button" class="it mit" data-p="${n}"><span class="mic">${ic}</span><span class="mtx">${h}${ds}</span>${hid.value===v?CKS:''}</button>`}).join(''),
       click:n=>{closePop();const v=O[n][0];
-        if(v==='fx'){const row=el.closest('.bprow'),pid=d.bp,act=ar[ix],db=act.target==='@added'?bAddDb(b,act):ROOT.dbs[act.target];if(row&&db)bFx(ed,b,ix,el,hid,pid,db);return}
+        if(v==='fx'){const row=el.closest('.bprow'),pid=d.bp,act=ar[ix],db=bTgtDb(b,act);if(row&&db)bFx(ed,b,ix,el,hid,pid,db);return}
         hid.value=v;hid.dispatchEvent(new Event('input',{bubbles:true}));if(!d.dm&&d.ba!=='target'){renderEditor(ed,null)}}});return}
   if(a==='btnto'){const T=bTos(ar[ix]);if(T.length>=20)return;bPick(el,bWho().filter(x=>!T.includes(x[0])),v=>{T.push(v);touchB(b);renderEditor(ed,null)});return}
   if(a==='btnunto'){ar[ix].tos=bTos(ar[ix]).filter(x=>x!==el.dataset.v);touchB(b);renderEditor(ed,null);return}
-  if(a==='btnpg'){const add=ar.slice(0,ix).some(x=>x.type==='addpage');bPick(el,[['','Nessuna','close'],...(add?[['@added','Pagina aggiunta','add']]:[]),...ROOT.pages.filter(inScope).map(p=>[p.id,pTitle(p),'document'])],v=>{ar[ix].page=v;touchB(b);renderEditor(ed,null)});return}
+  if(a==='btnpg'){bPick(el,[['','Nessuna','close'],...bAdds(b,ar[ix]).map(x=>['@added:'+x.id,'Pagina aggiunta',bBadge(bAddN(b,x.id))]),...ROOT.pages.filter(inScope).map(p=>[p.id,pTitle(p),'document'])],v=>{ar[ix].page=v;touchB(b);renderEditor(ed,null)});return}
   if(a==='btnvar'){const v=ar[ix].vars||(ar[ix].vars=[]);v.push({name:'Variabile '+(ar.reduce((n,x)=>n+(x.vars||[]).length,0)+1),val:''});touchB(b);renderEditor(ed,null);return}
   if(a==='btnmore'){const it=[['up','Sposta su','arrow-up',!ix],['dn','Sposta giù','arrow-down',ix===ar.length-1],['above','Aggiungi azione sopra','add'],['below','Aggiungi azione sotto','add'],['dup','Duplica','copy'],['rm','Elimina','delete']];
     popup(el,{width:'230px',build:()=>it.map(([k,l,ic,off])=>`<button type="button" class="it mit" data-p="${k}"${off?' disabled':''}><span class="mic">${ico(ic)}</span><span class="mtx">${l}</span></button>`).join(''),
@@ -9244,7 +9258,7 @@ document.addEventListener('click',e=>{
         touchB(b);renderEditor(ed,null)}});return}
   if(a==='btnflt'){const act=ar[ix],db=ROOT.dbs[act.target];if(!db||db.src)return;bFlt(act,db);
     filterPop(el,false,{db,h:act,after:()=>{touchB(b);const t=el.querySelector('span');if(el.isConnected&&t)t.textContent=bFltLbl(act)}});return}
-  if(a==='btnprop'){const act=ar[ix],db=act.target==='@added'?bAddDb(b,act):ROOT.dbs[act.target];if(!db)return;
+  if(a==='btnprop'){const act=ar[ix],db=bTgtDb(b,act);if(!db)return;
     const used=new Set((act.props||[]).map(x=>x.pid)),L=btnPropsOf(db).filter(x=>!used.has(x.id));
     popup(el,{width:'260px',build:()=>`<input type="search" class="msearch" placeholder="Cerca una proprietà…" aria-label="Cerca una proprietà">`+(L.length?L.map(x=>`<button type="button" class="it mit" data-p="${x.id}" data-n="${esc(x.name.toLowerCase())}"><span class="mic">${propIco(x)}</span><span class="mtx">${esc(x.name)}</span></button>`).join(''):'<div class="empty" style="padding:6px 8px">Nessun’altra proprietà.</div>'),
       click:(k)=>{if(!L.some(x=>x.id===k))return;closePop();(act.props=act.props||[]).push({pid:k,val:''});touchB(b);renderEditor(ed,null)}});
