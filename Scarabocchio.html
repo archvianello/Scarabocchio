@@ -6256,7 +6256,7 @@ function addRow(pre){
 function deleteRow(id){if((S.templates||[]).some(t=>t.id===id)){S.templates=S.templates.filter(t=>t.id!==id);if(S.defaultTpl===id)S.defaultTpl=null;save();if(panelId===id||PSTACK.some(x=>x.id===id))closePanel();else renderInstances(S.id);return}
   {const rr=S.rows.find(r=>r.id===id);if(rr){const rd=ROOT.dbs[rootOf(S)]||S,tp=rd.props&&rd.props[0];
     trashAdd({id:'tr_'+uid(),kind:'row',title:tp&&rr.v?String(rr.v[tp.id]||''):'',icon:'',at:Date.now(),by:acctId(),db:rootOf(S),dbName:rd.name||'',row:structuredClone(rr),pages:[],dbs:{}})}}
-  S.rows=S.rows.filter(r=>r.id!==id);relPurge(rootOf(S),id);save();const _s0=S,_c0=CTX;/* chiude il pannello solo se la riga eliminata è quella aperta (o è nello stack): eliminare righe di un database dentro una pagina aperta non deve chiuderla */if(panelId===id||PSTACK.some(x=>x.id===id))closePanel();renderInstances(S.id);Object.values(ROOT.dbs).forEach(d=>{if(!d.src&&d.id!==rootOf(_s0)&&(d.props||[]).some(q=>q.type==='relation'&&q.rdb===rootOf(_s0)))renderInstances(d.id)});S=_s0;if(_c0&&_c0.isConnected)CTX=_c0;if(typeof renderSidebar==='function')renderSidebar()}
+  const _up=panelId===id&&PSTACK.length?PSTACK[PSTACK.length-1]:null;S.rows=S.rows.filter(r=>r.id!==id);relPurge(rootOf(S),id);save();const _s0=S,_c0=CTX;/* chiude il pannello solo se la riga eliminata è quella aperta (o è nello stack): eliminare righe di un database dentro una pagina aperta non deve chiuderla */if(panelId===id||PSTACK.some(x=>x.id===id))closePanel();renderInstances(S.id);Object.values(ROOT.dbs).forEach(d=>{if(!d.src&&d.id!==rootOf(_s0)&&(d.props||[]).some(q=>q.type==='relation'&&q.rdb===rootOf(_s0)))renderInstances(d.id)});S=_s0;if(_c0&&_c0.isConnected)CTX=_c0;if(typeof renderSidebar==='function')renderSidebar();if(_up&&ROOT.dbs[_up.db.id]){S=_up.db;openPanel(_up.id)}}
 
 /* ---------- pannello riga ---------- */
 function pnav(r,d){if(!r||r.tpl||!PD)return null;const prev=S;S=PD;let rs;try{rs=visibleRows(view())}finally{S=prev}const i=rs.findIndex(x=>x.id===r.id);return i<0?null:rs[i+d]||null}
@@ -6276,6 +6276,7 @@ function renderPanel(){
   fixEditable($('panelHost'));mountDbs($('panelHost'));renderTbr();plmMount($('panelHost'));try{renderCrumbs()}catch(e){}
 }
 function openPanel(id){closePop();let v=null;try{v=S&&S.views?view():null}catch(e){}PV=v;const ov=v&&v.openIn;PMODE=(ov&&OPEN_IN[ov])?ov:openDef(v);PBACK=PMODE==='full'?'side':PMODE;{const po=panelId&&PD&&PD!==S?(PD.rows||[]).concat(PD.templates||[]).find(x=>x.id===panelId):null;if(po&&JSON.stringify(po.blocks||[]).includes('"db":"'+S.id+'"'))PSTACK.push({id:panelId,db:PD});else if(panelId&&PD!==S)PSTACK=[]}CRX=false;panelId=id;PD=S;renderPanel()}
+function popPanel(){if(!(panelId&&PD&&PSTACK.length)){closePanel();return}const e=PSTACK.pop();panelId=null;PD=null;S=e.db;openPanel(e.id)}
 function closePanel(){const fp=PD;if(fp&&document.querySelector('.fd')){const s0=S;renderInstances(fp.id);S=s0}panelId=null;PD=null;PSTACK=[];CRX=false;try{renderCrumbs()}catch(e){}$('panelHost').innerHTML='';try{plmClean()}catch(e){}closeSlash();try{renderTbr()}catch(e){}if(isHome())renderHomeCal()}
 
 /* ---------- popover ----------
@@ -6384,7 +6385,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;
     if(!top)closePop();
     else if(!top.ghost)popPromote(top.el);
     else{const b=popBackBtn(popEl);if(b)b.click();else closePop()}}
-  else if(panelId)closePanel()});
+  else if(panelId)popPanel()});
 const opt=(val,label,sel)=>`<option value="${esc(val)}" ${sel?'selected':''}>${esc(label)}</option>`;
 
 function textPop(anchor,rid,pid){
@@ -7279,7 +7280,8 @@ reduce|S|lista, espressione, valore iniziale|Riduce la lista a un singolo valore
 flat|L|lista, profondità|Appiattisce le liste annidate fino alla profondità indicata.
 count|S|lista|Numero di elementi.
 #Speciali
-id|T||ID della pagina corrente.`;
+id|T||ID della pagina corrente.
+context|S|"This page"|Restituisce la pagina corrente (o quella del pulsante): usa context("This page").prop("Nome") per leggerne le proprietà.`;
 const FNS=[],FNM={},FNA=[];
 FNT.split('\n').forEach(l=>{
   if(l[0]==='#'){FNS.push({t:l.slice(1),f:[]});return}
@@ -7503,6 +7505,14 @@ function call(n,E){
      if(f==='every')return l.every((c,i)=>B(r(c,i)));
      if(f==='flatMap')return l.flatMap((c,i)=>{const v=r(c,i);return Array.isArray(v)?v:[v]});
      return l.map(r)}
+   case 'context':{
+     /* come Notion: context("This page") è la pagina in cui si trova la formula (o il pulsante), utilizzabile con .prop("Nome") */
+     const k=String(a[0]?X(ev(a[0],E)):'this page').trim().toLowerCase().replace(/[\s_-]+/g,'');
+     if(k==='thispage'||k==='questapagina'||k==='page'||k==='pagina'){
+       const row=E.r,db=E.db;if(!row||!db)er('context: nessuna pagina corrente');
+       const tp=db.props&&db.props[0],name=tp&&row.v?String(row.v[tp.id]||'').trim():'';
+       return {$page:1,db:db,row:row,name:name||'Senza titolo'}}
+     er('context: valore sconosciuto «'+(a[0]?X(ev(a[0],E)):'')+'». Prova context("This page")')}
    case 'sort':{const l=ev(a[0],E);return a[1]?srt(l,(c,x)=>N(ev(a[1],w({current:c,next:x})))):srt(l)}
   }
   if(!FN[f])er('Funzione sconosciuta: '+f);
@@ -7905,7 +7915,7 @@ document.addEventListener('click',e=>{
   if(a==='group'){groupPop(el);return}
   if(a==='addprop'){propsPop(el,true);return}
   if(a==='props'){propsPop(el);return}
-  if(a==='closepanel'){closePanel();return}
+  if(a==='closepanel'){popPanel();return}
   if(a==='pexpand'){if(PMODE==='full')pmodeSet(PBACK||'side',true);else{PBACK=PMODE;pmodeSet('full',true)}return}
   if(a==='pmode'){pmodePop(el);return}
   if(a==='pprev'||a==='pnext'){const n=pnav(rowById(panelId),a==='pprev'?-1:1);if(n){panelId=n.id;renderPanel();const pn=$('panel');if(pn)pn.scrollTop=0}return}
@@ -8981,8 +8991,10 @@ const BACT={
 const BTOK=['Chi clicca','Creatore della pagina','Data attivazione','Ora attivazione','Oggi','Questa pagina'];
 const bNow=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return {day:d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()),hm:z(d.getHours())+':'+z(d.getMinutes())}};
 /* sostituisce {…} con i valori; un testo che inizia con = è una formula */
+let BTHIS=null;
 function bRes(v,c,row,db){
   let s=String(v==null?'':v);if(!c)return s;
+  if(!row&&BTHIS){row=BTHIS.row;db=BTHIS.db}
   const n=bNow(),cp=ROOT.cur&&pageById(ROOT.cur),me=people().find(x=>x.id===acctId());
   const map={'Chi clicca':personName(me)||(UI.name||'').trim()||'Tu','Data attivazione':n.day,'Oggi':n.day,'Ora attivazione':n.day+' '+n.hm,'Questa pagina':cp?pTitle(cp):''};
   map['Creatore della pagina']=personName(people().find(x=>x.id===(cp&&cp.by||acctId())));
@@ -9152,7 +9164,8 @@ function btnApply(db,row,list,c){(list||[]).forEach(e=>{const p=db.props.find(x=
 /* la pagina (riga di database o template) in cui si trova il pulsante */
 function bThis(b){for(const db of Object.values(ROOT.dbs)){if(db.src)continue;for(const row of (db.rows||[]).concat(db.templates||[])){let hit=false;eachBlock(row.blocks,x=>{if(x===b||x.id===b.id)hit=true});if(hit)return {db,row}}}return null}
 function btnRefreshDb(db){const s0=S,c0=CTX;try{renderInstances(db.id);Object.values(ROOT.dbs).forEach(d=>{if(!d.src&&d.id!==db.id&&(d.props||[]).some(q=>q.type==='relation'&&q.rdb===db.id))renderInstances(d.id)});renderSidebar()}catch(e){console.error(e)}S=s0;if(c0&&c0.isConnected)CTX=c0}
-async function btnRun(ed,b){
+async function btnRun(ed,b){const _t=BTHIS;BTHIS=bThis(b);try{return await btnRun0(ed,b)}finally{BTHIS=_t}}
+async function btnRun0(ed,b){
   if(!(b.acts||[]).length){toast('Aggiungi un’azione dalle impostazioni del pulsante');return}
   const C={vars:{},added:null,by:{}};
   const fx=()=>{};
@@ -9201,7 +9214,7 @@ async function btnRun(ed,b){
         const cp=ROOT.cur&&pageById(ROOT.cur);if(!cp){toast('Apri una pagina per aggiungere una sottopagina');continue}
         const np={id:'pg_'+uid(),title:bRes(a.title,C),icon:'',parent:cp.id,open:true,fav:false,by:acctId(),blocks:[newBlock()]};
         ROOT.pages.push(np);cp.open=true;C.added=C.by[a.id]={page:np.id};
-        if(edList(ed)===cp.blocks){const L=cp.blocks,nb=newBlock('page');nb.page=np.id;const i=L.findIndex(x=>x.id===b.id);L.splice(i<0?L.length:i+1,0,nb)}else pgLink(cp.id,np.id);
+        {const L=edList(ed);if(L&&(L===cp.blocks||L.some(x=>x.id===b.id))){const nb=newBlock('page');nb.page=np.id;const i=L.findIndex(x=>x.id===b.id);L.splice(i<0?L.length:i+1,0,nb)}else pgLink(cp.id,np.id)}
         save();renderSidebar();renderEditor(ed,null);toast('Sottopagina creata');
       }
     }
