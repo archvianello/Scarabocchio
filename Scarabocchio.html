@@ -10758,10 +10758,10 @@ function stripDbBlocks(ids){
 function purgeDb(id,seen,acc){
   if(seen.has(id))return;seen.add(id);
   const d=ROOT.dbs[id];if(!d||dbRefs(id)>0)return;
-  if(d.src){if(trashCtx)trashCtx.dbs[id]=structuredClone(d);delete ROOT.dbs[id];return}                       /* vista collegata: i dati restano nell'originale */
+  if(d.src){if(trashCtx)trashCtx.dbs[id]=JSON.parse(JSON.stringify(d));delete ROOT.dbs[id];return}                       /* vista collegata: i dati restano nell'originale */
   const rows=(d.rows||[]).slice(),tpls=(d.templates||[]).slice();
   const links=Object.keys(ROOT.dbs).filter(k=>ROOT.dbs[k]&&ROOT.dbs[k].src===id);
-  if(trashCtx){trashCtx.dbs[id]=structuredClone(d);links.forEach(k=>{trashCtx.dbs[k]=structuredClone(ROOT.dbs[k])})}
+  if(trashCtx){trashCtx.dbs[id]=structuredClone(d);links.forEach(k=>{trashCtx.dbs[k]=JSON.parse(JSON.stringify(ROOT.dbs[k]))})}
   delete ROOT.dbs[id];                                          /* da qui in poi le sue righe non contano più come riferimenti */
   rows.forEach(r=>relPurge(id,r.id));                           /* toglie le righe dalle relazioni degli altri database */
   acc.rows+=rows.length;acc.dbs++;
@@ -12708,7 +12708,7 @@ function trashRestore(id){
     if(!d||d.src){toast('Il database di questa pagina non esiste più: ripristina prima il database');return false}
     if(!(d.rows||[]).some(r=>r.id===t.row.id))d.rows.push(structuredClone(t.row));
   }else{
-    Object.entries(t.dbs||{}).forEach(([k,d])=>{if(!ROOT.dbs[k])ROOT.dbs[k]=structuredClone(d)});
+    Object.entries(t.dbs||{}).forEach(([k,d])=>{if(!ROOT.dbs[k])ROOT.dbs[k]=d.src?mkLink(structuredClone(d),ROOT.dbs):structuredClone(d)});
     Object.keys(ROOT.dbs).forEach(k=>{const d=ROOT.dbs[k];if(d&&d.src&&!ROOT.dbs[d.src])delete ROOT.dbs[k]});
     if(t.kind==='page'){
       const have=new Set(ROOT.pages.map(p=>p.id)),ps=structuredClone(t.pages).filter(p=>!have.has(p.id)),mine=new Set(ps.map(p=>p.id));
@@ -16619,8 +16619,9 @@ function wkTake(db,c){
   ROOT.pages.forEach(x=>{pgUnlink(x.blocks,c.id);if(!x.blocks.length)x.blocks.push(newBlock())});
 }
 function wkUndoable(dbId,msg){
-  const pages=structuredClone(ROOT.pages),dbs=structuredClone(ROOT.dbs),cur=ROOT.cur;
-  return ()=>toast(msg,{label:'Annulla',fn:()=>{closePanel();ROOT.pages=pages;ROOT.dbs=dbs;ROOT.cur=cur;S=ROOT.dbs[Object.keys(ROOT.dbs)[0]];CTX=null;save();renderPage()}});
+  /* JSON e non structuredClone: le viste collegate sono Proxy e non si possono clonare */
+  const snap=JSON.stringify({pages:ROOT.pages,dbs:ROOT.dbs}),cur=ROOT.cur;
+  return ()=>toast(msg,{label:'Annulla',fn:()=>{closePanel();const o=JSON.parse(snap);fixLinks(o);ROOT.pages=o.pages;ROOT.dbs=o.dbs;ROOT.cur=cur;S=ROOT.dbs[Object.keys(ROOT.dbs)[0]];CTX=null;save();renderPage()}});
 }
 function wkToggle(id){
   const p=pageById(id);if(!p||p.tplFor||isCollab())return;
