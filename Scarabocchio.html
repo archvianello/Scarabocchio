@@ -490,10 +490,10 @@ tr:hover .open,.open:focus-visible{opacity:1}
 .fchr:hover,.fchr:focus-visible{background:var(--hover);outline:0}
 .fchr:disabled{opacity:.45;cursor:default;background:none}
 .fcho{padding-left:30px}
-.fchg{font-weight:600}.fchg .fchi{display:inline-flex;width:16px;height:16px;flex:none}.fchg .fchi svg{width:16px;height:16px}
-.fchg.g-prog{color:var(--h-blue,#2f7bd9)}.fchg.g-done{color:var(--h-green,#3a9a63)}.fchg.g-todo{color:var(--muted)}
-.fchb{display:inline-flex;align-items:center;justify-content:center;flex:none;width:16px;height:16px;border-radius:4px;border:1.5px solid color-mix(in srgb,var(--fg) 35%,transparent);background:var(--bg);color:var(--accent-fg)}
-.fchb .ic{width:12px;height:12px;color:var(--accent-fg)}
+.fchgr{font-weight:600}.fchgr .fchi{display:inline-flex;width:16px;height:16px;flex:none}.fchgr .fchi svg{width:16px;height:16px}
+.fchgr.g-prog{color:var(--h-blue,#2f7bd9)}.fchgr.g-done{color:var(--h-green,#3a9a63)}.fchgr.g-todo{color:var(--muted)}
+.fchb{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;width:16px;height:16px;border-radius:4px;border:1.5px solid color-mix(in srgb,var(--fg) 35%,transparent);background:var(--bg);color:var(--accent-fg)}
+.fchb svg{display:block;width:12px;height:12px;color:var(--accent-fg)}
 .fchb i{display:block;width:8px;height:2px;border-radius:1px;background:var(--accent-fg)}
 .fchb.on,.fchb.part{background:var(--accent);border-color:var(--accent)}
 .fchs{height:1px;margin:6px 4px;background:var(--line)}
@@ -4608,18 +4608,19 @@ const FGIC={
   todo:'<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.2 2.2"/></svg>',
   prog:'<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.3 7.2L13 10L8.3 12.8Z" fill="currentColor"/></svg>',
   done:'<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7.2 10.2l2 2 3.6-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'};
+const FCK='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.6 8.3l2.9 2.9 6-6.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function fStatusPop(anchor,p,x,onChange){
   document.querySelectorAll('.fm').forEach(n=>n.remove());
   stNorm(p);
   const Z=fZ(),box=document.createElement('div');box.className='fm fchk';box.setAttribute('role','dialog');box.tabIndex=-1;
   const opL=(OPS.select.find(k=>k[0]===x.op)||OPS.select[0])[1];
-  const cb=(on,part)=>`<span class="fchb${on?' on':''}${part?' part':''}">${on?ico('checkmark'):part?'<i></i>':''}</span>`;
+  const cb=(on,part)=>`<span class="fchb${on?' on':''}${part?' part':''}">${on?FCK:part?'<i></i>':''}</span>`;
   const draw=()=>{
     const cur=fVals(x.value),os=p.options||[];
     box.innerHTML=`<div class="fchh">${esc(p.name)} <b>${esc(opL)}</b></div><div class="fchl">`+
       STG.map(([g,l])=>{const gs=os.filter(o=>o.g===g);if(!gs.length)return '';
         const n=gs.filter(o=>cur.includes(o.name)).length;
-        return `<button type="button" class="fchr fchg g-${g}" data-g="${g}" role="checkbox" aria-checked="${n===gs.length?'true':n?'mixed':'false'}">${cb(n===gs.length,n>0&&n<gs.length)}<span class="fchi">${FGIC[g]}</span><span class="fcht">${esc(l)}</span></button>`+
+        return `<button type="button" class="fchr fchgr g-${g}" data-g="${g}" role="checkbox" aria-checked="${n===gs.length?'true':n?'mixed':'false'}">${cb(n===gs.length,n>0&&n<gs.length)}<span class="fchi">${FGIC[g]}</span><span class="fcht">${esc(l)}</span></button>`+
           gs.map(o=>`<button type="button" class="fchr fcho" data-n="${esc(o.name)}" role="checkbox" aria-checked="${cur.includes(o.name)}">${cb(cur.includes(o.name))}${chip(p,o.name)}</button>`).join('')}).join('')+
       `</div><div class="fchs"></div><button type="button" class="fchr fchc" data-clr="1"${cur.length?'':' disabled'}>Cancella selezione</button>`;
   };
