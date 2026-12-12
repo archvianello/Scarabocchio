@@ -913,7 +913,7 @@ a.sbhome{text-decoration:none}
 .fsopt{margin-top:18px}.fsopt summary{cursor:pointer;font-weight:600;padding:6px 0}
 .soonb{font-size:11px;padding:1px 7px;border-radius:99px;background:var(--hover);color:var(--muted)}
 .tlin{position:relative;--lw:0px}.tll{display:none!important}.tlin.wtbl{--lw:200px}.tlin.wtbl .tll{display:flex!important;align-items:center;line-height:1.3}.tll .tlttl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tll>.opn{top:50%;right:6px;transform:translateY(-50%)}
-.tlr{display:flex;border-bottom:0}
+.tlr{display:flex;border-bottom:0}.tlgr .lh{position:sticky;left:0;z-index:3;background:var(--bg);min-width:200px}
 .tll{position:sticky;left:0;z-index:2;flex:none;width:var(--lw);background:var(--bg);border-right:1px solid var(--line);padding:0 8px;line-height:34px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer}
 .tlr:not(.tlh) .tll:hover{background:var(--hover)}
 .tlt{position:relative;flex:none;height:34px}
@@ -4871,7 +4871,7 @@ function settingsPop(anchor){
   if(v.type==='chart'){chartSettingsPop(anchor);return}
   const it=(ic,l,val,a,dis)=>`<button type="button" class="it mit" data-p="${a||'soon'}"${dis?' disabled':''}><span class="mic">${ic}</span><span class="mtx">${l}</span>${val?`<span class="msc">${esc(val)}</span>`:''}${dis?'':MARS}</button>`;
   const plain=(ic,l,a)=>`<button type="button" class="it mit" data-p="${a||'soon'}"><span class="mic">${ic}</span><span class="mtx">${l}</span></button>`;
-  const grp=!['gallery','vtable','calendar','timeline','map','feed'].includes(v.type);
+  const grp=!['vtable','calendar','map','feed'].includes(v.type);
   const g=prop(v.group);
   const isDv=['calendar','timeline'].includes(v.type),dc=isDv?dateCfg(v):{},dv=dc.sp?dc.sp.name+(dc.ep?' – '+dc.ep.name:''):'Nessuna';
   popup(anchor,{width:'320px',
@@ -6032,7 +6032,14 @@ function galleryHTML(v){
   if(!lst){o.fl=new Set(v.fullLine||[]);o.titleInline=!!v.titleInline}
   const lim=(v.limit||50)+(LIMX[v.id+'|gal']||0),shown=rows.slice(0,lim),sz=GALW[v.cardSize]?v.cardSize:'m';
   const cls=['gal','gsz-'+sz,v.cwrap===false?'nowrapc':'',lst?'cl-list':'',v.fitMedia?'fitm':''].filter(Boolean).join(' ');
-  return `<div class="${cls}" style="--galw:${GALW[sz]}px">${shown.map(r=>card(r,ps,'',o)).join('')}</div>`+(rows.length>shown.length?`<button class="addrow" data-act="loadmorecol" data-gkey="gal">Carica altri (${rows.length-shown.length})</button>`:'');
+  const gg=prop(v.group),gps=gg&&canGroup(gg)?gVisible(v,groupOrd(v,groupRows(v.group,shown,v.gby,v.gsort),gg)):null;
+  const grid=L=>`<div class="${cls}" style="--galw:${GALW[sz]}px">${L.map(r=>card(r,ps,'',o)).join('')}</div>`;
+  const body=gps?gps.map(gr=>{let h='';
+    if(gr.label!==null){if(gr.empty&&!gr.rows.length)return '';const k=v.id+'|'+gr.key,c=collapsed.has(k);
+      h=`<div class="lh gt${c?' shut':''}" role="button" tabindex="0" aria-expanded="${!c}" data-act="gtoggle" data-k="${esc(k)}"><span class="gtc">${gTri(!c)}</span>${gr.color?`<span class="chip c-${gr.color}">${esc(gr.label)}</span>`:`<b>${esc(gr.label)}</b>`}<span class="cnt">${gr.rows.length}</span></div>`;
+      if(c)return h}
+    return h+(gr.rows.length?grid(gr.rows):'')}).join(''):grid(shown);
+  return body+(rows.length>shown.length?`<button class="addrow" data-act="loadmorecol" data-gkey="gal">Carica altri (${rows.length-shown.length})</button>`:'');
 }
 
 /* ---------- calendario e timeline ---------- */
@@ -6123,11 +6130,12 @@ function calHTML(v){
 function tlHTML(v){
   const {sp,ep}=dateCfg(v);if(!sp)return noDateHTML();
   const sc=['day','week','month'].includes(v.scale)?v.scale:'week',ppd={day:34,week:16,month:5}[sc],t=todayDn(),items=[],und=[];
-  visibleRows(v).slice(0,v.limit||50).forEach(r=>{
+  let cur=null;const tg=prop(v.group),gAll=tg&&canGroup(tg)?gVisible(v,groupOrd(v,groupRows(v.group,visibleRows(v).slice(0,v.limit||50),v.gby,v.gsort),tg)):[{label:null,key:'',rows:visibleRows(v).slice(0,v.limit||50)}];
+  gAll.forEach(gr=>{cur=gr;gr.rows.forEach(r=>{
     const dx=DX(r,sp),a=dnOk(r.v[sp.id])?dn(r.v[sp.id]):null,b=ep&&dnOk(r.v[ep.id])?dn(r.v[ep.id]):(a!=null&&dx.e&&dnOk(dx.e)?dn(dx.e):null),s=a??b;
     if(s==null){und.push(r);return}
-    let e=b??a;if(e<s)e=s;items.push({r,s,e,tb:e>s?tbOf(r,sp):null,rg:(ep&&dnOk(r.v[ep.id]))||(dx.e&&dnOk(dx.e))});
-  });
+    let e=b??a;if(e<s)e=s;items.push({gr:cur,r,s,e,tb:e>s?tbOf(r,sp):null,rg:(ep&&dnOk(r.v[ep.id]))||(dx.e&&dnOk(dx.e))});
+  })});
   let lo=Math.min(t,...items.map(i=>i.s))-3,hi=Math.max(t,...items.map(i=>i.e))+7;
   if(hi-lo>1500){lo=t-90;hi=lo+1500}
   if(hi-lo<35)hi=lo+35;
@@ -6143,7 +6151,12 @@ function tlHTML(v){
   else bot=seg(ym,(n,c)=>c*ppd>22?dLab(n,{month:'short'}):'');
   const wk=`linear-gradient(90deg,var(--wkd) ${5*ppd}px,var(--wke) ${5*ppd}px)`,bg=sc==='month'?'background:var(--wkd);':sc==='day'?`background-image:${wk};background-size:${7*ppd}px 100%;`:`background-image:${wk},linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:${7*ppd}px 100%,${7*ppd}px 100%;`;
   const npr=shownProps(v).filter(p=>p!==S.props[0]).length,lst=v.cardLayout==='list'&&npr>0,rh=lst?14+(1+npr)*24:(npr?44:34);
-  const rowsH=items.map(({r,s,e,tb,rg})=>{const ti=esc(rowTitle(r)),pr=evProps(r,v);
+  let lastG=null;
+  const rowsH=items.map(({r,s,e,tb,rg,gr})=>{const ti=esc(rowTitle(r)),pr=evProps(r,v);
+    let hd='';
+    if(gr&&gr.label!==null){const k=v.id+'|'+gr.key,c=collapsed.has(k);
+      if(gr!==lastG){lastG=gr;hd=`<div class="tlr tlgr"><div class="lh gt${c?' shut':''}" role="button" tabindex="0" aria-expanded="${!c}" data-act="gtoggle" data-k="${esc(k)}"><span class="gtc">${gTri(!c)}</span>${gr.color?`<span class="chip c-${gr.color}">${esc(gr.label)}</span>`:`<b>${esc(gr.label)}</b>`}<span class="cnt">${gr.rows.length}</span></div></div>`}
+      if(c)return hd}
     let sk='',off=0,tt=ti;
     if(tb){
       const ds=tbDays(s,e,tb);
@@ -6154,7 +6167,7 @@ function tlHTML(v){
       }
       tt+=' · '+esc(tbSummary(tb));
     }
-    return `<div class="tlr"><div class="tll" data-act="open" data-row="${r.id}" style="height:${rh}px"><span class="tlttl">${rowIcoS(r)}${ti||'<span class="ph">Senza titolo</span>'}</span>${v.tlTable?OPNB(r):''}</div><div class="tlt" style="width:${W}px;height:${rh}px;${bg}"><div class="tlbar${pr?' tlc':''}${sk?' tlsk':''}" data-act="open" data-row="${r.id}" data-s="${s}" data-e="${e}" data-ppd="${ppd}" title="${tt}" ${ccd(r)} style="${ccv(r)}left:${(s-lo)*ppd}px;width:${Math.max((e-s+1)*ppd,8)}px;${pr?'height:'+(rh-10)+'px':''}">${sk}<div class="tlw"${off?` style="padding-left:${off+8}px"`:''}><span class="evt">${rowIcoS(r)}${ti||'<span class="ph">Senza titolo</span>'}</span>${pr}</div>${ep||rg?'<i class="tlg tlg-l" data-h="l"></i><i class="tlg tlg-r" data-h="r"></i>':''}</div></div></div>`}).join('');
+    return hd+`<div class="tlr"><div class="tll" data-act="open" data-row="${r.id}" style="height:${rh}px"><span class="tlttl">${rowIcoS(r)}${ti||'<span class="ph">Senza titolo</span>'}</span>${v.tlTable?OPNB(r):''}</div><div class="tlt" style="width:${W}px;height:${rh}px;${bg}"><div class="tlbar${pr?' tlc':''}${sk?' tlsk':''}" data-act="open" data-row="${r.id}" data-s="${s}" data-e="${e}" data-ppd="${ppd}" title="${tt}" ${ccd(r)} style="${ccv(r)}left:${(s-lo)*ppd}px;width:${Math.max((e-s+1)*ppd,8)}px;${pr?'height:'+(rh-10)+'px':''}">${sk}<div class="tlw"${off?` style="padding-left:${off+8}px"`:''}><span class="evt">${rowIcoS(r)}${ti||'<span class="ph">Senza titolo</span>'}</span>${pr}</div>${ep||rg?'<i class="tlg tlg-l" data-h="l"></i><i class="tlg tlg-r" data-h="r"></i>':''}</div></div></div>`}).join('');
   const zoom=`<div class="seg">${[['day','Giorni'],['week','Settimane'],['month','Mesi']].map(([k,l])=>`<button type="button" data-act="tlzoom" data-s="${k}" aria-pressed="${sc===k}">${l}</button>`).join('')}</div>`;
   return `<div class="calbar"><button class="tb" data-act="tltoday">Oggi</button>${zoom}</div><div class="tlscroll" data-v="${v.id}"><div class="tlin${v.tlTable?' wtbl':''}" style="width:calc(var(--lw) + ${W}px)"><div class="tlr tlh"><div class="tll"></div><div class="tlt" style="width:${W}px"><div class="tlrow">${top}</div><div class="tlrow">${bot}</div></div></div>${rowsH}<div class="tltd" style="left:calc(var(--lw) + ${(t-lo)*ppd+ppd/2}px)"></div></div></div>`+(items.length?'':'<p class="empty">Nessun elemento con una data.</p>')+undatedHTML(und);
 }
