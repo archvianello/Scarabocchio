@@ -8994,7 +8994,7 @@ function btnWarn(b){
   for(const a of b.acts||[]){
     if(a.type==='insert'&&!bBlocks(a).some(x=>x.type!=='text'||String(x.text||'').trim()))return 'Manca il contenuto da inserire';
     if(a.type==='open'&&!a.page&&!String(a.url||'').trim())return 'Manca la pagina o l’URL';
-    if((a.type==='delpages'&&!ROOT.dbs[a.target])||(a.type==='editpages'&&!isAdRef(a.target)&&!ROOT.dbs[a.target])||(a.type==='addpage'&&a.target!=='sub'&&!ROOT.dbs[a.target]))return 'Manca il database';
+    if((a.type==='delpages'&&!ROOT.dbs[a.target])||(a.type==='editpages'&&a.target!=='@this'&&!isAdRef(a.target)&&!ROOT.dbs[a.target])||(a.type==='addpage'&&a.target!=='sub'&&!ROOT.dbs[a.target]))return 'Manca il database';
   }
   if((b.acts||[]).some(a=>a.type==='notify'&&!bTos(a).length))return 'Manca il destinatario';
   return '';
@@ -9072,9 +9072,9 @@ function btnActHTML(a,i,n,b){
     if(db&&(db.templates||[]).length)head+=`<span>come</span><select class="bsel" data-ba="tpl" aria-label="Modello"><option value="">Vuota</option>${db.templates.map(t=>`<option value="${t.id}"${a.tpl===t.id?' selected':''}>${esc(String(t.v[db.props[0].id]||'Modello'))}</option>`).join('')}</select>`;
     body=`<label class="bl">Titolo della nuova pagina</label>${bAt(fld('title',a.title,'Senza titolo'))}${db&&!db.src?btnPropsHTML(a,db):''}`;
   }else if(a.type==='editpages'){
-    const dbs=Object.values(ROOT.dbs).filter(x=>!x.src),ad=isAdRef(a.target),db=ad?bAddDb(b,a):ROOT.dbs[a.target];
-    head+=`<select class="bsel" data-ba="target" aria-label="Database">${bAdds(b,a).map(x=>`<option value="@added:${x.id}" data-n="${bAddN(b,x.id)}"${a.target==='@added:'+x.id?' selected':''}>Pagina aggiunta</option>`).join('')}${dbs.length?dbs.map(x=>`<option value="${x.id}"${a.target===x.id?' selected':''}>${esc(dbLabel(x))}</option>`).join(''):'<option value="">Nessun database</option>'}</select>`;
-    body=ad&&db?`<label class="bl">Imposta</label>${btnPropsHTML(a,db)}`:db?(bFlt(a,db),`<label class="bl">Pagine da modificare</label><button type="button" class="bsel wide bdd bflt" data-ed="btnflt" aria-label="Filtro delle pagine da modificare">${TIC.filter}<span>${esc(bFltLbl(a))}</span>${ico('chevron-down')}</button><label class="bl">Imposta</label>${btnPropsHTML(a,db)}`):'<p class="bnote">Crea prima un database in questa pagina.</p>';
+    const dbs=Object.values(ROOT.dbs).filter(x=>!x.src),ad=isAdRef(a.target),db=ad?bAddDb(b,a):a.target==='@this'?(bThis(b)||{}).db:ROOT.dbs[a.target];
+    head+=`<select class="bsel" data-ba="target" aria-label="Database"><option value="@this"${a.target==='@this'?' selected':''}>Questa pagina</option>${bAdds(b,a).map(x=>`<option value="@added:${x.id}" data-n="${bAddN(b,x.id)}"${a.target==='@added:'+x.id?' selected':''}>Pagina aggiunta</option>`).join('')}${dbs.length?dbs.map(x=>`<option value="${x.id}"${a.target===x.id?' selected':''}>${esc(dbLabel(x))}</option>`).join(''):'<option value="">Nessun database</option>'}</select>`;
+    body=a.target==='@this'?(db?`<label class="bl">Imposta</label>${btnPropsHTML(a,db)}`:'<p class="bnote">Questa pagina non è dentro un database, quindi non ha proprietà da modificare.</p>'):ad&&db?`<label class="bl">Imposta</label>${btnPropsHTML(a,db)}`:db?(bFlt(a,db),`<label class="bl">Pagine da modificare</label><button type="button" class="bsel wide bdd bflt" data-ed="btnflt" aria-label="Filtro delle pagine da modificare">${TIC.filter}<span>${esc(bFltLbl(a))}</span>${ico('chevron-down')}</button><label class="bl">Imposta</label>${btnPropsHTML(a,db)}`):'<p class="bnote">Crea prima un database in questa pagina.</p>';
   }else if(a.type==='delpages'){
     const dbs=Object.values(ROOT.dbs).filter(x=>!x.src),db=ROOT.dbs[a.target];
     head+=`<select class="bsel" data-ba="target" aria-label="Database">${dbs.length?dbs.map(x=>`<option value="${x.id}"${a.target===x.id?' selected':''}>${esc(dbLabel(x))}</option>`).join(''):'<option value="">Nessun database</option>'}</select>`;
@@ -9097,6 +9097,7 @@ function bOpt(sel,v,l,nn){
     return o?['',`<span class="chip c-${o.color||'gray'}">${esc(v)}</span>`]:[c(v==='1'?'checkmark-square':'close'),esc(l)]}
   if(k==='pos')return [c(v==='above'?'arrow-up':'arrow-down'),esc(l)];
   if(k==='mode'&&OPEN_IN[v])return [ico(OPEN_IN[v][2]),esc(l)];
+  if(k==='target'&&v==='@this')return [c('document'),esc(l)];
   if(k==='target'&&isAdRef(v))return [bBadge(nn||1),esc(l)];
   if(k==='target'){const d=ROOT.dbs[v];return [d&&d.icon&&ICONS[d.icon]?icoC(d.icon,d.iconColor):c(v==='sub'?'document':v==='@added'?'add':'database'),esc(l)]}
   return [c('document'),esc(l)];
@@ -9146,6 +9147,8 @@ function btnAsk(a){
 }
 const btnVal=(p,v)=>{const t=p.type;if(t==='number'){const n=parseFloat(v);return isFinite(n)?n:''}if(t==='checkbox')return v==='1';if(t==='multi')return String(v||'').split(',').map(x=>x.trim()).filter(Boolean);return v||''};
 function btnApply(db,row,list,c){(list||[]).forEach(e=>{const p=db.props.find(x=>x.id===e.pid);if(p)row.v[p.id]=btnVal(p,e.val==='pick'?'':bRes(e.val,c,row,db))})}
+/* la pagina (riga di database o template) in cui si trova il pulsante */
+function bThis(b){for(const db of Object.values(ROOT.dbs)){if(db.src)continue;for(const row of (db.rows||[]).concat(db.templates||[])){let hit=false;eachBlock(row.blocks,x=>{if(x===b||x.id===b.id)hit=true});if(hit)return {db,row}}}return null}
 function btnRefreshDb(db){const s0=S,c0=CTX;try{renderInstances(db.id);Object.values(ROOT.dbs).forEach(d=>{if(!d.src&&d.id!==db.id&&(d.props||[]).some(q=>q.type==='relation'&&q.rdb===db.id))renderInstances(d.id)});renderSidebar()}catch(e){console.error(e)}S=s0;if(c0&&c0.isConnected)CTX=c0}
 async function btnRun(ed,b){
   if(!(b.acts||[]).length){toast('Aggiungi un’azione dalle impostazioni del pulsante');return}
@@ -9166,6 +9169,7 @@ async function btnRun(ed,b){
       else if(a.url&&a.url.trim()){let u=a.url.trim();if(!/^[a-z][a-z0-9+.-]*:/i.test(u))u='https://'+u;if(/^(https?|mailto|tel):/i.test(u))window.open(u,'_blank','noopener');else toast('Link non valido')}
       else toast('Nessuna pagina o URL impostato');
     }else if(a.type==='editpages'){
+      if(a.target==='@this'){const x=bThis(b);if(!x){toast('Questa pagina non ha proprietà da modificare');continue}btnApply(x.db,x.row,a.props,C);x.row.ed=Date.now();autoSync(x.db,x.row);save();btnRefreshDb(x.db);renderEditor(ed,null);if(panelId===x.row.id){S=x.db;renderPanel()}continue}
       if(isAdRef(a.target)){const x=a.target==='@added'?C.added:C.by[a.target.slice(7)];if(x&&x.row){btnApply(x.db,x.row,a.props,C);save();btnRefreshDb(x.db);renderEditor(ed,null)}continue}
       const db=ROOT.dbs[a.target];if(!db||db.src){toast('Database non trovato');continue}
       const FL=bFlt(a,db),S0=S;let rows;S=db;try{rows=(db.rows||[]).filter(rw=>fPass(rw,FL,a.fjoin))}finally{S=S0}
@@ -12425,7 +12429,7 @@ function cloneBlocks(bs){return bs.map(b=>{const n=Object.assign({},b,{id:uid()}
 function duplicatePage(id){
   const p=pageById(id);if(!p)return;
   const n={id:'pg_'+uid(),title:(p.title||'Senza titolo')+' (copia)',icon:p.icon,iconColor:p.iconColor||'',parent:p.parent,open:true,fav:false,blocks:cloneBlocks(p.blocks)};
-  if(p.wiki&&ROOT.dbs[p.wiki.db])n.wiki={db:cloneDb(ROOT.dbs[p.wiki.db]).id,view:p.wiki.view};
+  if(p.wiki&&ROOT.dbs[p.wiki.db])n.wiki={...p.wiki,db:cloneDb(ROOT.dbs[p.wiki.db]).id};
   ROOT.pages.splice(ROOT.pages.indexOf(p)+1,0,n);
   goPage(n.id);
 }
@@ -16661,11 +16665,24 @@ function wkMovePop(anchor,id){
     return '<h5>Sposta in</h5>'+(L.map(x=>`<button type="button" class="it mit" data-p="${x.id}"><span class="mic">${ico(x.wiki?'book':'document')}</span><span class="mtx">${esc(pTitle(x))}</span>${x.wiki?'<span class="msc">wiki</span>':''}</button>`).join('')||'<div class="empty" style="padding:8px">Nessuna pagina disponibile.</div>')},
     click:wid=>{closePop();movePage(id,wid,'in')}});
 }
+const wkHomeName=p=>(p.wiki.homeName||'').trim()||'Home';
+const wkHomeIco=p=>icoC(p.wiki.homeIcon&&ICONS[p.wiki.homeIcon]?p.wiki.homeIcon:'document',p.wiki.homeColor);
+function wkHomeMenu(anchor){
+  const p=wkPage();if(!p)return;const w=p.wiki,re=()=>{save();wkPaint();document.querySelectorAll('.pop [data-p="go"][data-id="home"]').forEach(b=>{b.querySelector('.mic').innerHTML=wkHomeIco(p);b.querySelector('.mtx').textContent=wkHomeName(p)})};
+  const d=popup(anchor,{width:'260px',
+    build:()=>`<div class="wkhn"><button type="button" data-p="icon" aria-label="Cambia icona" title="Cambia icona">${wkHomeIco(p)}</button><input type="text" data-pi="n" value="${esc(w.homeName||'')}" placeholder="Home" aria-label="Nome della vista" maxlength="60" autocomplete="off"></div>`,
+    input:(a,el)=>{w.homeName=el.value;re()},
+    click:a=>{if(a!=='icon')return;closePop();setTimeout(()=>iconPicker(anchor,{icon:w.homeIcon,color:w.homeColor,removeLabel:'Predefinita',
+      onPick:(m,c)=>{w.homeIcon=m;w.homeColor=c;re()},
+      onColor:c=>{w.homeColor=c;re()},
+      onRemove:()=>{delete w.homeIcon;delete w.homeColor;re()}}),0)}});
+  if(d){const i=d.querySelector('input');i.focus();i.select();i.addEventListener('keydown',e=>{if(e.key==='Enter')closePop()})}
+}
 const wkPage=()=>{const p=isSpecial()?null:curPage();return p&&p.wiki&&ROOT.dbs[p.wiki.db]?p:null};
 function wkPaint(){
   const p=wkPage(),bar=$('wkbar');if(!p||!bar)return;
   const db=ROOT.dbs[p.wiki.db],v=db.views.find(x=>x.id===p.wiki.view),home=!v;
-  bar.querySelector('button').innerHTML=(home?ico('document'):icoC(viewIcon(v),v.iconColor))+`<span>${esc(home?'Home':v.name)}</span>`+ico('chevron-down');
+  bar.querySelector('button').innerHTML=(home?wkHomeIco(p):icoC(viewIcon(v),v.iconColor))+`<span>${esc(home?wkHomeName(p):v.name)}</span>`+ico('chevron-down');
   $('dbview').classList.toggle('wk-home',home);$('dbview').classList.toggle('wk-db',!home);
 }
 function renderWiki(){
@@ -16691,10 +16708,11 @@ function wkViews(anchor){
   const p=wkPage();if(!p)return;const db=ROOT.dbs[p.wiki.db];
   const row=(id,ic,name,more)=>`<div class="wkrow"><button type="button" class="it mit" data-p="go" data-id="${id}"><span class="mic">${ic}</span><span class="mtx">${esc(name)}</span>${p.wiki.view===id?`<span class="msc">${ico('checkmark')}</span>`:''}</button>${more?`<button type="button" class="wkmore" data-p="more" data-id="${id}" aria-label="Opzioni vista">${ico('more')}</button>`:'<i class="wkmore"></i>'}</div>`;
   popup(anchor,{width:'250px',
-    build:()=>row('home',ico('document'),'Home')+db.views.map(v=>row(v.id,icoC(viewIcon(v),v.iconColor),v.name,true)).join('')+`<div class="sep"></div><button type="button" class="it mit" data-p="new"><span class="mic">${ico('add')}</span><span class="mtx">Nuova vista</span></button>`,
+    build:()=>row('home',wkHomeIco(p),wkHomeName(p),true)+db.views.map(v=>row(v.id,icoC(viewIcon(v),v.iconColor),v.name,true)).join('')+`<div class="sep"></div><button type="button" class="it mit" data-p="new"><span class="mic">${ico('add')}</span><span class="mtx">Nuova vista</span></button>`,
     click:(a,el)=>{const vid=el.dataset.id;closePop();
       if(a==='go'){wkGo(vid);return}
       if(a==='more')wkGo(vid);
+      if(a==='more'&&vid==='home'){setTimeout(()=>wkHomeMenu(anchor),0);return}
       setTimeout(()=>{S=db;CTX=document.querySelector('#wkbody .dbi');if(a==='more')viewMenu(anchor);else addViewPop(anchor)},0)}});
 }
 {const _rp=renderPage;renderPage=function(){const r=_rp.apply(this,arguments);renderWiki();return r}}
@@ -17231,6 +17249,9 @@ span.pbtn{cursor:default}
 #dbview.wk-db #wkbody{margin-top:-44px}
 #wkbody .tabs{visibility:hidden;overflow:hidden}
 #wkbody [data-act="topen"]{display:none}
+.wkhn{display:flex;gap:6px;padding:4px}
+.wkhn>button{flex:none;width:32px;height:32px;border:1px solid var(--line);border-radius:6px;background:none;color:inherit;cursor:pointer}
+.wkhn>input{flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;background:var(--hover);color:inherit;font:inherit;padding:0 8px}
 .wkrow{display:flex;align-items:center}
 .wkrow>.it{flex:1;min-width:0}
 .wkmore{flex:none;width:28px;height:28px;border:0;background:none;color:inherit;border-radius:6px;cursor:pointer}
