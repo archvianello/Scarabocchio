@@ -7064,8 +7064,10 @@ function fmRowBtn(){
 }
 /* pulsanti senza database di destinazione: l'anteprima usa la pagina in cui si trova il pulsante (come all'esecuzione) */
 function fmCx(){const x=FM&&FM.ext;return x&&!x.db&&x.here?x.here:null}
+/* nell'anteprima di un pulsante context("This page") è sempre la pagina che contiene il pulsante, anche se l'anteprima usa una riga del database di destinazione */
+function fmWith(x,fn){const t0=BTX;BTX=(x&&x.page)||null;try{return fn()}finally{BTX=t0}}
 function fmOut(){
-  const hc=fmCx(),q=FM.ta.value.trim(),r=fmEval(FM.ext?FM.ext.prep(q):q,hc?hc.row:FM.db.rows.find(x=>x.id===FM.row),FM.ext&&(hc?hc.db:FM.db)),o=FM.ov.querySelector('.fmout'),t=FM.ov.querySelector('.fmtype');
+  const hc=fmCx(),q=FM.ta.value.trim(),r=fmWith(FM.ext,()=>fmEval(FM.ext?FM.ext.prep(q):q,hc?hc.row:FM.db.rows.find(x=>x.id===FM.row),FM.ext&&(hc?hc.db:FM.db))),o=FM.ov.querySelector('.fmout'),t=FM.ov.querySelector('.fmtype');
   const has=!!(r&&r.out!=null);o.textContent=has?String(r.out):'Nessun output';o.classList.toggle('ph',!has);
   t.textContent='Tipo: '+((r&&r.type)||'sconosciuto');
   const dn=FM.ov.querySelector('.fmdn');
@@ -7168,7 +7170,7 @@ function closeFormulaEditor(silent){
   document.removeEventListener('keydown',fmKey,true);
   closePop();FM.ov.remove();document.body.classList.remove('fmopen');
   const ret=FM.ret,x=FM.ext,f=FM.p.f||'',hc=fmCx();
-  if(x){const r=f&&fmEval(x.prep(f),hc?hc.row:(FM.db.rows.find(y=>y.id===FM.row)||{id:'',v:{}}),hc?hc.db:FM.db);if(x.type&&r&&r.type!==x.type&&r.type!=='sconosciuto')toast(r.type==='errore'?String(r.out):`La formula restituisce ${r.type}: serve ${x.type}`)}
+  if(x){const r=f&&fmWith(x,()=>fmEval(x.prep(f),hc?hc.row:(FM.db.rows.find(y=>y.id===FM.row)||{id:'',v:{}}),hc?hc.db:FM.db));if(x.type&&r&&r.type!==x.type&&r.type!=='sconosciuto')toast(r.type==='errore'?String(r.out):`La formula restituisce ${r.type}: serve ${x.type}`)}
   FM=null;
   if(x)x.set(f?'='+f:'',silent);
   if(!silent){save();render();if(x)x.redraw();if(ret&&ret.isConnected&&ret.focus)try{ret.focus()}catch(x){}}
@@ -9261,7 +9263,7 @@ function bFx(ed,b,ix,el,f,pid,db){
   const ar=b.acts,act=ar[ix],vs=ar.slice(0,ix+(act.type==='vars'?0:1)).flatMap(x=>x.vars||[]),names=BTOK.concat(vs.map(v=>v.name)),V=Object.fromEntries(vs.map(v=>[v.name,v.val]));
   const p=db&&db.props.find(x=>x.id===pid),type=p?({number:'numero',date:'data',checkbox:'booleano'})[p.type]:'';
   const send=v=>{f.value=v;f.dispatchEvent(new Event('input',{bubbles:true}))};
-  openFormulaEditor(null,{db,here:db?null:bCtx(b),type,names,value:f.value[0]==='='?f.value.slice(1):'',
+  openFormulaEditor(null,{db,here:db?null:bCtx(b),page:bCtx(b),type,names,value:f.value[0]==='='?f.value.slice(1):'',
     prep:function P(src,d){return src.replace(/\{([^{}]+)\}/g,(m,k)=>{const x=V[k];return !x?JSON.stringify(k):x[0]==='='&&!(d>3)?'('+P(x.slice(1),(d||0)+1)+')':isFinite(x)?x:JSON.stringify(x)})},
     set:v=>{if(!v&&f.value[0]!=='=')return;if(pid){const en=(act.props||[]).find(x=>x.pid===pid);if(en)en.val=v}else send(v);touchB(b);save()},
     redraw:()=>{if(ed.isConnected)renderEditor(ed,null)}});
