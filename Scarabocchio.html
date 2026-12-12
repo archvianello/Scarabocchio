@@ -1693,6 +1693,8 @@ body:has(.app[data-sb="closed"] .inbp.pin:not([hidden])) #panel[data-mode="full"
 #panelHost.hasbg .scrim{display:block!important;z-index:38}
 #panelHost .pbgc{pointer-events:none;user-select:none}
 body:has(#panel[data-mode="full"]) .topbar{position:sticky;top:0;z-index:39;background:var(--bg)}
+/* anteprima laterale/centrale aperta sopra una pagina intera: la barra in alto resta sotto lo scrim (oscurata come il resto), non sopra */
+body:has(#panelHost.hasbg) .topbar{z-index:25}
 @media (max-width:800px){
   #panel[data-mode="full"],body:has(.app[data-sb="closed"]) #panel[data-mode="full"],body:has(.inbp.pin:not([hidden])) #panel[data-mode="full"]{left:0;--ppl:16px;--ppr:16px;padding-left:16px;padding-right:16px}
 }
@@ -6277,7 +6279,9 @@ function renderPanel(){
    <div class="ptrow"><button type="button" class="ricon big${ICONS[r.icon]?'':' none'}" data-act="rowicon" data-row="${r.id}" aria-label="Cambia icona della pagina" title="Cambia icona">${ICONS[r.icon]?icoC(r.icon,r.iconColor):ico('document')}</button><input class="title-in" data-act="set" data-row="${r.id}" data-prop="${tp.id}" id="pt" ${(r.locked&&!isT)||(!isT&&lkLocked(r,tp.id))?'readonly':''} value="${esc(r.v[tp.id]||'')}" placeholder="${isT?'Nuova pagina':'Senza titolo'}" aria-label="Titolo"></div>`)}</aside>`;
   fixEditable($('panelHost'));mountDbs($('panelHost'));renderTbr();plmMount($('panelHost'));try{renderCrumbs()}catch(e){}
 }
-function openPanel(id){const _pm0=PMODE;closePop();let v=null;try{v=S&&S.views?view():null}catch(e){}PV=v;const ov=v&&v.openIn;PMODE=(ov&&OPEN_IN[ov])?ov:openDef(v);PBACK=PMODE==='full'?'side':PMODE;{const po=panelId&&PD&&PD!==S?(PD.rows||[]).concat(PD.templates||[]).find(x=>x.id===panelId):null;if(po&&JSON.stringify(po.blocks||[]).includes('"db":"'+S.id+'"'))PSTACK.push({id:panelId,db:PD,mode:_pm0});else if(panelId&&PD!==S)PSTACK=[]}CRX=false;panelId=id;PD=S;renderPanel()}
+/* la pagina aperta contiene il database S oppure una sua vista collegata (linked)? Serve a ricordare la pagina di partenza anche quando la riga si apre dal database originale (pulsante «Apri pagina») */
+function pnHasDb(blocks,db){const j=JSON.stringify(blocks||[]);if(!db)return false;if(j.includes('"db":"'+db.id+'"'))return true;const r=rootOf(db);for(const k in ROOT.dbs){const d=ROOT.dbs[k];if(d.src&&d.src===r&&j.includes('"db":"'+d.id+'"'))return true}return false}
+function openPanel(id){const _pm0=PMODE;closePop();let v=null;try{v=S&&S.views?view():null}catch(e){}PV=v;const ov=v&&v.openIn;PMODE=(ov&&OPEN_IN[ov])?ov:openDef(v);PBACK=PMODE==='full'?'side':PMODE;{const po=panelId&&PD&&PD!==S?(PD.rows||[]).concat(PD.templates||[]).find(x=>x.id===panelId):null;if(po&&pnHasDb(po.blocks,S))PSTACK.push({id:panelId,db:PD,mode:_pm0});else if(panelId&&PD!==S)PSTACK=[]}CRX=false;panelId=id;PD=S;renderPanel()}
 function popPanel(){if(!(panelId&&PD&&PSTACK.length)){closePanel();return}const e=PSTACK.pop();panelId=null;PD=null;S=e.db;openPanel(e.id);if(e.mode&&PMODE!==e.mode)pmodeSet(e.mode,true)}
 function closePanel(){const fp=PD;if(fp&&document.querySelector('.fd')){const s0=S;renderInstances(fp.id);S=s0}panelId=null;PD=null;PSTACK=[];CRX=false;try{renderCrumbs()}catch(e){}$('panelHost').innerHTML='';try{plmClean()}catch(e){}closeSlash();try{renderTbr()}catch(e){}if(isHome())renderHomeCal()}
 
