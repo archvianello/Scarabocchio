@@ -9153,6 +9153,7 @@ function bOpt(sel,v,l,nn){
   const k=sel.ba||'',c=x=>ico(x);
   if(sel.bp){if(v==='fx')return [c('formula'),esc(l)];if(v==='pick'||v[0]==='{')return [c(v==='{Ora attivazione}'?'clock':'calendar'),esc(l)];
     if(!v)return [c('close'),esc(l)];const p=Object.values(ROOT.dbs).flatMap(d=>d.props||[]).find(x=>x.id===sel.bp),o=p&&(p.options||[]).find(x=>x.name===v);
+    if(p&&p.type==='relation'){const t=relDb(p),r=t&&(t.rows||[]).find(x=>x.id===v);if(r)return [ICONS[r.icon]?icoC(r.icon,r.iconColor):c('document'),esc(l)]}
     return o?['',`<span class="chip c-${o.color||'gray'}">${esc(v)}</span>`]:[c(v==='1'?'checkmark-square':'close'),esc(l)]}
   if(k==='pos')return [c(v==='above'?'arrow-up':'arrow-down'),esc(l)];
   if(k==='mode'&&OPEN_IN[v])return [ico(OPEN_IN[v][2]),esc(l)];
@@ -16105,7 +16106,7 @@ function rowMenu(anchor){
   const soon=()=>toast('Funzione in arrivo');
   const it=(k,ic,l,o)=>{o=o||{};return`<button type="button" class="it mit" data-p="${k}"${o.dis?' disabled':''}><span class="mic">${ico(ic)}</span><span class="mtx">${l}</span>${o.sc?`<span class="msc">${o.sc}</span>`:''}${o.sw!==undefined?`<span class="sw2${o.sw?' on':''}"></span>`:''}${o.sub?`<span class="mar">${ico('chevron-right')}</span>`:''}${o.val?`<span class="msc">${o.val}</span>`:''}</button>`};
   const main=()=>[
-    [['link','link','Copia link',{sc:'Ctrl+L'}],['copy','paste','Copia contenuto pagina'],['dup','copy','Duplica',{sc:'Ctrl+D'}],['move','arrow-right','Sposta in',{sc:'Ctrl+Shift+P'}],['hist','history','Cronologia versioni'],['upd','chart','Aggiornamenti e analisi'],['fw','expand','Larghezza piena',{sw:!lyNarrow(db,r)}],['lay','dashboard','Personalizza layout',{dis:isCollab()}]],
+    [['link','link','Copia link',{sc:'Ctrl+L'}],['copy','paste','Copia contenuto pagina'],['dup','copy','Duplica',{sc:'Ctrl+D'}],['move','arrow-right','Sposta in',{sc:'Ctrl+Shift+P'}],['hist','history','Cronologia versioni'],['upd','chart','Aggiornamenti e analisi'],['fw','expand','Larghezza piena',{sw:!lyNarrow(db,r)}],['pbg','grid','Sfondo',{val:PGBG_L[lyBg(db,r)]+' ▾'}],['lay','dashboard','Personalizza layout',{dis:isCollab()}]],
     [['lock','lock','Blocca pagina',{sw:!!(r.locked||r.lkBody)}],['trash','delete','Elimina']],
     [['more','more','Altro',{sub:1}]]];
   const more=()=>[[['back','arrow-left-basic','Indietro'],['tr','translate','Traduci',{sub:1}],['undo','undo','Annulla',{sc:'Ctrl+Z'}],['imp','download','Importa'],['exp','upload','Esporta'],['pdf','document','Esporta PDF'],['conn','network','Connessioni',{sub:1,val:'Nessuna'}]]];
@@ -16122,6 +16123,7 @@ function rowMenu(anchor){
       if(a==='more'){sub=true;q='';dd.refresh();return}
       if(a==='back'){sub=false;q='';dd.refresh();return}
       if(a==='fw'){r.nw=!lyNarrow(db,r);save();document.querySelectorAll('#panel .lygrid').forEach(g=>g.classList.toggle('nw',!!r.nw));dd.refresh();return}
+      if(a==='pbg'){closePop();setTimeout(()=>lyBgPop(anchor,()=>lyBg(db,r),k=>{r.bg=k;save();document.querySelectorAll('#panel .lygrid').forEach(g=>{if(k)g.dataset.bg=k;else delete g.dataset.bg})}),0);return}
       if(a==='lay'){closePop();lyOpen(db,r);return}
       if(a==='link'){closePop();toast(copyText(rowLink(r.id))?'Link copiato':'Copia non disponibile qui');return}
       if(a==='copy'){closePop();const t=((r.v[db.props[0].id]||'').trim());toast(copyText((t?'# '+t+'\n\n':'')+pgMd({blocks:r.blocks||[]}))?'Contenuto copiato':'Copia non disponibile qui');return}
@@ -16284,6 +16286,11 @@ function lyEmpty(r,p){
   return isEmpty(v)||(typeof v==='string'&&!v.trim());
 }
 const lyNarrow=(db,r)=>r.nw!==undefined?!!r.nw:!!lay(db).nw;
+const lyBg=(db,r)=>{const b=r.bg!==undefined?r.bg:(lay(db).bg||'');return b&&PGBG_L[b]?b:''};
+function lyBgPop(anchor,cur,set){
+  popup(anchor,{width:'200px',build:()=>'<h5>Sfondo della pagina</h5>'+Object.keys(PGBG_L).map(k=>`<button type="button" class="it mit" data-p="${k||'none'}"><span class="mic">${k===(cur()||'')?ico('checkmark'):''}</span><span class="mtx">${PGBG_L[k]}</span></button>`).join(''),
+    click:a=>{const k=a==='none'?'':a;if(!(k in PGBG_L))return;set(k);closePop()}});
+}
 const lyListed=(r,p,b,L)=>lyShown(r,p,b)||lyMode(b,p.id)==='empty'||!!L.hx;
 const lyShown=(r,p,b)=>{const m=lyMode(b,p.id);return m==='show'||(m==='empty'&&!lyEmpty(r,p))};
 function lySetMode(b,id,m){
@@ -16368,7 +16375,7 @@ function lyPage(r,isT,head){
     main=`<div class="lytabs" role="tablist">${L.tabs.map((t,i)=>`<button type="button" role="tab" data-ly="tab" data-i="${i}" aria-selected="${i===cur}">${esc(t.name||'Scheda')}</button>`).join('')}</div>`
       +L.tabs.map((t,i)=>`<div data-lytab="${i}"${i===cur?'':' hidden'}>${t.blocks.map(bh).join('')}</div>`).join('');
   }else main=L.main.map(bh).join('');
-  return `<div class="lygrid${open?' so':''}${lyNarrow(S,r)?' nw':''}"${r.bg&&PGBG_L[r.bg]?` data-bg="${r.bg}"`:''}><div class="pmain">${head}${lyPinsHTML(r,L,lyPins(S,L))}${main}</div>${open?`<div class="pside"><div class="lysclose"><button type="button" class="tbi" data-ly="sidetog" aria-label="Nascondi i dettagli" title="Nascondi i dettagli">${ico('chev-double-right')}</button></div>${sideB.map(bh).join('')}</div>`:''}</div>`;
+  return `<div class="lygrid${open?' so':''}${lyNarrow(S,r)?' nw':''}"${lyBg(S,r)?` data-bg="${lyBg(S,r)}"`:''}><div class="pmain">${head}${lyPinsHTML(r,L,lyPins(S,L))}${main}</div>${open?`<div class="pside"><div class="lysclose"><button type="button" class="tbi" data-ly="sidetog" aria-label="Nascondi i dettagli" title="Nascondi i dettagli">${ico('chev-double-right')}</button></div>${sideB.map(bh).join('')}</div>`:''}</div>`;
 }
 /* ---------- editor del layout ---------- */
 function lyOpen(db,r){
@@ -16409,9 +16416,9 @@ function lyEdHTML(){
   const hasC=lyAll(L).some(b=>b.t==='comm');
   const row=(k,l,on)=>`<button type="button" class="lyrow" data-ly="tg" data-k="${k}" role="switch" aria-checked="${on}"><span>${l}</span><span class="sw2${on?' on':''}"></span></button>`;
   return `<div class="lay-top"><div class="lay-ttl">${ico('database')}<b>${esc(db.name||'Database')}</b></div><div class="lay-sub">Anteprima: <select data-ly="prevsel" aria-label="Pagina di anteprima">${db.rows.slice(0,100).map(x=>opt(x.id,(x.v[tp.id]||'').trim()||'Senza titolo',x.id===r.id)).join('')}</select></div><div class="lay-act"><button type="button" class="lbtn" data-ly="cancel">${ico('close')} Annulla</button><button type="button" class="lbtn pri" data-ly="apply">${ico('checkmark')} Applica a tutte le pagine</button></div></div>
-  <div class="lay-body"><div class="lay-canvas"><div class="lay-main" data-zone="main">${main}</div><div class="lay-side" data-zone="side"><div class="lyclose">${ico('chev-double-right')}</div>${side}</div></div>
+  <div class="lay-body"><div class="lay-canvas"${L.bg&&PGBG_L[L.bg]?` data-bg="${L.bg}"`:''}><div class="lay-main" data-zone="main">${main}</div><div class="lay-side" data-zone="side"><div class="lyclose">${ico('chev-double-right')}</div>${side}</div></div>
   <div class="lay-set"><h3>Impostazioni pagina</h3><h5>Struttura</h5><div class="lyst2"><button type="button" data-ly="st" data-k="simple" aria-pressed="${!lyTabs(L)}"><i></i><span>Semplice</span></button><button type="button" data-ly="st" data-k="tab" aria-pressed="${lyTabs(L)}"><i></i><span>A schede</span></button></div>
-  <h5>Opzioni</h5>${row('pc','Discussioni pagina',hasC)}${row('pi','Icone delle proprietà',L.pi!==false)}${row('fw','Larghezza piena',!L.nw)}${row('hx','Elenca proprietà nascoste',!!L.hx)}</div></div>`;
+  <h5>Opzioni</h5>${row('pc','Discussioni pagina',hasC)}${row('pi','Icone delle proprietà',L.pi!==false)}${row('fw','Larghezza piena',!L.nw)}<button type="button" class="lyrow" data-ly="bg"><span>Sfondo</span><span class="msc">${PGBG_L[L.bg&&PGBG_L[L.bg]?L.bg:'']} ▾</span></button>${row('hx','Elenca proprietà nascoste',!!L.hx)}</div></div>`;
 }
 const lySelMark=()=>document.querySelectorAll('#lay .lyblk').forEach(x=>x.classList.toggle('sel',!!LY.sel&&x.dataset.b===LY.sel));
 function lyRender(){
@@ -16561,7 +16568,8 @@ document.addEventListener('click',e=>{
   if(a==='cmdel'){const box=b.closest('[data-lyc]');if(!box)return;S=PD||S;const r=rowById(box.dataset.lyc);if(!r)return;r.cm=(r.cm||[]).filter(c=>c.id!==b.dataset.c);save();box.innerHTML=lyCommInner(r);return}
   if(!LY.draft)return;const L=LY.draft;
   if(a==='cancel'){lyClose(true);return}
-  if(a==='apply'){lyMaterialize(LY.db,L);if(!!(LY.db.lay&&LY.db.lay.nw)!==!!L.nw)[].concat(LY.db.rows||[],LY.db.templates||[]).forEach(x=>{delete x.nw});LY.db.lay=L;save();lyClose(false);toast('Layout applicato a tutte le pagine');return}
+  if(a==='apply'){lyMaterialize(LY.db,L);if(!!(LY.db.lay&&LY.db.lay.nw)!==!!L.nw)[].concat(LY.db.rows||[],LY.db.templates||[]).forEach(x=>{delete x.nw});if((LY.db.lay&&LY.db.lay.bg||'')!==(L.bg||''))[].concat(LY.db.rows||[],LY.db.templates||[]).forEach(x=>{delete x.bg});LY.db.lay=L;save();lyClose(false);toast('Layout applicato a tutte le pagine');return}
+  if(a==='bg'){lyBgPop(b,()=>L.bg||'',k=>{L.bg=k;lyRender()});return}
   if(a==='st'){lySetSt(L,b.dataset.k);lyRender();return}
   if(a==='tg'){const k=b.dataset.k;
     if(k==='pi')L.pi=L.pi===false;else if(k==='fw')L.nw=!L.nw;else if(k==='hx')L.hx=!L.hx;
@@ -17942,10 +17950,10 @@ tr.rsl>td{background:color-mix(in srgb,var(--accent) 12%,var(--bg))}
 .fd-db{display:grid;justify-items:start;margin:10px 0}.fd-db>button{width:100%;text-align:left;display:flex;gap:6px}.fd-db small{color:var(--muted)}
 
 /* sfondo pagina: quadretti, righe, puntini (linee grigio chiaro) */
-#dbview[data-bg],.lygrid[data-bg]{--bgl:color-mix(in srgb,var(--fg) 11%,transparent);--bgd:color-mix(in srgb,var(--fg) 24%,transparent);min-height:calc(100vh - 60px);background-attachment:local}
-#dbview[data-bg="grid"],.lygrid[data-bg="grid"]{background-image:linear-gradient(var(--bgl) 1px,transparent 1px),linear-gradient(90deg,var(--bgl) 1px,transparent 1px);background-size:24px 24px}
-#dbview[data-bg="lines"],.lygrid[data-bg="lines"]{background-image:linear-gradient(var(--bgl) 1px,transparent 1px);background-size:100% 28px}
-#dbview[data-bg="dots"],.lygrid[data-bg="dots"]{background-image:radial-gradient(circle,var(--bgd) 1.3px,transparent 1.7px);background-size:22px 22px;background-position:11px 11px}
+#dbview[data-bg],.lygrid[data-bg],.lay-canvas[data-bg]{--bgl:color-mix(in srgb,var(--fg) 11%,transparent);--bgd:color-mix(in srgb,var(--fg) 24%,transparent);min-height:calc(100vh - 60px);background-attachment:local}
+#dbview[data-bg="grid"],.lygrid[data-bg="grid"],.lay-canvas[data-bg="grid"]{background-image:linear-gradient(var(--bgl) 1px,transparent 1px),linear-gradient(90deg,var(--bgl) 1px,transparent 1px);background-size:24px 24px}
+#dbview[data-bg="lines"],.lygrid[data-bg="lines"],.lay-canvas[data-bg="lines"]{background-image:linear-gradient(var(--bgl) 1px,transparent 1px);background-size:100% 28px}
+#dbview[data-bg="dots"],.lygrid[data-bg="dots"],.lay-canvas[data-bg="dots"]{background-image:radial-gradient(circle,var(--bgd) 1.3px,transparent 1.7px);background-size:22px 22px;background-position:11px 11px}
 
 .cfm{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:16px}
 .cfmb{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:var(--radius,10px);box-shadow:0 12px 40px rgba(0,0,0,.25);padding:18px 20px;width:min(380px,100%)}
