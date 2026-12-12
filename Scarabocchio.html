@@ -487,6 +487,7 @@ tr:hover .open,.open:focus-visible{opacity:1}
 .lh.gt b{font-weight:600}
 .lh .gtc{display:inline-flex;flex:none;width:14px;height:14px;align-items:center;justify-content:center;color:var(--fg)}
 .lh .gtc .ic{width:14px;height:14px}
+.gtri{width:14px;height:14px;transition:transform .12s}.gtri.open{transform:rotate(90deg)}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;padding:12px 0}
 .gal .card{display:flex;flex-direction:column;gap:8px;min-height:120px}
 .empty{color:var(--muted);padding:28px 8px}
@@ -699,6 +700,7 @@ a.sbhome{text-decoration:none}
 .dbi.dbl:has(>.dbname[data-lvl="h2"])>.dblk{top:14px}
 .dbi.dbl:has(>.dbname[data-lvl="h3"])>.dblk{top:12px}
 .dbi.dbl:has(>.dbname[hidden])>.dblk{display:none}
+.dbi.dbl.nosrc>.dblk{display:none}
 .dbname[data-lvl="h1"]{font-size:1.9em;font-weight:700;line-height:1.25}
 .dbname[data-lvl="h2"]{font-size:1.5em;font-weight:650;line-height:1.3}
 .dbname[data-lvl="h3"]{font-size:1.25em;font-weight:600;line-height:1.35}
@@ -3488,6 +3490,8 @@ document.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))return;e.preven
 const ZF=()=>((typeof UI==='object'&&UI&&UI.zoom)||100)/100;
 let PV=null,PBACK='side';let PMODE='side';try{const m=localStorage.getItem('dbv-pmode');if(['side','center','full'].includes(m))PMODE=m}catch(e){}
 const collapsed=new Set();
+/* toggle dei gruppi: il solito triangolino pieno (▶ chiuso, ▼ aperto) */
+const gTri=open=>`<svg class="ic gtri${open?' open':''}" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M6.5 4.5L14.5 10L6.5 15.5Z"/></svg>`;
 document.addEventListener('keydown',e=>{const h=e.target&&e.target.closest&&e.target.closest('.lh.gt');if(h&&(e.key==='Enter'||e.key===' ')){e.preventDefault();h.click()}});
 
 /* ---------- valori e confronti ---------- */
@@ -5715,7 +5719,7 @@ function tableHTML(v){
   groups.forEach(gr=>{
     if(gr.label!==null){if(gr.empty&&!gr.rows.length)return;
       const k=v.id+'|'+gr.key,c=collapsed.has(k);
-      body+=`<tr class="grow" data-act="gtoggle" data-k="${esc(k)}"><td colspan="${ps.length+1}">${ico(c?'chevron-right':'chevron-down')} ${gr.color?`<span class="chip c-${gr.color}">${esc(gr.label)}</span>`:esc(gr.label)} <span class="cnt">${gr.rows.length}</span></td></tr>`;
+      body+=`<tr class="grow" data-act="gtoggle" data-k="${esc(k)}"><td colspan="${ps.length+1}">${gTri(!c)} ${gr.color?`<span class="chip c-${gr.color}">${esc(gr.label)}</span>`:esc(gr.label)} <span class="cnt">${gr.rows.length}</span></td></tr>`;
       if(c)return}
     body+=gr.rows.map(tr).join('');
   });
@@ -5857,7 +5861,7 @@ function boardHTML(v){
     const hdr=`<div class="bsr">${groups.map(gr=>`<section class="col hd${gr.color?' tint c-'+gr.color:''}"><header>${chipH(g,gr)}${colCntHTML(gr,v)}</header></section>`).join('')}</div>`;
     const body=sgs.map(sg=>{
       const sk=v.id+'|sub|'+sg.key,shut=collapsed.has(sk),ids=new Set(sg.rows.map(r=>r.id));
-      const top=`<div class="sgh"><button type="button" class="sgt" data-act="gtoggle" data-k="${esc(sk)}" aria-expanded="${!shut}" aria-label="${shut?'Espandi':'Comprimi'} sottogruppo ${esc(sg.label)}"><span class="sgc${shut?' shut':''}">${ico('chevron-down')}</span>${chipH(sp,sg)}<span class="cnt">${sg.rows.length}</span></button></div>`;
+      const top=`<div class="sgh"><button type="button" class="sgt" data-act="gtoggle" data-k="${esc(sk)}" aria-expanded="${!shut}" aria-label="${shut?'Espandi':'Comprimi'} sottogruppo ${esc(sg.label)}"><span class="sgc">${gTri(!shut)}</span>${chipH(sp,sg)}<span class="cnt">${sg.rows.length}</span></button></div>`;
       if(shut)return top;
       return top+`<div class="bsr">${groups.map(gr=>{
         const rows=gr.rows.filter(r=>ids.has(r.id)),lk=v.id+'|'+gr.key+'|'+sg.key,lim=lim0+(LIMX[lk]||0),shown=rows.slice(0,lim);
@@ -5937,7 +5941,7 @@ function listHTML(v){
   groups.forEach(gr=>{
     if(gr.label!==null){if(gr.empty&&!gr.rows.length)return;
       const k=v.id+'|'+gr.key,c=collapsed.has(k);
-      out+=`<div class="lh gt${c?' shut':''}" role="button" tabindex="0" aria-expanded="${!c}" data-act="gtoggle" data-k="${esc(k)}"><span class="gtc">${ico(c?'chevron-right':'chevron-down')}</span>${gr.color?`<span class="chip c-${gr.color}">${esc(gr.label)}</span>`:`<b>${esc(gr.label)}</b>`}<span class="cnt">${gr.rows.length}</span></div>`;
+      out+=`<div class="lh gt${c?' shut':''}" role="button" tabindex="0" aria-expanded="${!c}" data-act="gtoggle" data-k="${esc(k)}"><span class="gtc">${gTri(!c)}</span>${gr.color?`<span class="chip c-${gr.color}">${esc(gr.label)}</span>`:`<b>${esc(gr.label)}</b>`}<span class="cnt">${gr.rows.length}</span></div>`;
       if(c)return}
     out+=gr.rows.map(r=>{
       const tp=S.props[0],ix=ps.indexOf(tp),ok=p=>p!==tp&&p.id!==v.group;
