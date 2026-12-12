@@ -1564,7 +1564,7 @@ html[data-btn="outline"] .tab.on{background:transparent;color:var(--accent);box-
 .blk.callout>.bc>.cbody>.ckids>.blk:first-child>.bh{display:none}
 .app.locked .blk[data-type="calloutw"] .blk-t,#panel.plocked .blk[data-type="calloutw"] .blk-t{pointer-events:auto}
 .blk.callout .cbody .ccol .bh,.blk.callout:not(:has(>.bc>.cico)) .cbody .ccol .bh{left:-44px}
-.blk.callout .colblk{margin:2px 0}
+.blk.callout .colblk,.tg-kids .colblk{margin:2px 0}
 @media (max-width:600px){.app:not(.locked) .blk.callout .cbody .ccol .bh,.app:not(.locked) .blk.callout:not(:has(>.bc>.cico)) .cbody .ccol .bh{left:-30px}}
 @media (max-width:600px){.blk.callout{padding:12px}.blk.callout>.bc{gap:10px}.blk.callout>.bh{top:12px}}
 
@@ -8653,7 +8653,7 @@ function edList(ed){
     const w=ed.closest('.blk'),pe=w&&w.parentElement.closest('.editor'),PL=pe&&edList(pe),cb=PL&&PL.find(x=>x.id===w.dataset.id);
     if(!cb)return null;
     ensureKids(cb);
-    cb.kids.forEach(x=>{if(!BT.some(y=>y.t===x.type)||(isCols(x.type)&&!isCalT(cb.type)))x.type='text'});
+    cb.kids.forEach(x=>{if(!BT.some(y=>y.t===x.type)||(isCols(x.type)&&!isCalT(cb.type)&&!isTg(cb.type)))x.type='text'});
     return cb.kids;
   }
   if(ed.dataset.owner==='btn'){
@@ -9366,7 +9366,7 @@ function blockHTML(b,n,only){
     return `<div class="blk callout${only?' only':''}" data-id="${b.id}" data-type="${b.type}"${b.color?` data-color="${esc(b.color)}"`:''}${b.bg?` data-bg="${esc(b.bg)}"`:''}>${handles}<div class="bc">${has?`<button type="button" class="cico" data-ed="cicon" aria-label="Cambia o rimuovi icona" title="Cambia o rimuovi icona">${icoC(ic,b.iconColor)}</button>`:''}<div class="cbody"><div class="editor ckids" data-owner="kid">${blocksHTML(kids)}</div></div></div>${sugHTML(b)}</div>`;
   }
   const pre=b.type==='todo'?`<input type="checkbox" class="chk bk" data-ed="todo" ${b.checked?'checked':''} aria-label="Fatto">`:b.type==='bullet'?'<span class="bm" aria-hidden="true">'+ico('circle','sm')+'</span>':b.type==='number'?`<span class="bm" aria-hidden="true">${n}.</span>`:isTg(b.type)?`<button type="button" class="tgc" data-ed="toggle" aria-expanded="${!!b.open}" aria-label="Apri o chiudi"><svg class="ic tgt" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M6.5 4.5L14.5 10L6.5 15.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>`:'';
-  const tg=isTg(b.type)&&b.open?`<div class="tg-kids"><div class="editor tgk" data-owner="kid">${blocksHTML(ensureKids(b).filter(x=>BT.some(y=>y.t===x.type)&&!isCols(x.type)))}</div></div>`:'';
+  const tg=isTg(b.type)&&b.open?`<div class="tg-kids"><div class="editor tgk" data-owner="kid">${blocksHTML(ensureKids(b).filter(x=>BT.some(y=>y.t===x.type)))}</div></div>`:'';
   const lab=(BT.find(x=>x.t===b.type)||BT[0]).l;
   return `<div class="blk${only?' only':''}${b.checked?' done':''}" data-id="${b.id}" data-type="${b.type}"${b.color?` data-color="${esc(b.color)}"`:''}${b.bg?` data-bg="${esc(b.bg)}"`:''}>${handles}<div class="bc">${pre}<div class="blk-t" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="${esc(lab)}" data-ph="${esc(PH[b.type]||'')}">${blkInner(b)}</div></div>${tg}${sugHTML(b)}</div>`;
 }
@@ -10641,7 +10641,7 @@ function underCol(ed){while(ed&&(ed.dataset.owner==='col'||ed.dataset.owner==='k
 function canCols(ed){
   if(!ed)return true;const o=ed.dataset.owner;
   if(o!=='col'&&o!=='kid')return true;
-  return o==='kid'&&ed.classList.contains('ckids')&&!underCol(ed);
+  return o==='kid'&&(ed.classList.contains('ckids')||ed.classList.contains('tgk'))&&!underCol(ed);
 }
 function rootEd(ed){while(ed&&['col','kid','btn'].includes(ed.dataset.owner)){const w=ed.closest('.blk');ed=w&&w.parentElement.closest('.editor')}return ed}
 function colsOf(b){
