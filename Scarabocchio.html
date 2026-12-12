@@ -1500,6 +1500,9 @@ html[data-btn="outline"] .tab.on{background:transparent;color:var(--accent);box-
 .blk.callout:not(:has(>.bc>.cico)) .cbody .bh{left:-68px}
 .blk.callout>.bc>.cbody>.ckids>.blk:first-child>.bh{display:none}
 .app.locked .blk[data-type="calloutw"] .blk-t,#panel.plocked .blk[data-type="calloutw"] .blk-t{pointer-events:auto}
+.blk.callout .cbody .ccol .bh,.blk.callout:not(:has(>.bc>.cico)) .cbody .ccol .bh{left:-44px}
+.blk.callout .colblk{margin:2px 0}
+@media (max-width:600px){.app:not(.locked) .blk.callout .cbody .ccol .bh,.app:not(.locked) .blk.callout:not(:has(>.bc>.cico)) .cbody .ccol .bh{left:-30px}}
 @media (max-width:600px){.blk.callout{padding:12px}.blk.callout>.bc{gap:10px}.blk.callout>.bh{top:12px}}
 
 .cprev-cal{display:flex;gap:8px;align-items:flex-start;border-radius:6px;padding:7px 9px;margin:0 0 6px;background:color-mix(in srgb,var(--bgc,var(--fg)) var(--bga,5%),var(--bg))}
@@ -8464,7 +8467,7 @@ function edList(ed){
     const w=ed.closest('.blk'),pe=w&&w.parentElement.closest('.editor'),PL=pe&&edList(pe),cb=PL&&PL.find(x=>x.id===w.dataset.id);
     if(!cb)return null;
     ensureKids(cb);
-    cb.kids.forEach(x=>{if(!BT.some(y=>y.t===x.type)||isCols(x.type))x.type='text'});
+    cb.kids.forEach(x=>{if(!BT.some(y=>y.t===x.type)||(isCols(x.type)&&!isCalT(cb.type)))x.type='text'});
     return cb.kids;
   }
   if(ed.dataset.owner==='mail'){
@@ -8816,7 +8819,7 @@ function blockHTML(b,n,only){
   if(isCols(b.type)){const n=+b.type[1];return `<div class="blk" data-id="${b.id}" data-type="${b.type}">${handles}<div class="bc"><div class="cols" style="--n:${n}">${Array.from({length:n},(_,k)=>`<div class="col-t" data-k="${k}" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Colonna ${k+1}" data-ph="Colonna ${k+1}">${esc((b.cols||[])[k]||'')}</div>`).join('')}</div></div></div>`}
   if(isCalT(b.type)){
     const ic=b.icon===undefined?'light-bulb':b.icon,has=!!(ic&&ICONS[ic]);
-    const kids=ensureKids(b).filter(x=>BT.some(y=>y.t===x.type)&&!isCols(x.type));
+    const kids=ensureKids(b).filter(x=>BT.some(y=>y.t===x.type));
     return `<div class="blk callout${only?' only':''}" data-id="${b.id}" data-type="${b.type}"${b.color?` data-color="${esc(b.color)}"`:''}${b.bg?` data-bg="${esc(b.bg)}"`:''}>${handles}<div class="bc">${has?`<button type="button" class="cico" data-ed="cicon" aria-label="Cambia o rimuovi icona" title="Cambia o rimuovi icona">${icoC(ic,b.iconColor)}</button>`:''}<div class="cbody"><div class="editor ckids" data-owner="kid">${blocksHTML(kids)}</div></div></div>${sugHTML(b)}</div>`;
   }
   const pre=b.type==='todo'?`<input type="checkbox" class="chk bk" data-ed="todo" ${b.checked?'checked':''} aria-label="Fatto">`:b.type==='bullet'?'<span class="bm" aria-hidden="true">'+ico('circle','sm')+'</span>':b.type==='number'?`<span class="bm" aria-hidden="true">${n}.</span>`:isTg(b.type)?`<button type="button" class="tgc" data-ed="toggle" aria-expanded="${!!b.open}" aria-label="Apri o chiudi"><svg class="ic tgt" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M6.5 4.5L14.5 10L6.5 15.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>`:'';
@@ -8853,7 +8856,7 @@ function neighbor(L,i,dir){for(let j=i+dir;j>=0&&j<L.length;j+=dir)if(isText(L[j
 
 /* menu "/" */
 function closeSlash(){if(slashEl){slashEl.remove();slashEl=null}slash=null}
-const slashItems=q=>{const t=q.toLowerCase(),inCol=slash&&slash.ed&&(slash.ed.dataset.owner==='col'||slash.ed.dataset.owner==='kid');const inMail=slash&&slash.ed&&rootEd(slash.ed)&&rootEd(slash.ed).dataset.owner==='mail',MX=['page','database','dblink','board','rec','file','image'];return (inMail?mailSnipSlash(t):[]).concat(BT.filter(x=>!(inCol&&isCols(x.t))&&!(inMail&&(MX.includes(x.t)||isCols(x.t)))&&(!t||(x.l+' '+x.k).toLowerCase().includes(t))))};
+const slashItems=q=>{const t=q.toLowerCase(),inCol=slash&&slash.ed&&(slash.ed.dataset.owner==='col'||slash.ed.dataset.owner==='kid')&&!canCols(slash.ed);const inMail=slash&&slash.ed&&rootEd(slash.ed)&&rootEd(slash.ed).dataset.owner==='mail',MX=['page','database','dblink','board','rec','file','image'];return (inMail?mailSnipSlash(t):[]).concat(BT.filter(x=>!(inCol&&isCols(x.t))&&!(inMail&&(MX.includes(x.t)||isCols(x.t)))&&(!t||(x.l+' '+x.k).toLowerCase().includes(t))))};
 function drawSlash(){
   const items=slashItems(slash.query);if(!items.length){closeSlash();return}
   slash.i=Math.min(slash.i||0,items.length-1);
@@ -10024,7 +10027,7 @@ function bdUpdate(cx,cy){
   /* rect/clientX/clientY sono in pixel a schermo; la linea e' dentro la pagina zoomata: stile = schermo / zoom */
   const Z=ZF(),e={clientX:cx,clientY:cy},ws=BD.ws||[BD.w];
   const under=document.elementFromPoint(e.clientX,e.clientY),te=under&&under.closest('.editor');
-  if(te&&rootEd(te)===rootEd(BD.ed)&&!ws.some(x=>x.contains(te))&&!(ws.some(x=>isCols(x.dataset.type))&&(te.dataset.owner==='col'||te.dataset.owner==='kid')))BD.t=te;
+  if(te&&rootEd(te)===rootEd(BD.ed)&&!ws.some(x=>x.contains(te))&&!(ws.some(x=>isCols(x.dataset.type))&&!canCols(te))&&!(ws.some(x=>x.querySelector('.colblk'))&&underCol(te)))BD.t=te;
   const T=BD.t,tb=under&&under.closest('.blk');
   BD.side=null;
   if(!BD.ms&&tb&&tb!==BD.w&&!BD.w.contains(tb)&&!isCols(tb.dataset.type)&&!isCols(BD.w.dataset.type)){
@@ -10032,7 +10035,7 @@ function bdUpdate(cx,cy){
     if(e2&&rootEd(e2)===rootEd(BD.ed)){
       const r=tb.getBoundingClientRect(),dir=e.clientX>=r.left&&e.clientX<=r.left+32*Z?'l':e.clientX<=r.right&&e.clientX>=r.right-32*Z?'r':null;
       const cb=e2.dataset.owner==='col'?e2.closest('.blk'):null;
-      if(dir&&e2.dataset.owner!=='kid'&&(!cb||+cb.dataset.type[1]<7))BD.side={tb,dir,ed:e2};
+      if(dir&&(e2.dataset.owner!=='kid'||canCols(e2))&&(!cb||+cb.dataset.type[1]<7)&&!(BD.w.querySelector('.colblk')&&underCol(e2)))BD.side={tb,dir,ed:e2};
     }
   }
   if(BD.side){
@@ -10083,6 +10086,13 @@ document.addEventListener('pointerup',e=>bdEnd(e,false));
 document.addEventListener('pointercancel',e=>bdEnd(e,true));
 document.addEventListener('click',e=>{if(bdSkip){e.stopPropagation();e.preventDefault();bdSkip=false}},true);
 /* colonne: contenuto a blocchi e larghezza regolabile */
+/* colonne dentro i callout: ammesse nel callout (anche annidato in altri callout), non dentro una colonna e non nei toggle */
+function underCol(ed){while(ed&&(ed.dataset.owner==='col'||ed.dataset.owner==='kid')){if(ed.dataset.owner==='col')return true;const w=ed.closest('.blk');ed=w&&w.parentElement.closest('.editor')}return false}
+function canCols(ed){
+  if(!ed)return true;const o=ed.dataset.owner;
+  if(o!=='col'&&o!=='kid')return true;
+  return o==='kid'&&ed.classList.contains('ckids')&&!underCol(ed);
+}
 function rootEd(ed){while(ed&&(ed.dataset.owner==='col'||ed.dataset.owner==='kid')){const w=ed.closest('.blk');ed=w&&w.parentElement.closest('.editor')}return ed}
 function colsOf(b){
   const n=+b.type[1];if(!Array.isArray(b.cols))b.cols=[];
@@ -10353,7 +10363,7 @@ function pasteBlocks(ed,afterId){
   const L=edList(ed);if(!L||!BCLIP)return;
   const i=L.findIndex(b=>b.id===afterId),par=rootEd(ed).dataset.owner==='page'?ROOT.cur:undefined;
   let cl=BCLIP.blocks.map(b=>cloneBlock(b,par));
-  if(ed.dataset.owner==='col'||ed.dataset.owner==='kid')cl=cl.flatMap(b=>isCols(b.type)?colsOf(b).flat():[b]);
+  if((ed.dataset.owner==='col'||ed.dataset.owner==='kid')&&!canCols(ed))cl=cl.flatMap(b=>isCols(b.type)?colsOf(b).flat():[b]);
   const cur=L[i];let at=i+1;
   if(cur&&cur.type==='text'&&!cur.text&&!cur.sub){L.splice(i,1);at=i}
   L.splice(at<0?L.length:at,0,...cl);
