@@ -9159,7 +9159,7 @@ async function btnRun(ed,b){
       L.splice(a.pos==='above'?i:i+1,0,...nb);renderEditor(ed,null);
     }else if(a.type==='open'){
       if(isAdRef(a.page)){const A=a.page==='@added'?C.added:C.by[a.page.slice(7)];
-        if(A){fx();if(A.page)goPage(A.page);else{const rid=A.row.id,m=a.mode||'center';goRow(rid);setTimeout(()=>{if(panelId===rid&&OPEN_IN[m])pmodeSet(m,true)},140)}return}}
+        if(A){fx();if(A.page)goPage(A.page);else{const rid=A.row.id,m=a.mode||'center';goRow(rid,true);setTimeout(()=>{if(panelId===rid&&OPEN_IN[m])pmodeSet(m,true)},140)}return}}
       const pg=a.page&&pageById(a.page);
       if(pg)goPage(pg.id);
       else if(a.url&&a.url.trim()){let u=a.url.trim();if(!/^[a-z][a-z0-9+.-]*:/i.test(u))u='https://'+u;if(/^(https?|mailto|tel):/i.test(u))window.open(u,'_blank','noopener');else toast('Link non valido')}
@@ -16027,11 +16027,9 @@ function rowMenu(anchor){
       closePop();soon()}});
   if(d)d.querySelector('.msearch').focus();
 }
-function goRow(rid){
+function goRow(rid,stay){
   const f=findRowAny(rid);if(!f)return;
-  /* la pagina dietro deve essere quella che mostra il database: prima quella dove il database è inserito, poi una che ne mostra una vista collegata */
-  const has=(p,id)=>JSON.stringify(p.blocks||[]).includes('"db":"'+id+'"'),cur=ROOT.cur&&pageById(ROOT.cur),lk=Object.values(ROOT.dbs).filter(d=>d.src===f.db.id).map(d=>d.id);
-  const pg=(cur&&has(cur,f.db.id)?cur:null)||ROOT.pages.find(p=>has(p,f.db.id))||(cur&&lk.some(i=>has(cur,i))?cur:null)||ROOT.pages.find(p=>lk.some(i=>has(p,i)));
+  const pg=stay?null:ROOT.pages.find(p=>JSON.stringify(p.blocks||[]).includes('"db":"'+f.db.id+'"'));
   if(pg&&ROOT.cur!==pg.id)goPage(pg.id);
   setTimeout(()=>{S=f.db;openPanel(rid)},40);
 }
