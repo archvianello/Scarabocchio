@@ -577,6 +577,12 @@ html[data-btn="outline"] .primary,html[data-btn="outline"] .primary:hover{backgr
 .app.locked .dbi .split,.app.locked .dbi .addtab,.app.locked .dbi .addrow{display:none}
 .app.locked .dbi table:has(th.thadd) tr:not(.grow)>:last-child{display:none}
 .app.locked .dbi table:has(th.thadd) tr:not(.grow)>:nth-last-child(2){border-right:0}
+/* pagina di un database (riga aperta nel pannello) bloccata: stesse regole della pagina normale bloccata */
+#panel.plocked .dbi .split,#panel.plocked .dbi .addtab,#panel.plocked .dbi .addrow{display:none}
+#panel.plocked .dbi table:has(th.thadd) tr:not(.grow)>:last-child{display:none}
+#panel.plocked .dbi table:has(th.thadd) tr:not(.grow)>:nth-last-child(2){border-right:0}
+#panel.plocked .crs{display:none}
+#panel.plocked .rdel,#panel.plocked .rndel{pointer-events:none;opacity:.4}
 body.bdragging .bh button,body.bdragging .bh button:hover,body.bdragging .bh button:active,body.hdragging .hgrip,body.hdragging .hgrip:hover{background:none!important}
 .bh button{width:22px;height:24px;padding:0;color:var(--muted);font-size:13px;line-height:1}
 .bc{display:flex;gap:6px;align-items:flex-start;min-width:0}
@@ -8691,6 +8697,8 @@ function ctxFrom(el){
   const inst=el.closest&&el.closest('.dbi');
   if(inst){const db=ROOT.dbs[inst.dataset.db];if(db){S=db;CTX=inst}return}
   if(el.closest&&el.closest('#panel')&&PD)S=PD;
+  /* pagina di un database a pagina intera: la barra in alto (#tbr: link, preferiti, menu ⋯) sta fuori dal pannello ma lavora sulla riga aperta */
+  else if(el.closest&&el.closest('#tbr')&&panelId&&PD&&PMODE==='full')S=PD;
 }
 function renderInstances(id){
   const db=ROOT.dbs[id];if(!db)return;
@@ -16073,6 +16081,7 @@ function exportPdf(panel){
   setTimeout(()=>{try{window.print()}catch(e){done();toast('Stampa non disponibile qui: apri il file in un browser')}setTimeout(()=>{if(b.classList.contains(cls)&&!document.hasFocus()===false){}},0)},60);
 }
 function rowMenu(anchor){
+  if(PD)S=PD;
   const db=S,r=rowById(panelId);if(!r)return;
   let sub=false,q='';
   const soon=()=>toast('Funzione in arrivo');
@@ -16220,7 +16229,7 @@ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='l'&&!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)&&!e.target.isContentEditable){e.preventDefault();toast(copyText(location.href)?'Link copiato':'Copia non disponibile qui')}});
 /* pagina bloccata: niente modifiche a proprietà e struttura delle viste (le celle restano modificabili) */
 {const LK='tfilter,tsort,fchipf,fchips,fchipadd,tsettings,addview,newrow,prop,props,addprop,dateprop,adddateprop,addplaceprop,tpls'.split(',');
-const guard=e=>{const app=document.querySelector('.app');if(!app||!app.classList.contains('locked'))return;
+const guard=e=>{const app=document.querySelector('.app'),inP=e.target.closest&&e.target.closest('#panel.plocked');if(!inP&&(!app||!app.classList.contains('locked')))return;
   const t=e.target.closest&&e.target.closest('[data-act]');if(!t)return;
   if(t.closest('#tbr,.pop'))return;
   if((t.dataset.act&&LK.includes(t.dataset.act))||(t.dataset.act==='tab'&&(e.type==='dblclick'||t.classList.contains('on')))){e.stopImmediatePropagation();e.preventDefault()}};
