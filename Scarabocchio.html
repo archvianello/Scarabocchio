@@ -9200,7 +9200,8 @@ async function btnRun(ed,b){const _t=BTHIS;BTHIS=bCtx(b);try{return await btnRun
 async function btnRun0(ed,b){
   if(!(b.acts||[]).length){toast('Aggiungi un’azione dalle impostazioni del pulsante');return}
   const C={vars:{},added:null,by:{}};
-  const fx=()=>{};
+  /* le aperture di pagina (azione «Apri pagina») sono rimandate a fine pulsante: le azioni successive vengono eseguite comunque */
+  const later=[],fx=()=>{while(later.length)later.shift()()};
   for(const a of b.acts){
     if(a.type==='vars'){(a.vars||[]).forEach(v=>{C.vars[v.name]=bRes(v.val,C)})}
     else if(a.type==='confirm'){if(!(await btnAsk({msg:bRes(a.msg,C),ok:a.ok,no:a.no})))return}
@@ -9210,9 +9211,9 @@ async function btnRun0(ed,b){
       L.splice(a.pos==='above'?i:i+1,0,...nb);renderEditor(ed,null);
     }else if(a.type==='open'){
       if(isAdRef(a.page)){const A=a.page==='@added'?C.added:C.by[a.page.slice(7)];
-        if(A){fx();if(A.page)goPage(A.page);else{const rid=A.row.id,m=a.mode||'center';goRow(rid,true);setTimeout(()=>{if(panelId===rid&&OPEN_IN[m])pmodeSet(m,true)},140)}return}}
+        if(A){later.push(()=>{if(A.page)goPage(A.page);else{const rid=A.row.id,m=a.mode||'center';goRow(rid,true);setTimeout(()=>{if(panelId===rid&&OPEN_IN[m])pmodeSet(m,true)},140)}});continue}}
       const pg=a.page&&pageById(a.page);
-      if(pg)goPage(pg.id);
+      if(pg)later.push(()=>goPage(pg.id));
       else if(a.url&&a.url.trim()){let u=a.url.trim();if(!/^[a-z][a-z0-9+.-]*:/i.test(u))u='https://'+u;if(/^(https?|mailto|tel):/i.test(u))window.open(u,'_blank','noopener');else toast('Link non valido')}
       else toast('Nessuna pagina o URL impostato');
     }else if(a.type==='editpages'){
