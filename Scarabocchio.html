@@ -10641,8 +10641,11 @@ function underCol(ed){while(ed&&(ed.dataset.owner==='col'||ed.dataset.owner==='k
 function canCols(ed){
   if(!ed)return true;const o=ed.dataset.owner;
   if(o!=='col'&&o!=='kid')return true;
-  return o==='kid'&&(ed.classList.contains('ckids')||ed.classList.contains('tgk'))&&!underCol(ed);
+  /* toggle: colonne ammesse anche se il toggle sta dentro una colonna (un solo livello in più); callout: solo fuori dalle colonne */
+  if(o==='kid'&&ed.classList.contains('tgk'))return colDepth(ed)<2;
+  return o==='kid'&&ed.classList.contains('ckids')&&!underCol(ed);
 }
+function colDepth(ed){let n=0;while(ed&&(ed.dataset.owner==='col'||ed.dataset.owner==='kid')){if(ed.dataset.owner==='col')n++;const w=ed.closest('.blk');ed=w&&w.parentElement.closest('.editor')}return n}
 function rootEd(ed){while(ed&&['col','kid','btn'].includes(ed.dataset.owner)){const w=ed.closest('.blk');ed=w&&w.parentElement.closest('.editor')}return ed}
 function colsOf(b){
   const n=+b.type[1];if(!Array.isArray(b.cols))b.cols=[];
