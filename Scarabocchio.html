@@ -918,7 +918,9 @@ a.sbhome{text-decoration:none}
 .brow{display:flex;align-items:center;gap:6px}
 .bbtn{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);color:var(--fg);font-weight:500;cursor:pointer}
 .bdd span.bbdg,.bpanel span.bbdg{flex:none;width:16px;min-width:16px;max-width:16px;height:16px;overflow:visible;text-overflow:clip;padding:0}.bbdg{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:var(--fg);color:var(--bg);font-size:10px;font-weight:700;line-height:1;flex:none}.bbtn.bico{padding:5px 12px;min-width:54px;justify-content:center}.bbtn:hover{background:var(--hover)}.btnblk[data-color]:not([data-color=""]) .bbtn{color:var(--tc)}.blk.btnblk[data-bg]{background:none}.btnblk[data-bg]:not([data-bg=""]) .bbtn{background:color-mix(in srgb,var(--bgc) 20%,var(--bg));border-color:color-mix(in srgb,var(--bgc) 35%,var(--line))}.btnblk[data-bg]:not([data-bg=""]) .bbtn:hover{background:color-mix(in srgb,var(--bgc) 30%,var(--bg))}.bwarn{color:var(--h-red)}.bdd{display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-align:left;color:var(--fg)}.bdd span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bpanel .bdd .ic,.bpanel .bpadd .ic,.bpanel .bfx .tbi .ic{width:16px;height:16px;flex:none}.bpanel .bdd>.ic:first-child{color:var(--muted)}.bed{min-height:40px;border:1px solid var(--line);border-radius:8px;padding:6px 6px 6px 44px}.bchips,.bfl2{display:flex;flex-wrap:wrap;gap:4px}.bvn{border:0;background:none;color:var(--muted);font:inherit;font-size:12px}.fmd>.bfl2{flex:none;padding:8px 12px;max-height:80px;overflow:auto}.bfx{display:flex;gap:4px;align-items:flex-start}.bfx>:first-child{flex:1}.bprow .bfx{flex:1;min-width:0}.bfx input[type=date].bin{width:150px;flex:none}.bbtn .ic{width:16px;height:16px}
-.bgear{color:var(--muted);opacity:0}.btnblk:hover .bgear,.bgear[aria-expanded="true"],.bgear:focus-visible{opacity:1}
+.bgear{color:var(--muted);opacity:0}.bbtn:hover+.bgear,.bgear:hover,.bgear[aria-expanded="true"],.bgear:focus-visible{opacity:1}
+.bgear{position:relative}.bgear::before{content:"";position:absolute;top:0;bottom:0;right:100%;width:7px}
+@media (hover:none){.bgear{opacity:1}}
 .app.locked .bgear,#panel.plocked .bgear,.app.locked .bpanel,#panel.plocked .bpanel{display:none}
 .bpanel{margin-top:8px;max-width:520px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);display:flex;flex-direction:column;gap:8px}
 .bph{display:flex;align-items:center;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}
@@ -9029,7 +9031,7 @@ const bAdds=(b,a)=>{const L=b.acts||[],k=L.indexOf(a);return L.slice(0,k<0?L.len
 const bAddN=(b,id)=>(b.acts||[]).filter(x=>x.type==='addpage').findIndex(x=>x.id===id)+1;
 function bAddAct(b,a,ref){const L=bAdds(b,a);if(ref==null||ref==='@added')return L[L.length-1]||null;const id=String(ref).slice(7);return L.find(x=>x.id===id)||null}
 const bAddDb=(b,a,ref)=>{const p=bAddAct(b,a,ref===undefined?a.target:ref);return p?ROOT.dbs[p.target]:null};
-const bTgtDb=(b,a)=>isAdRef(a.target)?bAddDb(b,a):ROOT.dbs[a.target];
+const bTgtDb=(b,a)=>a.target==='@this'?(bThis(b)||{}).db:isAdRef(a.target)?bAddDb(b,a):ROOT.dbs[a.target];
 const bBadge=n=>`<span class="bbdg">${n}</span>`;
 function bNormRefs(b){(b.acts||[]).forEach(a=>{
   if(a.type==='editpages'&&isAdRef(a.target)){const p=bAddAct(b,a,a.target);a.target=p?'@added:'+p.id:''}
@@ -9097,7 +9099,7 @@ function bOpt(sel,v,l,nn){
     return o?['',`<span class="chip c-${o.color||'gray'}">${esc(v)}</span>`]:[c(v==='1'?'checkmark-square':'close'),esc(l)]}
   if(k==='pos')return [c(v==='above'?'arrow-up':'arrow-down'),esc(l)];
   if(k==='mode'&&OPEN_IN[v])return [ico(OPEN_IN[v][2]),esc(l)];
-  if(k==='target'&&v==='@this')return [c('document'),esc(l)];
+  if(k==='target'&&v==='@this')return [c('arrow-northeast'),esc(l)];
   if(k==='target'&&isAdRef(v))return [bBadge(nn||1),esc(l)];
   if(k==='target'){const d=ROOT.dbs[v];return [d&&d.icon&&ICONS[d.icon]?icoC(d.icon,d.iconColor):c(v==='sub'?'document':v==='@added'?'add':'database'),esc(l)]}
   return [c('document'),esc(l)];
