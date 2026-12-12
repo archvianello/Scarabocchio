@@ -9146,6 +9146,7 @@ function btnAsk(a){
 }
 const btnVal=(p,v)=>{const t=p.type;if(t==='number'){const n=parseFloat(v);return isFinite(n)?n:''}if(t==='checkbox')return v==='1';if(t==='multi')return String(v||'').split(',').map(x=>x.trim()).filter(Boolean);return v||''};
 function btnApply(db,row,list,c){(list||[]).forEach(e=>{const p=db.props.find(x=>x.id===e.pid);if(p)row.v[p.id]=btnVal(p,e.val==='pick'?'':bRes(e.val,c,row,db))})}
+function btnRefreshDb(db){const s0=S,c0=CTX;try{renderInstances(db.id);Object.values(ROOT.dbs).forEach(d=>{if(!d.src&&d.id!==db.id&&(d.props||[]).some(q=>q.type==='relation'&&q.rdb===db.id))renderInstances(d.id)});renderSidebar()}catch(e){console.error(e)}S=s0;if(c0&&c0.isConnected)CTX=c0}
 async function btnRun(ed,b){
   if(!(b.acts||[]).length){toast('Aggiungi un’azione dalle impostazioni del pulsante');return}
   const C={vars:{},added:null,by:{}};
@@ -9165,10 +9166,10 @@ async function btnRun(ed,b){
       else if(a.url&&a.url.trim()){let u=a.url.trim();if(!/^[a-z][a-z0-9+.-]*:/i.test(u))u='https://'+u;if(/^(https?|mailto|tel):/i.test(u))window.open(u,'_blank','noopener');else toast('Link non valido')}
       else toast('Nessuna pagina o URL impostato');
     }else if(a.type==='editpages'){
-      if(isAdRef(a.target)){const x=a.target==='@added'?C.added:C.by[a.target.slice(7)];if(x&&x.row){btnApply(x.db,x.row,a.props,C);save();renderEditor(ed,null)}continue}
+      if(isAdRef(a.target)){const x=a.target==='@added'?C.added:C.by[a.target.slice(7)];if(x&&x.row){btnApply(x.db,x.row,a.props,C);save();btnRefreshDb(x.db);renderEditor(ed,null)}continue}
       const db=ROOT.dbs[a.target];if(!db||db.src){toast('Database non trovato');continue}
       const FL=bFlt(a,db),S0=S;let rows;S=db;try{rows=(db.rows||[]).filter(rw=>fPass(rw,FL,a.fjoin))}finally{S=S0}
-      rows.forEach(rw=>btnApply(db,rw,a.props,C));save();renderEditor(ed,null);toast(rows.length+(rows.length===1?' pagina modificata':' pagine modificate'));
+      rows.forEach(rw=>btnApply(db,rw,a.props,C));save();btnRefreshDb(db);renderEditor(ed,null);toast(rows.length+(rows.length===1?' pagina modificata':' pagine modificate'));
     }else if(a.type==='delpages'){
       const db=ROOT.dbs[a.target];if(!db||db.src){toast('Database non trovato');continue}
       const FL=bFlt(a,db),S0=S;let rows;S=db;try{rows=(db.rows||[]).filter(rw=>fPass(rw,FL,a.fjoin))}finally{S=S0}
@@ -9178,7 +9179,7 @@ async function btnRun(ed,b){
       rows.forEach(rr=>trashAdd({id:'tr_'+uid(),kind:'row',title:tp&&rr.v?String(rr.v[tp.id]||''):'',icon:'',at:Date.now(),by:acctId(),db:db.id,dbName:db.name||'',row:structuredClone(rr),pages:[],dbs:{}}));
       db.rows=db.rows.filter(r=>!ids.has(r.id));ids.forEach(id=>relPurge(db.id,id));
       if(typeof panelId!=='undefined'&&panelId&&ids.has(panelId)){try{closePanel()}catch(e){}}
-      save();try{renderInstances(db.id);Object.values(ROOT.dbs).forEach(d=>{if(!d.src&&d.id!==db.id&&(d.props||[]).some(q=>q.type==='relation'&&q.rdb===db.id))renderInstances(d.id)});renderSidebar()}catch(e){}
+      save();btnRefreshDb(db);
       renderEditor(ed,null);toast(rows.length+(rows.length===1?' pagina eliminata':' pagine eliminate'));
     }else if(a.type==='notify'){
       const o=INB(),cp=ROOT.cur&&pageById(ROOT.cur),to=[...new Set(bTos(a).map(x=>x==='@me'?acctId():x==='@creator'?(cp&&cp.by||acctId()):x))];
@@ -9189,7 +9190,7 @@ async function btnRun(ed,b){
       if(a.target&&a.target!=='sub'){
         const db=ROOT.dbs[a.target];if(!db||db.src||!db.props||!db.props.length){toast('Database non trovato');continue}
         const tp=(db.templates||[]).find(x=>x.id===a.tpl),row={id:uid(),body:tp&&tp.body||'',v:tp?JSON.parse(JSON.stringify(tp.v)):{},by:acctId(),ct:Date.now()};if(tp){if(tp.blocks)row.blocks=bCopy(tp.blocks,C);row.icon=tp.icon}row.v[db.props[0].id]=bRes(a.title,C);btnApply(db,row,a.props,C);C.added=C.by[a.id]={db,row};(db.rows=db.rows||[]).push(row);
-        save();renderEditor(ed,null);toast('Pagina aggiunta a '+dbLabel(db));
+        save();btnRefreshDb(db);renderEditor(ed,null);toast('Pagina aggiunta a '+dbLabel(db));
       }else{
         const cp=ROOT.cur&&pageById(ROOT.cur);if(!cp){toast('Apri una pagina per aggiungere una sottopagina');continue}
         const np={id:'pg_'+uid(),title:bRes(a.title,C),icon:'',parent:cp.id,open:true,fav:false,by:acctId(),blocks:[newBlock()]};
