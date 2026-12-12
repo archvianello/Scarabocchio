@@ -7510,9 +7510,9 @@ function call(n,E){
    case 'context':{
      /* come Notion: context("This page") è la pagina in cui si trova la formula (o il pulsante), utilizzabile con .prop("Nome").
         La pagina arriva da E.r/E.db: la riga di una tabella/database, la riga del database che contiene il pulsante oppure — per le pagine normali — la «riga» virtuale costruita da pgCtx() */
-     const k=String(a[0]?X(ev(a[0],E)):'this page').trim().toLowerCase().replace(/[\s_-]+/g,'');
+     const k=String(a[0]?X(ev(a[0],E)):'this page').trim().toLowerCase().replace(/[\s_.-]+/g,'');
      if(k==='thispage'||k==='questapagina'||k==='page'||k==='pagina'){
-       const row=E.r,db=E.db;if(!row||!db)er('context: nessuna pagina corrente');
+       const bx=(typeof BTX!=='undefined'&&BTX)||null,row=bx?bx.row:E.r,db=bx?bx.db:E.db;if(!row||!db)er('context: nessuna pagina corrente');
        const tp=db.props&&db.props[0],name=tp&&row.v?String(row.v[tp.id]||'').trim():'';
        return {$page:1,db:db,row:row,name:name||'Senza titolo'}}
      er('context: valore sconosciuto «'+(a[0]?X(ev(a[0],E)):'')+'». Prova context("This page")')}
@@ -8994,16 +8994,24 @@ const BACT={
 const BTOK=['Chi clicca','Creatore della pagina','Data attivazione','Ora attivazione','Oggi','Questa pagina'];
 const bNow=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return {day:d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()),hm:z(d.getHours())+':'+z(d.getMinutes())}};
 /* sostituisce {…} con i valori; un testo che inizia con = è una formula */
-let BTHIS=null;
+let BTHIS=null,BTX=null;
 function bRes(v,c,row,db){
   let s=String(v==null?'':v);if(!c)return s;
-  if(!row&&BTHIS){row=BTHIS.row;db=BTHIS.db}
+  const bt=BTHIS;/* la pagina che contiene il pulsante: riga di database/wiki, template o pagina normale */
+  if(!row&&bt){row=bt.row;db=bt.db}
   const n=bNow(),cp=ROOT.cur&&pageById(ROOT.cur),me=people().find(x=>x.id===acctId());
-  const map={'Chi clicca':personName(me)||(UI.name||'').trim()||'Tu','Data attivazione':n.day,'Oggi':n.day,'Ora attivazione':n.day+' '+n.hm,'Questa pagina':cp?pTitle(cp):''};
-  map['Creatore della pagina']=personName(people().find(x=>x.id===(cp&&cp.by||acctId())));
+  const tp=bt&&bt.db&&bt.db.props&&bt.db.props[0];
+  const thisTitle=bt?(bt.page?pTitle(bt.page):String((tp&&bt.row.v&&bt.row.v[tp.id])||'').trim()||'Senza titolo'):cp?pTitle(cp):'';
+  const thisBy=bt?(bt.row.by||(bt.page&&bt.page.by)):(cp&&cp.by);
+  const map={'Chi clicca':personName(me)||(UI.name||'').trim()||'Tu','Data attivazione':n.day,'Oggi':n.day,'Ora attivazione':n.day+' '+n.hm,'Questa pagina':thisTitle};
+  map['Creatore della pagina']=personName(people().find(x=>x.id===(thisBy||acctId())));
   const F=s[0]==='=';
-  s=s.replace(/\{([^{}]+)\}/g,(m,k)=>{const x=k in c.vars?c.vars[k]:k in map?map[k]:null;return x==null?m:!F?x:String(x).trim()!==''&&isFinite(x)?x:JSON.stringify(String(x))});
-  if(s[0]==='='){try{const x=FMX.run(s.slice(1),row||{id:'',v:{}},0,db);s=x==null?'':String(FMX.txt(x))}catch(e){toast('Formula non valida: '+e.message);s=''}}
+  const q=x=>!F?x:String(x).trim()!==''&&isFinite(x)?x:JSON.stringify(String(x));
+  s=s.replace(/\{([^{}]+)\}/g,(m,k)=>{
+    const pm=k.match(/^Questa pagina\.(.+)$/);
+    if(pm&&bt){try{const t0=BTX;BTX=bt;try{return q(FMX.txt(FMX.run('context("This page").prop('+JSON.stringify(pm[1].trim())+')',bt.row,0,bt.db)))}finally{BTX=t0}}catch(e){return m}}
+    const x=k in c.vars?c.vars[k]:k in map?map[k]:null;return x==null?m:q(x)});
+  if(s[0]==='='){const t0=BTX;BTX=bt;try{const x=FMX.run(s.slice(1),row||{id:'',v:{}},0,db);s=x==null?'':String(FMX.txt(x))}catch(e){toast('Formula non valida: '+e.message);s=''}finally{BTX=t0}}
   return s;
 }
 const bAt=h=>`<div class="bfx">${h}<button type="button" class="tbi" data-ed="btnat" aria-label="Inserisci valore dinamico" title="Menziona un valore o una pagina">@</button><button type="button" class="tbi" data-ed="btnfx" aria-label="Formula" title="Formula">${ico('formula')}</button></div>`;
@@ -9280,7 +9288,7 @@ document.addEventListener('click',e=>{
   if(a==='btnat'||a==='btnfx'){const f=el.parentElement.querySelector('input,textarea')||el.parentElement.querySelector('select');
     const vs=ar.slice(0,ix+(ar[ix].type==='vars'?0:1)).flatMap(x=>x.vars||[]),names=BTOK.concat(vs.map(v=>v.name));
     const send=v=>{f.value=v;f.dispatchEvent(new Event('input',{bubbles:true}))};
-    if(a==='btnat'){bPick(el,[...names.map(n=>['{'+n+'}',n,'at']),...ROOT.pages.filter(inScope).map(p=>[pTitle(p),pTitle(p),'document'])],v=>send(f.value+v));return}
+    if(a==='btnat'){const tc=bCtx(b),tpr=tc&&tc.db?(tc.db.props||[]).map(q=>['{Questa pagina.'+q.name+'}','Questa pagina · '+q.name,'at']):[];bPick(el,[...names.map(n=>['{'+n+'}',n,'at']),...tpr,...ROOT.pages.filter(inScope).map(p=>[pTitle(p),pTitle(p),'document'])],v=>send(f.value+v));return}
     const pid=f.dataset.bp,act=ar[ix];bFx(ed,b,ix,el,f,pid,bTgtDb(b,act));return}
   if(a==='btndd'){const hid=el.nextElementSibling,O=JSON.parse(el.dataset.o),d=hid.dataset;
     popup(el,{width:d.ba==='mode'?'300px':'260px',build:()=>O.map(([v,l,nn],n)=>{const [ic,h]=bOpt(d,v,l,nn),ds=d.ba==='mode'&&OPEN_IN[v]?`<small style="display:block;color:var(--muted);font-size:12px;white-space:normal;line-height:1.3">${OPEN_IN[v][1]}</small>`:'';return `<button type="button" class="it mit" data-p="${n}"><span class="mic">${ic}</span><span class="mtx">${h}${ds}</span>${hid.value===v?CKS:''}</button>`}).join(''),
