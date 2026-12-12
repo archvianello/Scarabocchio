@@ -482,6 +482,22 @@ tr:hover .open,.open:focus-visible{opacity:1}
 .li:hover .lopn,.li .lopn:focus-visible{opacity:1}
 .li b{font-weight:500;flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
 .lh{font-weight:500;padding:10px 8px 4px}
+.fv .ft.fchips{display:flex;gap:4px;flex-wrap:nowrap;overflow:hidden}
+.fchk{position:fixed;z-index:3000;display:flex;flex-direction:column;padding:6px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);outline:0;font-size:13px}
+.fchh{padding:4px 8px 6px;color:var(--muted);font-size:12px}.fchh b{font-weight:500}
+.fchl{overflow:auto;min-height:0;display:flex;flex-direction:column;gap:1px}
+.fchr{display:flex;align-items:center;gap:8px;width:100%;padding:5px 8px;border:0;background:none;color:inherit;font:inherit;text-align:left;border-radius:calc(var(--radius) - 2px);cursor:pointer}
+.fchr:hover,.fchr:focus-visible{background:var(--hover);outline:0}
+.fchr:disabled{opacity:.45;cursor:default;background:none}
+.fcho{padding-left:30px}
+.fchg{font-weight:600}.fchg .fchi{display:inline-flex;width:16px;height:16px;flex:none}.fchg .fchi svg{width:16px;height:16px}
+.fchg.g-prog{color:var(--h-blue,#2f7bd9)}.fchg.g-done{color:var(--h-green,#3a9a63)}.fchg.g-todo{color:var(--muted)}
+.fchb{display:inline-flex;align-items:center;justify-content:center;flex:none;width:16px;height:16px;border-radius:4px;border:1.5px solid color-mix(in srgb,var(--fg) 35%,transparent);background:var(--bg);color:var(--accent-fg)}
+.fchb .ic{width:12px;height:12px;color:var(--accent-fg)}
+.fchb i{display:block;width:8px;height:2px;border-radius:1px;background:var(--accent-fg)}
+.fchb.on,.fchb.part{background:var(--accent);border-color:var(--accent)}
+.fchs{height:1px;margin:6px 4px;background:var(--line)}
+.fchc{color:var(--muted)}
 .lh.gt{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;border-radius:var(--radius);outline:0}
 .lh.gt:hover,.lh.gt:focus-visible{background:var(--hover)}
 .lh.gt b{font-weight:600}
@@ -3511,8 +3527,8 @@ function passes(r,f){
     case 'ncontains':return !String(v??'').toLowerCase().includes(String(x??'').toLowerCase());
     case 'empty':return isEmpty(v);
     case 'nempty':return !isEmpty(v);
-    case 'is':return x?has(x):true;
-    case 'isnt':return x?!has(x):true;
+    case 'is':{const xs=Array.isArray(x)?x:(x?[x]:[]);return xs.length?xs.some(has):true}
+    case 'isnt':{const xs=Array.isArray(x)?x:(x?[x]:[]);return xs.length?!xs.some(has):true}
     case 'eq':return x===''||x==null?true:Number(v)===Number(x);
     case 'gt':return x===''||x==null?true:v!=null&&v!==''&&Number(v)>Number(x);
     case 'lt':return x===''||x==null?true:v!=null&&v!==''&&Number(v)<Number(x);
@@ -4586,8 +4602,55 @@ const tbi=(act,ic,label,cls)=>`<button type="button" class="tbi ${cls||''}" ${ac
 const fProps=()=>S.props.filter(p=>{const o=opsFor(ET(p));return !!(o&&o.length)});
 const fAt=(root,path)=>{const ix=String(path).split('.').map(Number);let arr=root,par=null;for(let i=0;i<ix.length-1;i++){par=arr[ix[i]];if(!par||!par.items)return {};arr=par.items}const i=ix[ix.length-1];return {arr,i,x:arr[i],par}};
 const fNewRule=p=>({prop:p.id,op:opsFor(ET(p))[0][0],value:''});
+const fVals=v=>Array.isArray(v)?v:(v?[v]:[]);
+/* filtro Stato: caselle raggruppate (Da fare / In corso / Completato); la casella del gruppo seleziona o toglie tutte le sue opzioni */
+const FGIC={
+  todo:'<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.2 2.2"/></svg>',
+  prog:'<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.3 7.2L13 10L8.3 12.8Z" fill="currentColor"/></svg>',
+  done:'<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7.2 10.2l2 2 3.6-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'};
+function fStatusPop(anchor,p,x,onChange){
+  document.querySelectorAll('.fm').forEach(n=>n.remove());
+  stNorm(p);
+  const Z=fZ(),box=document.createElement('div');box.className='fm fchk';box.setAttribute('role','dialog');box.tabIndex=-1;
+  const opL=(OPS.select.find(k=>k[0]===x.op)||OPS.select[0])[1];
+  const cb=(on,part)=>`<span class="fchb${on?' on':''}${part?' part':''}">${on?ico('checkmark'):part?'<i></i>':''}</span>`;
+  const draw=()=>{
+    const cur=fVals(x.value),os=p.options||[];
+    box.innerHTML=`<div class="fchh">${esc(p.name)} <b>${esc(opL)}</b></div><div class="fchl">`+
+      STG.map(([g,l])=>{const gs=os.filter(o=>o.g===g);if(!gs.length)return '';
+        const n=gs.filter(o=>cur.includes(o.name)).length;
+        return `<button type="button" class="fchr fchg g-${g}" data-g="${g}" role="checkbox" aria-checked="${n===gs.length?'true':n?'mixed':'false'}">${cb(n===gs.length,n>0&&n<gs.length)}<span class="fchi">${FGIC[g]}</span><span class="fcht">${esc(l)}</span></button>`+
+          gs.map(o=>`<button type="button" class="fchr fcho" data-n="${esc(o.name)}" role="checkbox" aria-checked="${cur.includes(o.name)}">${cb(cur.includes(o.name))}${chip(p,o.name)}</button>`).join('')}).join('')+
+      `</div><div class="fchs"></div><button type="button" class="fchr fchc" data-clr="1"${cur.length?'':' disabled'}>Cancella selezione</button>`;
+  };
+  const commit=a=>{const names=(p.options||[]).map(o=>o.name).filter(n=>a.includes(n));x.value=names.length?names:'';draw();onChange()};
+  draw();
+  let off=null;
+  const close=()=>{box.remove();document.removeEventListener('mousedown',off,true)};
+  off=e=>{if(box.contains(e.target))return;close()};
+  document.addEventListener('mousedown',off,true);
+  ['mousedown','pointerdown'].forEach(t=>box.addEventListener(t,e=>{e.stopPropagation();if(t==='mousedown')e.preventDefault()}));
+  box.addEventListener('click',e=>{
+    e.stopPropagation();
+    const r=e.target.closest('.fchr');if(!r||r.disabled)return;
+    const cur=fVals(x.value).slice(),os=p.options||[];
+    if(r.dataset.clr){commit([]);return}
+    if(r.dataset.g){const gs=os.filter(o=>o.g===r.dataset.g).map(o=>o.name),all=gs.every(n=>cur.includes(n));commit(all?cur.filter(n=>!gs.includes(n)):[...new Set([...cur,...gs])]);return}
+    const n=r.dataset.n;commit(cur.includes(n)?cur.filter(k=>k!==n):[...cur,n]);
+  });
+  box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();if(anchor.isConnected)anchor.focus({preventScroll:true})}});
+  document.body.appendChild(box);
+  const r=anchor.getBoundingClientRect();
+  box.style.minWidth=Math.max(230,r.width/Z)+'px';box.style.maxWidth=(innerWidth-16)/Z+'px';
+  const w=box.offsetWidth*Z,h=box.offsetHeight*Z,left=Math.max(8,Math.min(r.left,innerWidth-w-8)),below=innerHeight-r.bottom-8,above=r.top-8;
+  let top,mh=420;
+  if(h<=below||below>=above){top=r.bottom+4;mh=Math.min(420,(below-4)/Z)}else{mh=Math.min(420,(above-4)/Z);top=r.top-4-Math.min(h,mh*Z)}
+  box.style.maxHeight=Math.max(120,mh)+'px';box.style.left=left/Z+'px';box.style.top=top/Z+'px';
+  box.focus({preventScroll:true});
+}
 const fTextish=p=>['title','text','url','phone','email','place'].includes(ET(p));
-const sortLbl=(p,d)=>fTextish(p)?(d==='desc'?'Ordina Z → A':'Ordina A → Z'):(d==='desc'?'Ordina decrescente':'Ordina crescente');
+const fDateish=p=>['date','ctime','etime'].includes(ET(p));
+const sortLbl=(p,d)=>fTextish(p)?(d==='desc'?'Ordina Z → A':'Ordina A → Z'):fDateish(p)?(d==='desc'?'Ordina nuovo → vecchio':'Ordina vecchio → nuovo'):(d==='desc'?'Ordina decrescente':'Ordina crescente');
 const fZ=()=>typeof ZF==='function'?ZF():1;
 function fMenu(anchor,items,pick){
   if(fMenu.last&&fMenu.last.a===anchor&&Date.now()-fMenu.last.t<400){fMenu.last=null;return}
@@ -4649,6 +4712,7 @@ function filterPop(anchor,startPick){
     const p=prop(x.prop)||fProps()[0],e=ET(p);
     if(noVal(x.op))return `<input class="fv" type="text" disabled placeholder="Valore" aria-label="Valore del filtro">`;
     if(isPerT(p.type)){const pe=allPeople().find(q=>q.id===x.value);return `<button type="button" class="fsel fv" data-p="fv" data-path="${path}"><span class="ft">${pe?esc(personName(pe)):'<span class="fph">Seleziona…</span>'}</span>${cv}</button>`}
+    if(p.type==='status'){const sv=fVals(x.value);return `<button type="button" class="fsel fv" data-p="fv" data-path="${path}"><span class="ft fchips">${sv.length?sv.map(n=>chip(p,n)).join(''):'<span class="fph">Seleziona…</span>'}</span>${cv}</button>`}
     if(isSel(p.type))return `<button type="button" class="fsel fv" data-p="fv" data-path="${path}"><span class="ft">${x.value?chip(p,x.value):'<span class="fph">Seleziona…</span>'}</span>${cv}</button>`;
     const t=isNumT(e)?'number':isDateT(e)?'date':'text';
     return `<input class="fv" type="${t}"${t==='number'?' step="any"':''} data-pi="fval" data-path="${path}" value="${esc(x.value??'')}" placeholder="Valore" aria-label="Valore del filtro" autocomplete="off">`;
@@ -4684,6 +4748,7 @@ function filterPop(anchor,startPick){
       if(a==='fp'){fMenu(el,fProps().map(p=>({ic:propIco(p),l:p.name,v:p.id,on:p.id===at.x.prop})),it=>{S=db;if(it.v===at.x.prop)return;const p=prop(it.v);if(!p)return;at.x.prop=p.id;at.x.op=opsFor(ET(p))[0][0];at.x.value='';upd(d)});return}
       if(a==='fo'){const p=prop(at.x.prop)||fProps()[0];fMenu(el,opsFor(ET(p)).map(([k,l])=>({l,v:k,on:k===at.x.op})),it=>{S=db;at.x.op=it.v;if(noVal(it.v))at.x.value='';upd(d)});return}
       if(a==='fv'){const p=prop(at.x.prop)||fProps()[0];
+        if(p.type==='status'){fStatusPop(el,p,at.x,()=>{S=db;upd(d)});return}
         const items=isPerT(p.type)?allPeople().map(pe=>({l:personName(pe),v:pe.id,on:pe.id===at.x.value})):(p.options||[]).map(o=>({html:chip(p,o.name),v:o.name,on:o.name===at.x.value}));
         if(!items.length){toast('Nessuna opzione disponibile');return}
         fMenu(el,items,it=>{S=db;at.x.value=it.v;upd(d)});return}
@@ -6124,7 +6189,7 @@ function rowFromTpl(tp){
 function addRow(pre){
   const v=view(),r=rowFromTpl(tplDefault());
   S.props.forEach(p=>{if(p.type==='status'){stNorm(p);if(p.def&&(r.v[p.id]==null||r.v[p.id]===''))r.v[p.id]=p.def}});
-  (v.fjoin==='or'?[]:v.filters).forEach(f=>{if(fIsG(f))return;const p=prop(f.prop);if(p&&f.op==='is'&&f.value&&(isSel(p.type)||p.type==='person'))r.v[p.id]=p.type==='multi'||p.type==='person'?[f.value]:f.value});
+  (v.fjoin==='or'?[]:v.filters).forEach(f=>{if(fIsG(f))return;const p=prop(f.prop);const fv=Array.isArray(f.value)?f.value:(f.value?[f.value]:[]);if(p&&f.op==='is'&&fv.length&&(isSel(p.type)||p.type==='person'))r.v[p.id]=p.type==='multi'||p.type==='person'?fv:fv[0]});
   Object.assign(r.v,pre||{});
   if(isCollab()&&!acctRowOk(S,r)){const pp=S.props.find(p=>p.type==='person');if(pp)r.v[pp.id]=[acctId()]}
   S.props.forEach(q=>{if(q.type==='seq'&&(r.v[q.id]==null||r.v[q.id]===''))r.v[q.id]=nextSeq(S,q)});
@@ -6799,7 +6864,7 @@ function renameOpt(p,o,nn){
   if(!o||!nn||nn===o.name||p.options.some(x=>x!==o&&x.name===nn))return false;
   const old=o.name;o.name=nn;
   S.rows.forEach(r=>{const x=r.v[p.id];if(Array.isArray(x))r.v[p.id]=x.map(n=>n===old?nn:n);else if(x===old)r.v[p.id]=nn});
-  S.views.forEach(w=>fWalk(w.filters,f=>{if(f.prop===p.id&&f.value===old)f.value=nn}));
+  S.views.forEach(w=>fWalk(w.filters,f=>{if(f.prop===p.id){if(Array.isArray(f.value))f.value=f.value.map(k=>k===old?nn:k);else if(f.value===old)f.value=nn}}));
   if(p.def===old)p.def=nn;
   return true;
 }
@@ -7534,7 +7599,7 @@ function propMenu(anchor,pid,startMode){
       if(a==='soname2'){const o=p.options[sidx];if(o){if(!el.value.trim()||(el.value.trim()!==o.name&&p.options.some(x=>x!==o&&x.name===el.value.trim())))el.value=o.name;save();renderBody();return}}
       if(a==='oname'){const o=p.options[+el.dataset.i],old=o.name,nn=el.value.trim();if(nn&&nn!==old&&!p.options.some(x=>x.name===nn)){o.name=nn;
         S.rows.forEach(r=>{const x=r.v[p.id];if(Array.isArray(x))r.v[p.id]=x.map(n=>n===old?nn:n);else if(x===old)r.v[p.id]=nn});
-        S.views.forEach(w=>fWalk(w.filters,f=>{if(f.prop===p.id&&f.value===old)f.value=nn}))}}
+        S.views.forEach(w=>fWalk(w.filters,f=>{if(f.prop===p.id){if(Array.isArray(f.value))f.value=f.value.map(k=>k===old?nn:k);else if(f.value===old)f.value=nn}}))}}
       save();render()},
     click:(a,el,d)=>{
       const i=+el.dataset.i,go=m=>{mode=m;d.style.width=m==='type'?'350px':'290px';d.refresh()};
@@ -7567,7 +7632,7 @@ function propMenu(anchor,pid,startMode){
         if(a.startsWith('osrt_')){const k=a.slice(5);if(k==='manual')delete p.osort;else p.osort=k;save();renderBody();go('edit');return}
         if(a==='oplus'){adding=true;d.refresh();const n=d.querySelector('[data-pi="onew"]');if(n)n.focus();return}
         if(a==='ocolset'&&oo()){oo().color=el.dataset.c;save();d.refresh();renderBody();return}
-        if(a==='odel2'&&oo()){const n=oo().name;p.options.splice(sidx,1);S.rows.forEach(r=>{const x=r.v[p.id];if(Array.isArray(x))r.v[p.id]=x.filter(k=>k!==n);else if(x===n)r.v[p.id]=null});S.views.forEach(w=>fWalk(w.filters,f=>{if(f.prop===p.id&&f.value===n)f.value=''}));sidx=-1;save();go('edit');renderBody();return}
+        if(a==='odel2'&&oo()){const n=oo().name;p.options.splice(sidx,1);S.rows.forEach(r=>{const x=r.v[p.id];if(Array.isArray(x))r.v[p.id]=x.filter(k=>k!==n);else if(x===n)r.v[p.id]=null});S.views.forEach(w=>fWalk(w.filters,f=>{if(f.prop===p.id){if(Array.isArray(f.value)){f.value=f.value.filter(k=>k!==n);if(!f.value.length)f.value=''}else if(f.value===n)f.value=''}}));sidx=-1;save();go('edit');renderBody();return}
       }
       if(p.type==='status'){
         const so=()=>p.options[sidx],focusName=()=>{const n=d.querySelector('[data-pi="soname"]');if(n){n.focus();n.select()}};
