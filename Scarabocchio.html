@@ -7062,15 +7062,17 @@ function fmRowBtn(){
   b.innerHTML=`<span class="fmic">${fmRowIco(r)}</span><span class="t">${esc(r?fmRowLabel(r):'Nessuna pagina')}</span>${ico('chevron-down')}`;
   b.disabled=!FM.db.rows.length;
 }
+/* pulsanti senza database di destinazione: l'anteprima usa la pagina in cui si trova il pulsante (come all'esecuzione) */
+function fmCx(){const x=FM&&FM.ext;return x&&!x.db&&x.here?x.here:null}
 function fmOut(){
-  const q=FM.ta.value.trim(),r=fmEval(FM.ext?FM.ext.prep(q):q,FM.db.rows.find(x=>x.id===FM.row),FM.ext&&FM.db),o=FM.ov.querySelector('.fmout'),t=FM.ov.querySelector('.fmtype');
+  const hc=fmCx(),q=FM.ta.value.trim(),r=fmEval(FM.ext?FM.ext.prep(q):q,hc?hc.row:FM.db.rows.find(x=>x.id===FM.row),FM.ext&&(hc?hc.db:FM.db)),o=FM.ov.querySelector('.fmout'),t=FM.ov.querySelector('.fmtype');
   const has=!!(r&&r.out!=null);o.textContent=has?String(r.out):'Nessun output';o.classList.toggle('ph',!has);
   t.textContent='Tipo: '+((r&&r.type)||'sconosciuto');
   const dn=FM.ov.querySelector('.fmdn');
   if(FM.debug){
-    const src=FM.ta.value.trim(),row=FM.db.rows.find(x=>x.id===FM.row);
+    const src=FM.ta.value.trim(),row=hc?hc.row:FM.db.rows.find(x=>x.id===FM.row);
     if(!src||!row){dn.innerHTML='<span class="ph">Scrivi una formula per vedere i passaggi del calcolo.</span>'}
-    else{const tr=FMX.trace(FM.ext?FM.ext.prep(src):src,row);
+    else{const tr=FMX.trace(FM.ext?FM.ext.prep(src):src,row,hc?hc.db:undefined);
       dn.innerHTML=(tr.steps.map(([k,v,ty])=>`<div class="fmtr"><code>${esc(k)}</code><span class="fmar">→</span><b>${esc(v===''?'(vuoto)':v)}</b><i>${esc(ty)}</i></div>`).join('')||'')+(tr.err?`<div class="fmtr err">${esc(tr.err)}</div>`:'')||'<span class="ph">Nessun passaggio da mostrare.</span>';}
   }
 }
@@ -7165,8 +7167,8 @@ function closeFormulaEditor(silent){
   clearTimeout(FM.t);
   document.removeEventListener('keydown',fmKey,true);
   closePop();FM.ov.remove();document.body.classList.remove('fmopen');
-  const ret=FM.ret,x=FM.ext,f=FM.p.f||'';
-  if(x){const r=f&&fmEval(x.prep(f),FM.db.rows.find(y=>y.id===FM.row)||{id:'',v:{}},FM.db);if(x.type&&r&&r.type!==x.type&&r.type!=='sconosciuto')toast(r.type==='errore'?String(r.out):`La formula restituisce ${r.type}: serve ${x.type}`)}
+  const ret=FM.ret,x=FM.ext,f=FM.p.f||'',hc=fmCx();
+  if(x){const r=f&&fmEval(x.prep(f),hc?hc.row:(FM.db.rows.find(y=>y.id===FM.row)||{id:'',v:{}}),hc?hc.db:FM.db);if(x.type&&r&&r.type!==x.type&&r.type!=='sconosciuto')toast(r.type==='errore'?String(r.out):`La formula restituisce ${r.type}: serve ${x.type}`)}
   FM=null;
   if(x)x.set(f?'='+f:'',silent);
   if(!silent){save();render();if(x)x.redraw();if(ret&&ret.isConnected&&ret.focus)try{ret.focus()}catch(x){}}
@@ -7281,7 +7283,7 @@ flat|L|lista, profondità|Appiattisce le liste annidate fino alla profondità in
 count|S|lista|Numero di elementi.
 #Speciali
 id|T||ID della pagina corrente.
-context|S|"This page"|Restituisce la pagina corrente (o quella del pulsante): usa context("This page").prop("Nome") per leggerne le proprietà.`;
+context|S|"This page"|Restituisce la pagina corrente: la riga di un database oppure una pagina normale (anche quella che contiene il pulsante). Usa context("This page").prop("Nome") per leggerne le proprietà. Nelle pagine normali: Nome, Titolo, Pagina madre, Creato da, Preferita, Sottopagine.`;
 const FNS=[],FNM={},FNA=[];
 FNT.split('\n').forEach(l=>{
   if(l[0]==='#'){FNS.push({t:l.slice(1),f:[]});return}
@@ -7433,7 +7435,7 @@ function parse(src){
 }
 /* valutazione */
 function prop(n,E){
-  const db=E.db||S,p=db.props.find(x=>x.name===n),r=E.r;if(!p)er(`Proprietà "${n}" non trovata`);
+  const db=E.db||S,p=db.props.find(x=>x.name===n),r=E.r;if(!p)er(`Proprietà "${n}" non trovata`+(db.vpg?' in questa pagina (disponibili: '+db.props.map(x=>x.name).join(', ')+')':''));
   const ty=p.type,v=r.v[p.id];
   if(ty==='number'||ty==='seq')return v==null||v===''||isNaN(+v)?null:+v;
   if(ty==='checkbox')return !!v;
@@ -7453,9 +7455,9 @@ function ev(n,E){
   if(TR&&(n.t==='b'||n.t==='c')&&TR.length<60){const k=ups(n);if(!TR.seen.has(k)){TR.seen.add(k);TR.push([k,X(v),T(v)])}}
   return v;
 }
-function trace(src,r){
+function trace(src,r,db){
   const o=[];o.seen=new Set();TR=o;
-  try{const v=run(src,r,0);return {steps:o.slice(),out:X(v),err:null}}
+  try{const v=run(src,r,0,db);return {steps:o.slice(),out:X(v),err:null}}
   catch(e){return {steps:o.slice(),out:null,err:e.message}}
   finally{TR=null}
 }
@@ -7506,7 +7508,8 @@ function call(n,E){
      if(f==='flatMap')return l.flatMap((c,i)=>{const v=r(c,i);return Array.isArray(v)?v:[v]});
      return l.map(r)}
    case 'context':{
-     /* come Notion: context("This page") è la pagina in cui si trova la formula (o il pulsante), utilizzabile con .prop("Nome") */
+     /* come Notion: context("This page") è la pagina in cui si trova la formula (o il pulsante), utilizzabile con .prop("Nome").
+        La pagina arriva da E.r/E.db: la riga di una tabella/database, la riga del database che contiene il pulsante oppure — per le pagine normali — la «riga» virtuale costruita da pgCtx() */
      const k=String(a[0]?X(ev(a[0],E)):'this page').trim().toLowerCase().replace(/[\s_-]+/g,'');
      if(k==='thispage'||k==='questapagina'||k==='page'||k==='pagina'){
        const row=E.r,db=E.db;if(!row||!db)er('context: nessuna pagina corrente');
@@ -9163,8 +9166,27 @@ const btnVal=(p,v)=>{const t=p.type;if(t==='number'){const n=parseFloat(v);retur
 function btnApply(db,row,list,c){(list||[]).forEach(e=>{const p=db.props.find(x=>x.id===e.pid);if(p)row.v[p.id]=btnVal(p,e.val==='pick'?'':bRes(e.val,c,row,db))})}
 /* la pagina (riga di database o template) in cui si trova il pulsante */
 function bThis(b){for(const db of Object.values(ROOT.dbs)){if(db.src)continue;for(const row of (db.rows||[]).concat(db.templates||[])){let hit=false;eachBlock(row.blocks,x=>{if(x===b||x.id===b.id)hit=true});if(hit)return {db,row}}}return null}
+/* pagina normale (non riga di database) vista come «riga» di sola lettura, così context("This page") e .prop("…") funzionano anche fuori dai database.
+   Proprietà disponibili: Nome e Titolo (titolo), Pagina madre, Creato da, Preferita, Sottopagine. Il database virtuale non viene mai salvato né mostrato (vpg:1). */
+function pgCtx(p){
+  const par=p.parent&&pageById(p.parent),t=p.title||'';
+  const props=[
+    {id:'_pn',name:'Nome',type:'title'},
+    {id:'_pt',name:'Titolo',type:'title'},
+    {id:'_pp',name:'Pagina madre',type:'text'},
+    {id:'_pb',name:'Creato da',type:'person'},
+    {id:'_pf',name:'Preferita',type:'checkbox'},
+    {id:'_ps',name:'Sottopagine',type:'multi'}
+  ];
+  const row={id:p.id,v:{_pn:t,_pt:t,_pp:par?pTitle(par):'',_pb:[p.by||acctId()],_pf:!!p.fav,_ps:kids(p.id).map(pTitle)}};
+  return {db:{id:'_pg_'+p.id,name:pTitle(p),props,rows:[row],views:[],vpg:1},row,page:p};
+}
+/* la pagina normale che contiene il pulsante */
+function bThisPage(b){for(const p of ROOT.pages){let hit=false;eachBlock(p.blocks,x=>{if(x===b||x.id===b.id)hit=true});if(hit)return pgCtx(p)}return null}
+/* contesto del pulsante: riga di database/template se c'è, altrimenti la pagina normale */
+const bCtx=b=>bThis(b)||bThisPage(b);
 function btnRefreshDb(db){const s0=S,c0=CTX;try{renderInstances(db.id);Object.values(ROOT.dbs).forEach(d=>{if(!d.src&&d.id!==db.id&&(d.props||[]).some(q=>q.type==='relation'&&q.rdb===db.id))renderInstances(d.id)});renderSidebar()}catch(e){console.error(e)}S=s0;if(c0&&c0.isConnected)CTX=c0}
-async function btnRun(ed,b){const _t=BTHIS;BTHIS=bThis(b);try{return await btnRun0(ed,b)}finally{BTHIS=_t}}
+async function btnRun(ed,b){const _t=BTHIS;BTHIS=bCtx(b);try{return await btnRun0(ed,b)}finally{BTHIS=_t}}
 async function btnRun0(ed,b){
   if(!(b.acts||[]).length){toast('Aggiungi un’azione dalle impostazioni del pulsante');return}
   const C={vars:{},added:null,by:{}};
@@ -9231,7 +9253,7 @@ function bFx(ed,b,ix,el,f,pid,db){
   const ar=b.acts,act=ar[ix],vs=ar.slice(0,ix+(act.type==='vars'?0:1)).flatMap(x=>x.vars||[]),names=BTOK.concat(vs.map(v=>v.name)),V=Object.fromEntries(vs.map(v=>[v.name,v.val]));
   const p=db&&db.props.find(x=>x.id===pid),type=p?({number:'numero',date:'data',checkbox:'booleano'})[p.type]:'';
   const send=v=>{f.value=v;f.dispatchEvent(new Event('input',{bubbles:true}))};
-  openFormulaEditor(null,{db,type,names,value:f.value[0]==='='?f.value.slice(1):'',
+  openFormulaEditor(null,{db,here:db?null:bCtx(b),type,names,value:f.value[0]==='='?f.value.slice(1):'',
     prep:function P(src,d){return src.replace(/\{([^{}]+)\}/g,(m,k)=>{const x=V[k];return !x?JSON.stringify(k):x[0]==='='&&!(d>3)?'('+P(x.slice(1),(d||0)+1)+')':isFinite(x)?x:JSON.stringify(x)})},
     set:v=>{if(!v&&f.value[0]!=='=')return;if(pid){const en=(act.props||[]).find(x=>x.pid===pid);if(en)en.val=v}else send(v);touchB(b);save()},
     redraw:()=>{if(ed.isConnected)renderEditor(ed,null)}});
