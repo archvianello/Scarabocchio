@@ -5812,7 +5812,7 @@ const LIMX={};
 /* selezione righe della tabella (caselle accanto alle righe + eliminazione in blocco) */
 const SELR=new Set();let SELDB='',SELARM=false,SELLAST='';
 const selChk=(on,act,id,part)=>`<button type="button" class="rsel${on?' on':''}${part?' part':''}" data-act="${act}"${id?` data-row="${id}"`:''} role="checkbox" aria-checked="${part?'mixed':String(!!on)}" aria-label="${act==='rselall'?'Seleziona tutte le righe':'Seleziona la riga'}">${on?ico('checkmark'):part?'<i></i>':''}</button>`;
-function selPrune(){if(SELDB!==S.id){SELR.clear();SELDB=S.id;SELARM=false}const ids=new Set((S.rows||[]).map(r=>r.id));[...SELR].forEach(i=>{if(!ids.has(i))SELR.delete(i)})}
+function selPrune(){if(SELDB!==rootOf(S)){SELR.clear();SELDB=rootOf(S);SELARM=false}const ids=new Set((S.rows||[]).map(r=>r.id));[...SELR].forEach(i=>{if(!ids.has(i))SELR.delete(i)})}
 function tableHTML(v){
   selPrune();
   const ps=shownProps(v),all=visibleRows(v),lim=(v.limit||50)+(LIMX[v.id]||0),rows=all.slice(0,lim),groups=gVisible(v,groupOrd(v,groupRows(v.group,rows,v.gby,v.gsort),prop(v.group)));
@@ -6254,7 +6254,7 @@ function addRow(pre){
 function deleteRow(id){if((S.templates||[]).some(t=>t.id===id)){S.templates=S.templates.filter(t=>t.id!==id);if(S.defaultTpl===id)S.defaultTpl=null;save();closePanel();return}
   {const rr=S.rows.find(r=>r.id===id);if(rr){const rd=ROOT.dbs[rootOf(S)]||S,tp=rd.props&&rd.props[0];
     trashAdd({id:'tr_'+uid(),kind:'row',title:tp&&rr.v?String(rr.v[tp.id]||''):'',icon:'',at:Date.now(),by:acctId(),db:rootOf(S),dbName:rd.name||'',row:structuredClone(rr),pages:[],dbs:{}})}}
-  S.rows=S.rows.filter(r=>r.id!==id);relPurge(rootOf(S),id);save();closePanel();renderInstances(S.id);Object.values(ROOT.dbs).forEach(d=>{if(!d.src&&d.id!==rootOf(S)&&(d.props||[]).some(q=>q.type==='relation'&&q.rdb===rootOf(S)))renderInstances(d.id)});if(typeof renderSidebar==='function')renderSidebar()}
+  S.rows=S.rows.filter(r=>r.id!==id);relPurge(rootOf(S),id);save();const _s0=S,_c0=CTX;closePanel();renderInstances(S.id);Object.values(ROOT.dbs).forEach(d=>{if(!d.src&&d.id!==rootOf(_s0)&&(d.props||[]).some(q=>q.type==='relation'&&q.rdb===rootOf(_s0)))renderInstances(d.id)});S=_s0;if(_c0&&_c0.isConnected)CTX=_c0;if(typeof renderSidebar==='function')renderSidebar()}
 
 /* ---------- pannello riga ---------- */
 function pnav(r,d){if(!r||r.tpl||!PD)return null;const prev=S;S=PD;let rs;try{rs=visibleRows(view())}finally{S=prev}const i=rs.findIndex(x=>x.id===r.id);return i<0?null:rs[i+d]||null}
@@ -7859,7 +7859,7 @@ document.addEventListener('click',e=>{
   if(a==='rselall'){const rs=visibleRows(view()).map(r=>r.id),all=rs.length&&rs.every(k=>SELR.has(k));rs.forEach(k=>all?SELR.delete(k):SELR.add(k));SELARM=false;renderBody();return}
   if(a==='rselclr'){SELR.clear();SELARM=false;renderBody();return}
   if(a==='rseldel'){const ids=[...SELR];if(!ids.length)return;if(!SELARM){SELARM=true;renderBody();return}
-    SELARM=false;ids.forEach(i=>{if(S.rows.some(r=>r.id===i))deleteRow(i)});SELR.clear();renderBody();toast(ids.length===1?'Riga spostata nel cestino':ids.length+' righe spostate nel cestino');return}
+    SELARM=false;{const _s=S,_c=CTX;ids.forEach(i=>{if(S.rows.some(r=>r.id===i))deleteRow(i)});S=_s;if(_c&&_c.isConnected)CTX=_c}SELR.clear();renderBody();toast(ids.length===1?'Riga spostata nel cestino':ids.length+' righe spostate nel cestino');return}
   if(a==='open'){if(e.target.closest('.cprev-tg>summary'))return;openPanel(el.dataset.row);return}
   if(a==='feedcard'){if(!e.target.closest('summary,a,button,input,label,.pfe')&&!String(getSelection()))openPanel(el.dataset.row);return}
   if(a==='feedsub'){const db=ROOT.dbs[el.dataset.db];if(db){S=db;openPanel(el.dataset.row)}return}
