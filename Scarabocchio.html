@@ -5860,7 +5860,7 @@ function tableHTML(v){
   const fcells=ps.map(p=>{const ck=(v.calc||{})[p.id];if(ck&&ck!=='none'&&privBlocked(p))return `<td class="fcv">${privCell(p)}</td>`;return ck&&ck!=='none'?`<td class="fcv" title="${esc(CALC_TIP[ck]||'')}">${calcCell(rows,p,ck)}</td>`:'<td></td>'});
   const foot=fcells.some(c=>c!=='<td></td>')?`<tr class="foot">${fcells.join('')}<td></td></tr>`:'';
   CW=null;
-  return (nSel?`<div class="selhold"><div class="selbar${SELARM?' arm':''}"><span class="selc">Elementi selezionati: ${nSel}</span><button type="button" class="sela" data-act="rseldel">${ico('delete')}<span>${SELARM?'Conferma: elimina '+nSel:'Elimina'}</span></button><button type="button" class="sela" data-act="rselclr" aria-label="Deseleziona tutto" title="Deseleziona tutto">${ico('close')}</button></div></div>`:'')+`<div class="tscroll${nSel?' hassel':''}"><table><thead>${head}</thead><tbody>${body}${foot}</tbody></table></div>${all.length>rows.length?`<button class="addrow" data-act="loadmore">Carica altri (${all.length-rows.length})</button>`:''}<button class="addrow" data-act="newrow"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-add"/></svg> Nuovo</button>`;
+  return (nSel?`<div class="selhold"><div class="selbar${SELARM?' arm':''}"><span class="selc">Elementi selezionati: ${nSel}</span><button type="button" class="sela" data-act="rseldel">${ico('delete')}<span>${SELARM?'Conferma: elimina '+nSel:'Elimina'}</span></button><button type="button" class="sela" data-act="rselclr" aria-label="Deseleziona tutto" title="Deseleziona tutto">${ico('close')}</button></div></div>`:'')+`<div class="tscroll tgut${nSel?' hassel':''}"><table><thead>${head}</thead><tbody>${body}${foot}</tbody></table></div>${all.length>rows.length?`<button class="addrow" data-act="loadmore">Carica altri (${all.length-rows.length})</button>`:''}<button class="addrow" data-act="newrow"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-add"/></svg> Nuovo</button>`;
 }
 const FDX=new Set();
 function fdBlocks(L,r){
@@ -5921,7 +5921,7 @@ function vtableHTML(v){
   if(!rows.length)return '<p class="empty">Nessun elemento corrisponde ai filtri.</p><button class="addrow" data-act="newrow"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-add"/></svg> Nuovo</button>';
   const head=`<tr><th><button data-act="prop" data-prop="${tp.id}"><span class="ti">${propIco(tp)}</span>${esc(tp.name)}</button></th>${rows.map(r=>`<th data-row="${r.id}"${ccAttr(r)}><div class="rh">${cell(r,tp)}<button class="open" data-act="open" data-row="${r.id}">Apri</button></div></th>`).join('')}<th class="thadd"><button data-act="newrow" aria-label="Nuovo elemento" title="Nuovo elemento"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-add"/></svg></button></th></tr>`;
   const body=ps.filter(p=>p!==tp).map(p=>`<tr><th scope="row"><button data-act="prop" data-prop="${p.id}"><span class="ti">${propIco(p)}</span>${esc(p.name)}</button></th>${rows.map(r=>`<td${ccAttr(r)}>${cell(r,p)}</td>`).join('')}<td></td></tr>`).join('');
-  return `<div class="tscroll"><table class="vt${noSort?' hasgrip':''}"><thead>${head}</thead><tbody>${body}</tbody></table></div><button class="addrow" data-act="addprop"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-add"/></svg> Nuova proprietà</button>`;
+  return `<div class="tscroll"><table class="vt"><thead>${head}</thead><tbody>${body}</tbody></table></div><button class="addrow" data-act="addprop"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-add"/></svg> Nuova proprietà</button>`;
 }
 function boardGroupProp(v){
   let g=prop(v.group);
@@ -9093,13 +9093,14 @@ function bNormRefs(b){(b.acts||[]).forEach(a=>{
   if(a.type==='editpages'&&isAdRef(a.target)){const p=bAddAct(b,a,a.target);a.target=p?'@added:'+p.id:''}
   if(a.type==='open'&&isAdRef(a.page)){const p=bAddAct(b,a,a.page);a.page=p?'@added:'+p.id:''}})}
 const BPOS=[['below','sotto il pulsante'],['above','sopra il pulsante']];
-const BPT=['text','number','url','phone','email','place','select','status','multi','date','checkbox'];
+const BPT=['text','number','url','phone','email','place','select','status','multi','date','checkbox','relation'];
 const btnPropsOf=db=>(db&&db.props?db.props.filter((x,i)=>i>0&&BPT.includes(x.type)):[]);
 function btnValEd(p,v){
   const o=(p.options||[]).map(x=>x.name);
   if(String(v)[0]==='='||p.type==='number')return bAt(`<input type="text" class="bin" data-bp="${p.id}" value="${esc(v||'')}" placeholder="Numero o formula">`);
   const sg=h=>`<div class="bfx">${h}<input type="hidden" data-bp="${p.id}" value="${esc(v||'')}"><button type="button" class="tbi" data-ed="btnfx" title="Formula personalizzata" aria-label="Formula personalizzata">${ico('formula')}</button></div>`;
   if(p.type==='select'||p.type==='status')return sg(`<select class="bsel wide" data-bp="${p.id}"><option value="">Vuoto</option>${o.map(n=>`<option${v===n?' selected':''}>${esc(n)}</option>`).join('')}</select>`);
+  if(p.type==='relation'){const rt=relDb(p);return `<select class="bsel wide" data-bp="${p.id}"><option value="">Vuoto</option>${rt?(rt.rows||[]).filter(z=>!z.tpl).map(z=>`<option value="${esc(z.id)}"${v===z.id?' selected':''}>${esc(relTitleOf(rt,z)||'Senza titolo')}</option>`).join(''):''}</select>`}
   if(p.type==='checkbox')return `<select class="bsel wide" data-bp="${p.id}"><option value="1"${v==='1'?' selected':''}>Sì</option><option value="0"${v!=='1'?' selected':''}>No</option></select>`;
   if(p.type==='number')return `<input type="number" class="bin" data-bp="${p.id}" value="${esc(v||'')}" placeholder="Numero">`;
   if(p.type==='date'){const fix=!v||v[0]!=='{';return `<div class="bfx"><select class="bsel wide" data-bp="${p.id}" data-dm="1">${[['','Vuoto'],['{Data attivazione}','Data attivazione'],['{Ora attivazione}','Ora attivazione'],['pick','Scegli una data…']].map(([k,l])=>`<option value="${k}"${(k==='pick'?fix&&v:v===k||(!v&&!k))?' selected':''}>${l}</option>`).join('')}</select>${v&&fix?`<input type="date" class="bin" data-bp="${p.id}" value="${v==='pick'?'':esc(v)}">`:''}<button type="button" class="tbi" data-ed="btnfx" title="Formula personalizzata" aria-label="Formula personalizzata">${ico('formula')}</button></div>`}
@@ -9204,7 +9205,7 @@ function btnAsk(a){
   });
 }
 const btnVal=(p,v)=>{const t=p.type;if(t==='number'){const n=parseFloat(v);return isFinite(n)?n:''}if(t==='checkbox')return v==='1';if(t==='multi')return String(v||'').split(',').map(x=>x.trim()).filter(Boolean);return v||''};
-function btnApply(db,row,list,c){(list||[]).forEach(e=>{const p=db.props.find(x=>x.id===e.pid);if(p)row.v[p.id]=btnVal(p,e.val==='pick'?'':bRes(e.val,c,row,db))})}
+function btnApply(db,row,list,c){(list||[]).forEach(e=>{const p=db.props.find(x=>x.id===e.pid);if(!p)return;if(p.type==='relation'){const id=String(e.val||'');relSet(db,row,p,id?[id]:[]);return}row.v[p.id]=btnVal(p,e.val==='pick'?'':bRes(e.val,c,row,db))})}
 /* la pagina (riga di database o template) in cui si trova il pulsante */
 function bThis(b){for(const db of Object.values(ROOT.dbs)){if(db.src)continue;for(const row of (db.rows||[]).concat(db.templates||[])){let hit=false;eachBlock(row.blocks,x=>{if(x===b||x.id===b.id)hit=true});if(hit)return {db,row}}}return null}
 /* pagina normale (non riga di database) vista come «riga» di sola lettura, così context("This page") e .prop("…") funzionano anche fuori dai database.
@@ -17854,13 +17855,13 @@ svg.ic:not([style*="color"]):not(:is(.primary,.tab.on,.badge,.ibd,.sbmb,.av,.csd
 .calside .csd.sel.today{background:var(--second);color:var(--second-fg);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
 
 /* selezione righe */
-.tscroll table td.scol,.tscroll table th.scol{position:relative;padding-left:30px}
-.tscroll table td.scol.hg,.tscroll table th.scol.hg{padding-left:48px}
+.tscroll.tgut{margin-left:-48px;padding-left:48px}
+.tscroll table td.scol,.tscroll table th.scol{position:relative;overflow:visible!important}
 .tscroll table td.scol.fz,.tscroll table th.scol.fz{position:sticky}
-.rgrip{position:absolute;left:3px;top:50%;transform:translateY(-50%);width:16px;height:20px;display:flex;align-items:center;justify-content:center;cursor:grab;opacity:0;color:var(--muted);z-index:2}
+.rgrip{position:absolute;left:-44px;top:50%;transform:translateY(-50%);width:16px;height:20px;display:flex;align-items:center;justify-content:center;cursor:grab;opacity:0;color:var(--muted);z-index:2}
 .rgrip .ic{width:14px;height:14px}
 tr:hover>td>.rgrip,.rgrip:focus-visible{opacity:1}
-.hg>.rsel{left:22px}
+.tgut .rsel{left:-24px}
 tr.rdb>td{box-shadow:inset 0 2px 0 var(--accent)}tr.rda>td{box-shadow:inset 0 -2px 0 var(--accent)}
 tr.rdragging{opacity:.4}
 .rsel{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:16px;height:16px;border-radius:4px;border:1.5px solid color-mix(in srgb,var(--fg) 35%,transparent);background:var(--bg);padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;color:var(--accent-fg);z-index:2}
