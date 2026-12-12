@@ -6775,6 +6775,7 @@ function colMin(th,p){
     if(b){const cs=getComputedStyle(b),kids=[...b.children];
       n=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0)+(parseFloat(cs.columnGap||cs.gap)||0)*Math.max(0,kids.length-1);
       kids.forEach(k=>{n+=k.classList.contains('tn')?k.scrollWidth:k.offsetWidth})}
+    {const ct=getComputedStyle(th);n+=(parseFloat(ct.paddingLeft)||0)+(parseFloat(ct.paddingRight)||0)}
     th.dataset.nat=String(Math.ceil(n)+3);
   }
   const nat=+th.dataset.nat;
@@ -6824,8 +6825,12 @@ document.addEventListener('pointerup',rszEnd);document.addEventListener('pointer
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.crs')){e.stopPropagation();e.preventDefault()}},true);
 document.addEventListener('dblclick',e=>{
   const h=e.target.closest&&e.target.closest('.crs');if(!h)return;
-  const th=h.closest('th[data-pid]');if(!th)return;ctxFrom(th);const v=view();if(!v||!v.cw)return;
-  delete v.cw[th.dataset.pid];save();renderBody();
+  const th=h.closest('th[data-pid]');if(!th)return;ctxFrom(th);const v=view();if(!v)return;
+  /* doppio click: la colonna si adatta alla larghezza del nome completo della proprietà (anche restringendosi) */
+  const pr=S.props.find(x=>x.id===th.dataset.pid);if(!pr)return;
+  if(!v.cw){const hr=th.closest('tr'),ps=shownProps(v);v.cw={};ps.forEach((p,i)=>{const c=hr.children[i];if(c)v.cw[p.id]=Math.round(c.getBoundingClientRect().width)})}
+  delete th.dataset.nat;
+  v.cw[pr.id]=Math.min(CW_MAX,colMin(th,pr).nat);save();renderBody();
 });
 function freezeAfter(host,v){
   const t=host.querySelector('table');if(!t)return;
