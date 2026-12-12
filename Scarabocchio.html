@@ -487,7 +487,7 @@ tr:hover .open,.open:focus-visible{opacity:1}
 .lh.gt b{font-weight:600}
 .lh .gtc{display:inline-flex;flex:none;width:14px;height:14px;align-items:center;justify-content:center;color:var(--fg)}
 .lh .gtc .ic{width:14px;height:14px}
-.gtri{width:14px;height:14px;transition:transform .12s}.gtri.open{transform:rotate(90deg)}
+.gtri{width:14px;height:14px;transition:transform .12s}.gtri.gopen{transform:rotate(90deg)}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;padding:12px 0}
 .gal .card{display:flex;flex-direction:column;gap:8px;min-height:120px}
 .empty{color:var(--muted);padding:28px 8px}
@@ -3491,7 +3491,7 @@ const ZF=()=>((typeof UI==='object'&&UI&&UI.zoom)||100)/100;
 let PV=null,PBACK='side';let PMODE='side';try{const m=localStorage.getItem('dbv-pmode');if(['side','center','full'].includes(m))PMODE=m}catch(e){}
 const collapsed=new Set();
 /* toggle dei gruppi: il solito triangolino pieno (▶ chiuso, ▼ aperto) */
-const gTri=open=>`<svg class="ic gtri${open?' open':''}" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M6.5 4.5L14.5 10L6.5 15.5Z"/></svg>`;
+const gTri=open=>`<svg class="ic gtri${open?' gopen':''}" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M6.5 4.5L14.5 10L6.5 15.5Z"/></svg>`;
 document.addEventListener('keydown',e=>{const h=e.target&&e.target.closest&&e.target.closest('.lh.gt');if(h&&(e.key==='Enter'||e.key===' ')){e.preventDefault();h.click()}});
 
 /* ---------- valori e confronti ---------- */
