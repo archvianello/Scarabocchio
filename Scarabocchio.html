@@ -16090,13 +16090,14 @@ function goRow(rid,stay){
   if(pg&&ROOT.cur!==pg.id)goPage(pg.id);
   setTimeout(()=>{S=f.db;openPanel(rid)},40);
 }
-/* pagina intera = vera pagina: #riga-ID nell'indirizzo, aperta in pagina intera al caricamento e al cambio di indirizzo */
+/* ogni riga aperta (pagina intera, vista centrale, anteprima laterale) è una vera pagina: l'indirizzo la ricorda (#riga-ID, #centro-ID, #lato-ID) */
 window.addEventListener('hashchange',()=>{
-  const m=location.hash.match(/^#riga-([\w-]+)$/);
-  if(m){if(!(panelId===m[1]&&PMODE==='full'))rhOpen(m[1]);return}
-  if(panelId&&PMODE==='full'&&!RH.loading&&!settingsOpen())closePanel();
+  const h=RH.parse();
+  if(h){if(!(panelId===h.id&&PMODE===h.mode))rhOpen(h.id,h.mode);return}
+  const r=panelId&&PD?(PD.rows||[]).find(x=>x.id===panelId):null;
+  if(r&&!RH.loading&&!settingsOpen())closePanel();
 });
-setTimeout(()=>{const m=location.hash.match(/^#riga-([\w-]+)$/);if(m)rhOpen(m[1])},400);
+setTimeout(()=>{const h=RH.parse();if(h)rhOpen(h.id,h.mode)},400);
 /* ultima modifica delle righe */
 {let _rt;
   const touch=r=>{r.ed=Date.now();r.eb=acctId();{const f=findRowAny(r.id);if(f)autoSync(f.db,r)}clearTimeout(_rt);_rt=setTimeout(()=>{save();if(document.querySelector('.fd')){const f=findRowAny(r.id),s0=S;if(f){renderInstances(f.db.id);S=s0}}const l=document.querySelector(PMODE==='full'?'#tbr .led':'#panel .led');if(l&&panelId===r.id)l.textContent='Modificato '+blkDate(r.ed)},500)};
@@ -16123,26 +16124,33 @@ function navPush(k){
 /* chiusa la pagina intera (Esc, ecc.): si torna alla pagina sottostante, che diventa una voce della cronologia */
 {const _cp=closePanel;closePanel=function(){const wasFull=!!panelId&&PMODE==='full';const r=_cp.apply(this,arguments);if(wasFull&&!PGNAV.inGo&&!PGNAV.busy&&ROOT.cur)navPush(ROOT.cur);return r}}
 setTimeout(()=>{if(ROOT.cur&&!PGNAV.st.length){PGNAV.st=[ROOT.cur];PGNAV.i=0}updNav()},0);
-/* l'indirizzo segue la riga aperta a pagina intera: un refresh la riapre invece di tornare al database */
-const RH={loading:false,home:'#database',set(h){try{if(location.hash!==h)location.replace(h)}catch(e){}}};
-function rhOpen(rid){
+/* l'indirizzo segue la riga aperta: un refresh la riapre nella stessa modalità, sulla stessa pagina di sfondo */
+const RH={loading:false,home:'#database',pre:{full:'riga',side:'lato',center:'centro'},
+  set(h){try{if(location.hash!==h)location.replace(h)}catch(e){}},
+  hashOf(id){return '#'+(RH.pre[PMODE]||'riga')+'-'+id},
+  parse(){const m=location.hash.match(/^#(riga|lato|centro)-([\w-]+)$/);return m?{id:m[2],mode:m[1]==='riga'?'full':m[1]==='lato'?'side':'center'}:null}};
+function rhOpen(rid,mode){
   const f=findRowAny(rid);
-  if(!f||f.r.tpl){if(/^#riga-/.test(location.hash))RH.set(RH.home);return}
+  if(!f||f.r.tpl){if(RH.parse())RH.set(RH.home);return}
   RH.loading=true;
-  const pg=ROOT.pages.find(p=>JSON.stringify([p.blocks||[],p.wiki||0]).includes('"db":"'+f.db.id+'"'));
-  if(pg&&ROOT.cur!==pg.id)goPage(pg.id);
-  setTimeout(()=>{try{S=f.db;openPanel(rid);if(PMODE!=='full')pmodeSet('full',true)}finally{RH.loading=false}},40);
+  /* si resta sulla pagina in cui ci si trovava (sfondo dell'anteprima); si va alla pagina del database solo se quella pagina non esiste più */
+  if(!ROOT.cur||!navOk(ROOT.cur)){
+    const pg=ROOT.pages.find(p=>JSON.stringify([p.blocks||[],p.wiki||0]).includes('"db":"'+f.db.id+'"'));
+    if(pg)goPage(pg.id);
+  }
+  setTimeout(()=>{try{S=f.db;openPanel(rid);if(PMODE!==mode)pmodeSet(mode,mode==='full')}finally{RH.loading=false}
+    if(panelId)RH.set(RH.hashOf(panelId))},40);
 }
 {const _rp2=renderPanel;renderPanel=function(){
   const r=_rp2.apply(this,arguments);
   const row=panelId?rowById(panelId):null;
-  if(row&&PMODE==='full'&&!row.tpl)RH.set('#riga-'+panelId);
-  else if(!RH.loading&&/^#riga-/.test(location.hash))RH.set(RH.home);
+  if(row&&!row.tpl){if(!RH.loading)RH.set(RH.hashOf(panelId))}
+  else if(!RH.loading&&RH.parse())RH.set(RH.home);
   return r}}
 {const _cp2=closePanel;closePanel=function(){
-  const wasFull=!!panelId&&PMODE==='full';
+  const wasOpen=!!panelId;
   const r=_cp2.apply(this,arguments);
-  if(wasFull&&!RH.loading&&/^#riga-/.test(location.hash))RH.set(RH.home);
+  if(wasOpen&&!RH.loading&&RH.parse())RH.set(RH.home);
   return r}}
 function navOk(k){return typeof k==='string'&&k.startsWith('mail:')?mailPg().enabled&&mailPg().mails.some(x=>x.id===k.slice(5)):k==='mail'?mailPg().enabled:k==='cal'?calPg().enabled:k==='graph'?graphPg().enabled:k==='home'||(typeof k==='string'&&k.startsWith('row:')?!!findRowAny(k.slice(4)):!!pageById(k))}
 function navOpenRow(rid){
