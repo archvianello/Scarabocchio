@@ -482,6 +482,11 @@ tr:hover .open,.open:focus-visible{opacity:1}
 .li:hover .lopn,.li .lopn:focus-visible{opacity:1}
 .li b{font-weight:500;flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
 .lh{font-weight:500;padding:10px 8px 4px}
+.lh.gt{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;border-radius:var(--radius);outline:0}
+.lh.gt:hover,.lh.gt:focus-visible{background:var(--hover)}
+.lh.gt b{font-weight:600}
+.lh .gtc{display:inline-flex;flex:none;width:14px;height:14px;align-items:center;justify-content:center;color:var(--fg)}
+.lh .gtc .ic{width:14px;height:14px}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;padding:12px 0}
 .gal .card{display:flex;flex-direction:column;gap:8px;min-height:120px}
 .empty{color:var(--muted);padding:28px 8px}
@@ -3483,6 +3488,7 @@ document.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))return;e.preven
 const ZF=()=>((typeof UI==='object'&&UI&&UI.zoom)||100)/100;
 let PV=null,PBACK='side';let PMODE='side';try{const m=localStorage.getItem('dbv-pmode');if(['side','center','full'].includes(m))PMODE=m}catch(e){}
 const collapsed=new Set();
+document.addEventListener('keydown',e=>{const h=e.target&&e.target.closest&&e.target.closest('.lh.gt');if(h&&(e.key==='Enter'||e.key===' ')){e.preventDefault();h.click()}});
 
 /* ---------- valori e confronti ---------- */
 const optColor=(p,n)=>((p.options||[]).find(o=>o.name===n)||{}).color||'gray';
@@ -5929,7 +5935,10 @@ function colAggPop(anchor){
 function listHTML(v){
   const ps=shownProps(v),all=visibleRows(v),lim=(v.limit||50)+(LIMX[v.id]||0),rows=all.slice(0,lim),groups=gVisible(v,groupOrd(v,groupRows(v.group,rows,v.gby,v.gsort),prop(v.group)));let out='<div class="list">';
   groups.forEach(gr=>{
-    if(gr.label!==null){if(gr.empty&&!gr.rows.length)return;out+=`<div class="lh">${gr.color?`<span class="chip c-${gr.color}">${esc(gr.label)}</span>`:esc(gr.label)} <span class="cnt">${gr.rows.length}</span></div>`}
+    if(gr.label!==null){if(gr.empty&&!gr.rows.length)return;
+      const k=v.id+'|'+gr.key,c=collapsed.has(k);
+      out+=`<div class="lh gt${c?' shut':''}" role="button" tabindex="0" aria-expanded="${!c}" data-act="gtoggle" data-k="${esc(k)}"><span class="gtc">${ico(c?'chevron-right':'chevron-down')}</span>${gr.color?`<span class="chip c-${gr.color}">${esc(gr.label)}</span>`:`<b>${esc(gr.label)}</b>`}<span class="cnt">${gr.rows.length}</span></div>`;
+      if(c)return}
     out+=gr.rows.map(r=>{
       const tp=S.props[0],ix=ps.indexOf(tp),ok=p=>p!==tp&&p.id!==v.group;
       const pre=ps.slice(0,Math.max(0,ix)).filter(ok),post=ps.slice(ix+1).filter(ok);
