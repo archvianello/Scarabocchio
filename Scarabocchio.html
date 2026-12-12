@@ -2218,7 +2218,7 @@ body:has(#settings:not([hidden])) .pop{z-index:70}
 .ctbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 12px;margin:0 0 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--hover);font-size:calc(var(--fs)*.93)}
 .ctbar[hidden]{display:none}.ctbar .sp{flex:1}.ctbar b{font-weight:600}.ctbar .av{vertical-align:middle}
 .ctbar .seg button,.ctbar .sbtn{padding:4px 10px}
-.app[data-acct="collab"] .sbgear,.app[data-acct="collab"] #sbpub-h [data-sb="newroot"],.app[data-acct="collab"][data-lk] [data-sb="newroot"],.app[data-acct="collab"] .tbr [data-tb="menu"],.app[data-acct="collab"] .tbr [data-tb="fav"]{display:none}
+.app[data-acct="collab"] .sbgear,.app[data-acct="collab"] #sbpub-h [data-sb="newroot"],.app[data-acct="collab"] .tbr [data-tb="menu"],.app[data-acct="collab"] .tbr [data-tb="fav"]{display:none}
 .app[data-acct="collab"][data-lk="1"] .sba{display:none}
 .app[data-acct="collab"][data-lk="1"] #pIcon{pointer-events:none}
 .rchip{display:inline-flex;align-items:center;gap:4px;max-width:100%;margin:1px 6px 1px 0;border-bottom:1px solid var(--line);line-height:1.45;white-space:nowrap;vertical-align:middle}
@@ -3311,7 +3311,7 @@ const acctId=()=>ROOT.acct&&ROOT.acct!==MAINID&&people().some(x=>x.id===ROOT.acc
 const isCollab=()=>acctId()!==MAINID;
 const topPage=p=>{let n=0;while(p&&p.parent&&n++<60){const x=pageById(p.parent);if(!x)break;p=x}return p};
 const pageOwner=p=>{const t=topPage(p);return (t&&t.tplFor)||''};
-const inScope=p=>{if(!p)return false;const o=pageOwner(p);return isCollab()?((!!o&&o===acctTplId())||(!o&&!!(topPage(p)||{}).pub)):!o};
+const inScope=p=>{if(!p)return false;const o=pageOwner(p),tp=topPage(p)||{},ow=tp.owner||'';return isCollab()?(ow?ow===acctId():((!!o&&o===acctTplId())||(!o&&!!tp.pub))):(!o&&!ow)};
 const tplOfPerson=pid=>{const x=pid&&pid!==MAINID?people().find(y=>y.id===pid):null;return x&&x.tag?(tpls().find(t=>t.tag===x.tag&&t.page&&pageById(t.page))||null):null};
 const tplRootOf=pid=>{const t=tplOfPerson(pid);return t?(pageById(t.page)||null):null};
 const acctTplId=()=>{const t=isCollab()?tplOfPerson(acctId()):null;return t?t.id:''};
@@ -10745,8 +10745,8 @@ const iconGrid=(q,attr)=>{q=(q||'').trim().toLowerCase();const ns=q?Object.keys(
 const DOCSVG=ico('document','doc');
 const curPage=()=>ROOT.pages.find(p=>p.id===ROOT.cur)||ROOT.pages[0];
 const pageById=id=>ROOT.pages.find(p=>p.id===id);
-const kids=pid=>ROOT.pages.filter(p=>p.parent===pid&&(pid!==null||(isCollab()?((!!acctTplId()&&p.tplFor===acctTplId())||(!p.tplFor&&!!p.pub)):!p.tplFor)));
-const secOf=p=>p.tplFor?'priv':(p.pub?'pub':'priv');
+const kids=pid=>ROOT.pages.filter(p=>p.parent===pid&&(pid!==null||(isCollab()?(p.owner?p.owner===acctId():((!!acctTplId()&&p.tplFor===acctTplId())||(!p.tplFor&&!!p.pub))):(!p.tplFor&&!p.owner))));
+const secOf=p=>p.owner?'priv':(p.tplFor||p.pub?'pub':'priv');
 const pTitle=p=>(p.title||'').trim()||'Senza titolo';
 const iconHTML=p=>ICONS[p.icon]?`<span class="pe">${icoC(p.icon,p.iconColor)}</span>`:DOCSVG;
 let sbQ='',sbEdit=null,sbDrag=null;
@@ -10777,8 +10777,8 @@ function renderSidebar(){
     host.innerHTML=sec('priv')||'<p class="sbpe">Nessuna pagina privata.</p>';
     hostP.innerHTML=sec('pub')||'<p class="sbpe">'+(isCollab()?'Nessuna pagina condivisa.':'Trascina qui le pagine da condividere con i collaboratori.')+'</p>';
   }
-  if(isCollab())document.querySelectorAll('#sbtree .sbi,#sbpub .sbi').forEach.forEach(el=>{const pg=pageById(el.dataset.id);el.draggable=false;
-    if(collabLocked()){const a=el.querySelector('.sba');if(a)a.remove()}
+  if(isCollab())document.querySelectorAll('#sbtree .sbi,#sbpub .sbi').forEach(el=>{const pg=pageById(el.dataset.id);el.draggable=false;
+    if(collabLocked()&&!(topPage(pg)||{}).owner){const a=el.querySelector('.sba');if(a)a.remove()}
     else if(pg&&pg.tplFor){const m=el.querySelector('[data-sb="menu"]');if(m)m.remove()}});
   const favs=ROOT.pages.filter(p=>p.fav&&inScope(p)),favRows=[];
   if(!isCollab())for(const k in ROOT.dbs){const d=ROOT.dbs[k];if(d.src)continue;(d.rows||[]).forEach(r=>{if(r.fav)favRows.push([d,r])})}
@@ -12004,9 +12004,8 @@ function goPage(id,keepSb){
   renderPage(keepSb);if(keepSb)markSidebar();window.scrollTo(0,0);
 }
 function addPage(parent,sec){
-  if(!parent&&isCollab()&&!acctTplId())return;
-  const p={id:'pg_'+uid(),title:'',icon:'',parent:parent||null,open:true,fav:false,by:acctId(),blocks:[newBlock()]};
-  if(!parent){if(isCollab())p.tplFor=acctTplId();else if(sec==='pub')p.pub=true}
+    const p={id:'pg_'+uid(),title:'',icon:'',parent:parent||null,open:true,fav:false,by:acctId(),blocks:[newBlock()]};
+  if(!parent){if(isCollab())p.owner=acctId();else if(sec==='pub')p.pub=true}
   ROOT.pages.push(p);
   if(parent){const pp=pageById(parent);if(pp)pp.open=true}
   goPage(p.id);
@@ -15520,7 +15519,7 @@ function renderTbr(){
   if(isMail()&&MS.cmp&&MS.mode==='full'){h.innerHTML=mailCmpSideBtn();return}
   if(isMail()&&MS.open&&MS.mode==='full'){const mm=mailPg().mails.find(x=>x.id===MS.open);if(mm){h.innerHTML=mailTbrInner(mm,true);return}}
   const p=isSpecial()?null:curPage();
-  const app=document.querySelector('.app');if(app)app.classList.toggle('locked',!!(p&&(p.locked||collabLocked())));
+  const app=document.querySelector('.app');if(app)app.classList.toggle('locked',!!(p&&(p.locked||(collabLocked()&&!(topPage(p)||{}).owner))));
   h.innerHTML=(p?`<span class="led">${p.ed?'Modificato '+esc(blkDate(p.ed)):'Nessuna modifica'}</span><button type="button" class="tbi" data-tb="link" aria-label="Copia link" title="Copia link">${ico('link')}</button>`:'')+`${p?`<button type="button" class="tbi" data-tb="fav" aria-pressed="${!!p.fav}" aria-label="${p.fav?'Rimuovi dai preferiti':'Aggiungi ai preferiti'}" title="${p.fav?'Rimuovi dai preferiti':'Aggiungi ai preferiti'}">${p.fav?ico('sys-star-fill'):ico('star-outline')}</button>`:''}${isCal()?`<button type="button" class="tbi cside" data-tb="cside" aria-pressed="${!!calPg().side}" aria-label="Barra laterale del calendario" title="Barra laterale del calendario">${ico('sidebar-left')}</button>`:''}${isMail()?`<button type="button" class="tbi cside" data-tb="mside" aria-pressed="${!!mailPg().side}" aria-label="Barra laterale della posta" title="Barra laterale della posta">${ico('sidebar-left')}</button>`:''}${isCal()||isMail()?'':`<button type="button" class="tbi" data-tb="menu" aria-label="Altre azioni" title="Altre azioni">${ico('more')}</button>`}`;
 }
 {const _rc=renderCrumbs;renderCrumbs=function(){_rc.apply(this,arguments);renderTbr()}}
