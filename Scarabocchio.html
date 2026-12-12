@@ -12007,7 +12007,7 @@ function addPage(parent,sec){
     const p={id:'pg_'+uid(),title:'',icon:'',parent:parent||null,open:true,fav:false,by:acctId(),blocks:[newBlock()]};
   if(!parent){if(isCollab())p.owner=acctId();else if(sec==='pub')p.pub=true}
   ROOT.pages.push(p);
-  if(parent){const pp=pageById(parent);if(pp)pp.open=true}
+  if(parent){const pp=pageById(parent);if(pp)pp.open=true;pgLink(parent,p.id)}
   goPage(p.id);
   const t=$('dbTitle');if(t)t.focus();
 }
@@ -12037,15 +12037,20 @@ function duplicatePage(id){
   ROOT.pages.splice(ROOT.pages.indexOf(p)+1,0,n);
   goPage(n.id);
 }
+function pgLinked(L,id){return (L||[]).some(b=>b&&((b.type==='page'&&b.page===id)||pgLinked(b.kids,id)||(Array.isArray(b.cols)&&b.cols.some(c=>pgLinked(Array.isArray(c)?c:[],id)))))}
+function pgUnlink(L,id){if(!Array.isArray(L))return;for(let i=L.length-1;i>=0;i--){const b=L[i];if(!b)continue;if(b.type==='page'&&b.page===id){L.splice(i,1);continue}pgUnlink(b.kids,id);if(Array.isArray(b.cols))b.cols.forEach(c=>pgUnlink(c,id))}}
+function pgLink(par,id){const pp=par&&pageById(par);if(!pp)return;pp.blocks=pp.blocks||[];if(pgLinked(pp.blocks,id))return;const nb=newBlock('page');nb.page=id;const L=pp.blocks,last=L[L.length-1];if(last&&last.type==='text'&&!last.text&&L.length>1)L.splice(L.length-1,0,nb);else L.push(nb)}
 function movePage(id,tid,zone,pub){
   const p=pageById(id);if(!p||isCollab())return;
   const setPub=v=>{if(p.tplFor)return;if(v)p.pub=true;else delete p.pub};
-  if(zone==='root'){ROOT.pages=ROOT.pages.filter(x=>x!==p);p.parent=null;setPub(pub);ROOT.pages.push(p);save();renderSidebar();renderCrumbs();return}
+  const oldPar=p.parent;
+  const fin=()=>{if(oldPar!==p.parent){const o=oldPar&&pageById(oldPar);if(o)pgUnlink(o.blocks,id)}pgLink(p.parent,id);if(ROOT.cur===p.parent||ROOT.cur===oldPar)renderPage()};
+  if(zone==='root'){ROOT.pages=ROOT.pages.filter(x=>x!==p);p.parent=null;setPub(pub);ROOT.pages.push(p);fin();save();renderSidebar();renderCrumbs();return}
   const t=pageById(tid);if(!t||id===tid||descIds(id).includes(tid))return;
   ROOT.pages=ROOT.pages.filter(x=>x!==p);
   if(zone==='in'){p.parent=t.id;delete p.pub;t.open=true;ROOT.pages.push(p)}
   else{p.parent=t.parent;if(!p.parent)setPub(!!t.pub);else delete p.pub;const i=ROOT.pages.indexOf(t);ROOT.pages.splice(zone==='before'?i:i+1,0,p)}
-  save();renderSidebar();renderCrumbs();
+  fin();save();renderSidebar();renderCrumbs();
 }
 function shiftPage(id,dir){
   const p=pageById(id);if(!p)return;
