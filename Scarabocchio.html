@@ -2,6 +2,7 @@
 
 
 
+
 <style id="rec-css">
 .blk.recblk{margin:6px 0;padding:14px 16px;border-radius:calc(var(--radius)*1.3)}
 .blk.recblk[data-bg],.blk.recblk:not([data-bg]){border-radius:calc(var(--radius)*1.3)}
@@ -3614,8 +3615,8 @@ function visibleRows(v){
   if(v.sorts.length)rs=[...rs].sort((a,b)=>{for(const s of v.sorts){const p=prop(s.prop);if(!p)continue;const c=cmp(a.v[p.id],b.v[p.id],p);if(c)return c*(s.dir==='desc'?-1:1)}return 0});
   return rs;
 }
-const canGroup=p=>groupable(p)||['title','text','date','ctime','etime'].includes(p.type)||(p.type==='formula'&&['text','date'].includes(p.fk));
-const gKind=p=>{const t=p&&(p.type==='formula'?p.fk:p.type);return !p?'sel':(t==='title'||t==='text')?'text':(t==='date'||t==='ctime'||t==='etime')?'date':'sel'};
+const canGroup=p=>groupable(p)||['title','text','relation','date','ctime','etime'].includes(p.type)||(p.type==='formula'&&['text','date'].includes(p.fk));
+const gKind=p=>{const t=p&&(p.type==='formula'?p.fk:p.type);return !p?'sel':(t==='title'||t==='text'||t==='relation')?'text':(t==='date'||t==='ctime'||t==='etime')?'date':'sel'};
 const GM_TEXT={exact:'Esatto',alpha:'Alfabetico'},GM_DATE={rel:'Relativo',day:'Giorno',week:'Settimana',month:'Mese',year:'Anno'};
 const gMode=(v,g)=>{const k=gKind(g);return k==='text'?(GM_TEXT[v.gby]?v.gby:'exact'):k==='date'?(GM_DATE[v.gby]?v.gby:'rel'):''};
 const GS_TEXT={asc:'Alfabetico',desc:'Alfabetico inverso'},GS_DATE={asc:'Dal più vecchio',desc:'Dal più recente'};
@@ -3633,6 +3634,7 @@ function gDateSet(q,k,mode,row){
   if(!(id in map))return undefined;
   const t=new Date();t.setHours(0,0,0,0);t.setDate(t.getDate()+map[id]);return dxIso(t)}
 function gVal(q,k,mode,row){const kd=gKind(q);
+  if(q.type==='relation'){const t=relDb(q),x=t&&k?t.rows.find(y=>relTitleOf(t,y)===k):null;return x?[x.id]:undefined}
   if(kd==='text')return mode==='alpha'?undefined:(k||undefined);
   if(kd==='date')return gDateSet(q,k,mode,row);
   return q.type==='multi'?(k?[k]:[]):q.type==='checkbox'?!!k:(k||null)}
@@ -3643,6 +3645,8 @@ function groupRows(gid,rows,mode,so){
     const emp={key:'',label:'Senza '+g.name.toLowerCase(),empty:true,rows:[]},M=new Map();
     const add=(k,l,r,o)=>{let x=M.get(k);if(!x){x={key:k,label:l,rows:[],ord:o};M.set(k,x)}x.rows.push(r)};
     rows.forEach(r=>{const x=r.v[g.id];
+      if(g.type==='relation'){const ts=relTitles(g,x).map(z=>String(z).trim()).filter(Boolean);if(!ts.length){emp.rows.push(r);return}
+        [...new Set(ts)].forEach(s=>{if(mode==='alpha'){const c=s.charAt(0).toLocaleUpperCase('it-IT'),L=/\p{L}/u.test(c)?c.normalize('NFD').charAt(0):'#';add(L,L,r,L)}else add(s,s,r,s)});return}
       if(kd==='text'){const s=String(x==null?'':x).trim();if(!s){emp.rows.push(r);return}
         if(mode==='alpha'){const c=s.charAt(0).toLocaleUpperCase('it-IT'),L=/\p{L}/u.test(c)?c.normalize('NFD').charAt(0):'#';add(L,L,r,L)}else add(s,s,r,s)}
       else{const d=String(x==null?'':x).slice(0,10);if(!dnOk(d)){emp.rows.push(r);return}
@@ -3674,7 +3678,7 @@ const groupable=p=>['select','status','multi','checkbox'].includes(p.type);
    p.btn = {label, color, acts:[…]} — le azioni si eseguono in ordine:
    set (modifica una proprietà di questa pagina) · add (aggiungi pagina a un database) · rel (modifica le pagine collegate)
    url (apri un link) · open (apri questa pagina) · confirm (mostra conferma, se annullata ferma tutto). */
-const BTN_SET=['text','number','select','status','multi','date','checkbox','url','phone','email','place','person'];
+const BTN_SET=['text','number','select','status','multi','date','checkbox','url','phone','email','place','person','relation'];
 const BTN_ACTS=[['set','Modifica proprietà di questa pagina','pencil'],['add','Aggiungi pagina a un database','add'],['rel','Modifica le pagine collegate','arrow-northeast'],['url','Apri un link','link'],['open','Apri questa pagina','document'],['confirm','Mostra conferma','warning']];
 const btnDefault=()=>({label:'Pulsante',color:'blue',acts:[]});
 const btnOf=p=>{const b=p.btn&&typeof p.btn==='object'?p.btn:(p.btn=btnDefault());if(!Array.isArray(b.acts))b.acts=[];if(typeof b.label!=='string')b.label='';if(!ICOL_SLOTS.includes(b.color)&&b.color!=='gray')b.color='blue';return b};
@@ -3687,7 +3691,7 @@ const plainV=(db,p,v)=>{
   if(p.type==='relation'){const t=relDb(p);return t?(Array.isArray(v)?v:[]).map(id=>{const x=t.rows.find(y=>y.id===id);return x?relTitleOf(t,x):''}).filter(Boolean).join(', '):''}
   if(Array.isArray(v))return v.join(', ');return String(v)};
 const btnInterp=(db,r,s,enc)=>String(s==null?'':s).replace(/\{([^{}]+)\}/g,(m,n)=>{const q=db.props.find(x=>String(x.name).trim().toLowerCase()===n.trim().toLowerCase());if(!q)return m;const t=plainV(db,q,r.v[q.id]);return enc?encodeURIComponent(t):t});
-function btnApply(db,r,q,a){
+function pbApply(db,r,q,a){
   if(!q||!r||privBlocked(q)||lkLocked(r,q.id))return;
   const t=q.type,op=a.op||'set',cur=r.v[q.id];let v=cur;
   if(t==='checkbox')v=op==='toggle'?!cur:op==='off'?false:true;
@@ -3696,6 +3700,7 @@ function btnApply(db,r,q,a){
   else if(t==='multi'){const arr=Array.isArray(cur)?cur.slice():[];v=op==='clear'?[]:op==='add'?(a.val&&!arr.includes(a.val)?arr.concat(a.val):arr):op==='rm'?arr.filter(x=>x!==a.val):(a.val?[a.val]:arr)}
   else if(t==='date'){if(op==='clear')v=null;else if(op==='today')v=dxIso(new Date());else if(op==='plus'){const d=new Date();d.setDate(d.getDate()+(parseInt(a.val,10)||0));v=dxIso(d)}else v=/^\d{4}-\d\d-\d\d/.test(a.val||'')?String(a.val).slice(0,10):cur}
   else if(t==='person')v=op==='clear'?[]:op==='me'?[acctId()]:(a.val?[a.val]:cur);
+  else if(t==='relation'){const arr=Array.isArray(cur)?cur.slice():[];v=op==='clear'?[]:op==='add'?(a.val&&!arr.includes(a.val)?arr.concat(a.val):arr):op==='rm'?arr.filter(x=>x!==a.val):(a.val?[a.val]:arr);relSet(db,r,q,v);v=r.v[q.id]}
   else v=op==='clear'?'':btnInterp(db,r,a.val,false);
   r.v[q.id]=v;markRow(r,db);
 }
@@ -3715,7 +3720,7 @@ async function btnRun(db,r,p){
   try{
     for(const a of b.acts){
       if(a.t==='confirm'){if(!await btnConfirm(btnInterp(db,r,a.msg,false)||'Eseguire questo pulsante?',b.label)){stop=true;break}}
-      else if(a.t==='set'){btnApply(db,r,db.props.find(x=>x.id===a.prop),a);n++}
+      else if(a.t==='set'){pbApply(db,r,db.props.find(x=>x.id===a.prop),a);n++}
       else if(a.t==='add'){
         const t=ROOT.dbs[a.db];if(!t||t.src||!t.props.length)continue;
         const nr={id:uid(),body:'',v:{},by:acctId(),ct:Date.now()};
@@ -3728,7 +3733,7 @@ async function btnRun(db,r,p){
         touched.add(t.id);n++}
       else if(a.t==='rel'){
         const rp=db.props.find(x=>x.id===a.rel&&x.type==='relation'),t=rp&&relDb(rp);if(!t)continue;
-        (Array.isArray(r.v[rp.id])?r.v[rp.id]:[]).forEach(id=>{const x=t.rows.find(y=>y.id===id);if(x)btnApply(t,x,t.props.find(y=>y.id===a.prop),a)});
+        (Array.isArray(r.v[rp.id])?r.v[rp.id]:[]).forEach(id=>{const x=t.rows.find(y=>y.id===id);if(x)pbApply(t,x,t.props.find(y=>y.id===a.prop),a)});
         touched.add(t.id);n++}
       else if(a.t==='url'){const u=btnInterp(db,r,a.url,true).trim();if(u){const h=/^[a-z][a-z0-9+.-]*:/i.test(u)?u:'https://'+u;if(/^(https?|mailto|tel):/i.test(h)){window.open(h,'_blank','noopener');n++}}}
       else if(a.t==='open'){S=db;openPanel(r.id);n++}
@@ -3859,14 +3864,14 @@ function auNewRow(t,title,db,r,link){
 }
 function auAct(db,r,x,touched){
   const dm=r||{id:'',v:{}};
-  if(!x.t||x.t==='set'){if(r)btnApply(db,r,db.props.find(p=>p.id===x.prop),x)}
+  if(!x.t||x.t==='set'){if(r)pbApply(db,r,db.props.find(p=>p.id===x.prop),x)}
   else if(x.t==='add'){const t=ROOT.dbs[x.db];if(!t||t.src||!t.props.length)return;auNewRow(t,btnInterp(db,dm,x.title,false),db,r,x.link!==false);touched.add(t.id)}
   else if(x.t==='rel'){
     if(!r)return;const rp=db.props.find(p=>p.id===x.rel&&p.type==='relation'),t=rp&&relDb(rp);if(!t)return;
-    (Array.isArray(r.v[rp.id])?r.v[rp.id]:[]).forEach(id=>{const y=t.rows.find(z=>z.id===id);if(y)btnApply(t,y,t.props.find(q=>q.id===x.prop),x)});touched.add(t.id)}
+    (Array.isArray(r.v[rp.id])?r.v[rp.id]:[]).forEach(id=>{const y=t.rows.find(z=>z.id===id);if(y)pbApply(t,y,t.props.find(q=>q.id===x.prop),x)});touched.add(t.id)}
   else if(x.t==='editin'){
     const t=ROOT.dbs[x.db];if(!t||t.src)return;
-    t.rows.forEach(y=>{if(y.tpl)return;if(x.fprop&&!auCond({op:x.fop||'any',val:x.fval},y.v[x.fprop]))return;btnApply(t,y,t.props.find(q=>q.id===x.prop),x)});touched.add(t.id)}
+    t.rows.forEach(y=>{if(y.tpl)return;if(x.fprop&&!auCond({op:x.fop||'any',val:x.fval},y.v[x.fprop]))return;pbApply(t,y,t.props.find(q=>q.id===x.prop),x)});touched.add(t.id)}
 }
 /* controlla le automazioni a ogni salvataggio (e ogni minuto). Restituisce true se qualcosa è cambiato. */
 function autoScan(){
@@ -4000,7 +4005,7 @@ function openAutoEditor(db,orig){
   document.body.appendChild(ov);
   const setProps=d=>d.props.filter(q=>q.type==='title'||BTN_SET.includes(q.type));
   const rootDbs=()=>Object.values(ROOT.dbs).filter(d=>d&&!d.src);
-  const defOp=q=>({checkbox:'on',number:'set',multi:'add',date:'today',person:'me'})[q&&q.type]||'set';
+  const defOp=q=>({checkbox:'on',number:'set',multi:'add',relation:'add',date:'today',person:'me'})[q&&q.type]||'set';
   const defVal=q=>q&&isSel(q.type)?(((q.options||[])[0])||{}).name||'':undefined;
   const isEvery=()=>W.trigs.some(x=>x.kind==='every');
   const o2=(v,l,cur)=>`<option value="${esc(v)}"${String(cur)===String(v)?' selected':''}>${esc(l)}</option>`;
@@ -4016,6 +4021,7 @@ function openAutoEditor(db,orig){
     if(t==='select'||t==='status')return fld('Azione',sel(ok,i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
     if(t==='multi')return fld('Azione',sel(ok,i,[['add','Aggiungi'],['rm','Rimuovi'],['set','Imposta solo'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
     if(t==='date')return fld('Azione',sel(ok,i,[['today','Imposta a oggi'],['plus','Oggi + giorni'],['set','Data fissa'],['clear','Svuota']],op))+(op==='plus'?fld('Giorni',inp(vk,i,x[vk],'es. 7','number')):op==='set'?fld('Data',inp(vk,i,x[vk],'','date')):'');
+    if(t==='relation'){const rt=relDb(q);return fld('Azione',sel(ok,i,[['add','Aggiungi pagina'],['rm','Rimuovi pagina'],['set','Imposta solo'],['clear','Svuota']],op))+(op==='clear'?'':fld('Pagina',rt?sel(vk,i,[['','Scegli…']].concat((rt.rows||[]).filter(z=>!z.tpl).map(z=>[z.id,relTitleOf(rt,z)||'Senza titolo'])),x[vk]):''))}
     if(t==='person')return fld('Azione',sel(ok,i,[['me','Chi ha fatto la modifica'],['set','Una persona…'],['clear','Svuota']],op))+(op==='set'?fld('Persona',sel(vk,i,[['','Scegli…']].concat(allPeople().map(z=>[z.id,personName(z)||'Senza nome'])),x[vk])):'');
     return fld('Azione',sel(ok,i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Testo',inp(vk,i,x[vk],'Testo; puoi usare {Nome proprietà}')));
   };
@@ -4170,7 +4176,7 @@ function openAutoEditor(db,orig){
       if(x.t==='editin'){const tt=ROOT.dbs[x.db],q=tt&&setProps(tt)[0];x.fprop='';x.prop=q?q.id:'';x.op=defOp(q);x.val=defVal(q)}}
     else if(f==='rel'){const rt=tdbOf(x),q=rt&&setProps(rt)[0];x.prop=q?q.id:'';x.op=defOp(q);x.val=defVal(q)}
     else if(f==='prop'){const q=d&&d.props.find(p=>p.id===x.prop);x.op=defOp(q);x.val=defVal(q)}
-    else if(f==='op'){const q=d&&d.props.find(p=>p.id===x.prop);if(!q||!isSel(q.type))x.val=undefined;else if(!x.val)x.val=defVal(q)}
+    else if(f==='op'){const q=d&&d.props.find(p=>p.id===x.prop);if(!q||!(isSel(q.type)||q.type==='relation'))x.val=undefined;else if(!x.val)x.val=defVal(q)}
     else if(f==='fprop'){const fp=d&&d.props.find(p=>p.id===x.fprop);if(fp){const o=AU_OPS(fp.type).find(z=>z[0]!=='any');x.fop=fp.type==='select'||fp.type==='status'?'is':fp.type==='multi'?'has':fp.type==='checkbox'?'on':(o?o[0]:'notempty');x.fval=defVal(fp)}else{delete x.fop;delete x.fval}}
     draw()});
   draw();
@@ -4184,7 +4190,7 @@ function openBtnEditor(pid){
   const setProps=d=>d.props.filter(q=>q.type==='title'||BTN_SET.includes(q.type));
   const rootDbs=()=>Object.values(ROOT.dbs).filter(d=>d&&!d.src);
   const relProps=()=>db.props.filter(q=>q.type==='relation'&&relDb(q));
-  const defOp=q=>({checkbox:'on',number:'set',multi:'add',date:'today',person:'me'})[q&&q.type]||'set';
+  const defOp=q=>({checkbox:'on',number:'set',multi:'add',relation:'add',date:'today',person:'me'})[q&&q.type]||'set';
   const defVal=q=>q&&isSel(q.type)?(((q.options||[])[0])||{}).name||'':undefined;
   const newAct=t=>{
     if(t==='set'){const q=setProps(db)[0];return{t,prop:q?q.id:'',op:defOp(q),val:defVal(q)}}
@@ -4205,6 +4211,7 @@ function openBtnEditor(pid){
     if(t==='select'||t==='status')return fld('Azione',sel('op',i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
     if(t==='multi')return fld('Azione',sel('op',i,[['add','Aggiungi'],['rm','Rimuovi'],['set','Imposta solo'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
     if(t==='date')return fld('Azione',sel('op',i,[['today','Imposta a oggi'],['plus','Oggi + giorni'],['set','Data fissa'],['clear','Svuota']],op))+(op==='plus'?fld('Giorni',inp('val',i,a.val,'es. 7 (anche negativo)','number')):op==='set'?fld('Data',inp('val',i,a.val,'','date')):'');
+    if(t==='relation'){const rt=relDb(q);return fld('Azione',sel('op',i,[['add','Aggiungi pagina'],['rm','Rimuovi pagina'],['set','Imposta solo'],['clear','Svuota']],op))+(op==='clear'?'':fld('Pagina',rt?sel('val',i,[['','Scegli…']].concat((rt.rows||[]).filter(z=>!z.tpl).map(z=>[z.id,relTitleOf(rt,z)||'Senza titolo'])),a.val):'<div class="empty">Database eliminato</div>'))}
     if(t==='person')return fld('Azione',sel('op',i,[['me','Chi preme il pulsante'],['set','Una persona…'],['clear','Svuota']],op))+(op==='set'?fld('Persona',sel('val',i,[['','Scegli…']].concat(allPeople().map(x=>[x.id,personName(x)||'Senza nome'])),a.val)):'');
     return fld('Azione',sel('op',i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Testo',inp('val',i,a.val,'Testo; puoi usare {Nome proprietà}')));
   };
@@ -4256,7 +4263,7 @@ function openBtnEditor(pid){
     a[f]=t.value;
     if(a.t==='rel'&&f==='rel'){const rp=db.props.find(x=>x.id===a.rel),rt=rp&&relDb(rp),q=rt&&setProps(rt)[0];a.prop=q?q.id:'';a.op=defOp(q);a.val=defVal(q)}
     else if(f==='prop'){const d=a.t==='rel'?relDb(db.props.find(x=>x.id===a.rel)):db,q=d&&d.props.find(x=>x.id===a.prop);a.op=defOp(q);a.val=defVal(q)}
-    else if(f==='op'){const d=a.t==='rel'?relDb(db.props.find(x=>x.id===a.rel)):db,q=d&&d.props.find(x=>x.id===a.prop);if(!q||!isSel(q.type))a.val=undefined;else if(!a.val)a.val=defVal(q)}
+    else if(f==='op'){const d=a.t==='rel'?relDb(db.props.find(x=>x.id===a.rel)):db,q=d&&d.props.find(x=>x.id===a.prop);if(!q||!(isSel(q.type)||q.type==='relation'))a.val=undefined;else if(!a.val)a.val=defVal(q)}
     save();
     if(t.tagName==='SELECT'||t.type==='date')draw()});
   document.addEventListener('keydown',kd,true);
@@ -4636,6 +4643,16 @@ document.addEventListener('drop',e=>{
   vdClear();VDRAG=null;renderTabs();
 });
 document.addEventListener('dragend',()=>{vdClear();VDRAG=null});
+/* spostamento manuale delle righe (solo senza ordinamento) */
+let RWDRAG=null;
+const rwClr=()=>document.querySelectorAll('tr.rdb,tr.rda,tr.rdragging').forEach(x=>x.classList.remove('rdb','rda','rdragging'));
+document.addEventListener('dragstart',e=>{const g=e.target.closest&&e.target.closest('.rgrip');if(!g)return;RWDRAG=g.dataset.row;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',RWDRAG)}catch(_){}const tr=g.closest('tr');if(tr){try{e.dataTransfer.setDragImage(tr,20,10)}catch(_){}setTimeout(()=>tr.classList.add('rdragging'),0)}});
+document.addEventListener('dragover',e=>{if(!RWDRAG)return;const tr=e.target.closest&&e.target.closest('tr[data-row]');if(!tr||tr.dataset.row===RWDRAG)return;e.preventDefault();document.querySelectorAll('tr.rdb,tr.rda').forEach(x=>x.classList.remove('rdb','rda'));const b=tr.getBoundingClientRect();tr.classList.add(e.clientY<b.top+b.height/2?'rdb':'rda')});
+document.addEventListener('drop',e=>{if(!RWDRAG)return;const tr=e.target.closest&&e.target.closest('tr[data-row]');const id=RWDRAG;if(!tr||tr.dataset.row===id){return}
+  e.preventDefault();const after=tr.classList.contains('rda'),tid=tr.dataset.row;rwClr();
+  const a=S.rows,i=a.findIndex(r=>r.id===id);if(i<0||!a.some(r=>r.id===tid))return;
+  const [m]=a.splice(i,1);let j=a.findIndex(r=>r.id===tid);if(after)j++;a.splice(j,0,m);save();render()});
+document.addEventListener('dragend',()=>{RWDRAG=null;rwClr()});
 const BAR={},SRCHO=new Set();
 const TIC={
   filter:ico('filtered'),sort:ico('arrows-swap-vertically'),auto:ico('flash'),search:ico('search'),open:ico('expand'),
@@ -5829,8 +5846,8 @@ function tableHTML(v){
   selPrune();
   const ps=shownProps(v),all=visibleRows(v),lim=(v.limit||50)+(LIMX[v.id]||0),rows=all.slice(0,lim),groups=gVisible(v,groupOrd(v,groupRows(v.group,rows,v.gby,v.gsort),prop(v.group)));
   CW=new Set(v.wrap||[]);
-  const nSel=all.filter(r=>SELR.has(r.id)).length,head=`<tr>${ps.map(p=>`<th${p===S.props[0]?' class="tcol"':''} draggable="true" data-pid="${p.id}">${p===S.props[0]&&all.length?selChk(nSel>0&&nSel===all.length,'rselall','',nSel>0&&nSel<all.length):''}<button data-act="prop" data-prop="${p.id}"><span class="ti">${propIco(p)}</span><span class="tn">${esc(p.name)}</span>${p.locked?`<span class="ti tl">${ico('lock')}</span>`:''}${privOf(p)&&!isCollab()?`<span class="ti tl" title="Riservata: visibile fino al Livello ${privOf(p)}">${ico('view-off')}</span>`:''}</button><span class="crs" data-pid="${p.id}" aria-hidden="true"></span></th>`).join('')}<th class="thadd"><button data-act="addprop" aria-label="Nuova proprietà" title="Nuova proprietà"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-add"/></svg></button></th></tr>`;
-  const tr=r=>`<tr data-row="${r.id}"${ccAttr(r)}${SELR.has(r.id)?' class="rsl"':''}>${ps.map(p=>`<td${p===S.props[0]?' class="tcol"':''}>${p===S.props[0]?selChk(SELR.has(r.id),'rsel',r.id):''}${cell(r,p)}${p===S.props[0]?`<button class="open" data-act="open" data-row="${r.id}">Apri</button>`:''}</td>`).join('')}<td></td></tr>`;
+  const nSel=all.filter(r=>SELR.has(r.id)).length,noSort=!(v.sorts&&v.sorts.length),head=`<tr>${ps.map(p=>`<th${p===S.props[0]?' class="tcol'+(p===ps[0]?' scol'+(noSort?' hg':''):'')+'"':(p===ps[0]?' class="scol'+(noSort?' hg':'')+'"':'')} draggable="true" data-pid="${p.id}">${p===ps[0]&&all.length?selChk(nSel>0&&nSel===all.length,'rselall','',nSel>0&&nSel<all.length):''}<button data-act="prop" data-prop="${p.id}"><span class="ti">${propIco(p)}</span><span class="tn">${esc(p.name)}</span>${p.locked?`<span class="ti tl">${ico('lock')}</span>`:''}${privOf(p)&&!isCollab()?`<span class="ti tl" title="Riservata: visibile fino al Livello ${privOf(p)}">${ico('view-off')}</span>`:''}</button><span class="crs" data-pid="${p.id}" aria-hidden="true"></span></th>`).join('')}<th class="thadd"><button data-act="addprop" aria-label="Nuova proprietà" title="Nuova proprietà"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-add"/></svg></button></th></tr>`;
+  const tr=r=>`<tr data-row="${r.id}"${ccAttr(r)}${SELR.has(r.id)?' class="rsl"':''}>${ps.map(p=>`<td${p===S.props[0]?' class="tcol'+(p===ps[0]?' scol'+(noSort?' hg':''):'')+'"':(p===ps[0]?' class="scol'+(noSort?' hg':'')+'"':'')}>${p===ps[0]?(noSort?`<span class="rgrip" draggable="true" data-row="${r.id}" title="Trascina per spostare la riga" aria-label="Sposta riga">${ico('grip-six')}</span>`:'')+selChk(SELR.has(r.id),'rsel',r.id):''}${cell(r,p)}${p===S.props[0]?`<button class="open" data-act="open" data-row="${r.id}">Apri</button>`:''}</td>`).join('')}<td></td></tr>`;
   let body='';
   groups.forEach(gr=>{
     if(gr.label!==null){if(gr.empty&&!gr.rows.length)return;
@@ -5904,7 +5921,7 @@ function vtableHTML(v){
   if(!rows.length)return '<p class="empty">Nessun elemento corrisponde ai filtri.</p><button class="addrow" data-act="newrow"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-add"/></svg> Nuovo</button>';
   const head=`<tr><th><button data-act="prop" data-prop="${tp.id}"><span class="ti">${propIco(tp)}</span>${esc(tp.name)}</button></th>${rows.map(r=>`<th data-row="${r.id}"${ccAttr(r)}><div class="rh">${cell(r,tp)}<button class="open" data-act="open" data-row="${r.id}">Apri</button></div></th>`).join('')}<th class="thadd"><button data-act="newrow" aria-label="Nuovo elemento" title="Nuovo elemento"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-add"/></svg></button></th></tr>`;
   const body=ps.filter(p=>p!==tp).map(p=>`<tr><th scope="row"><button data-act="prop" data-prop="${p.id}"><span class="ti">${propIco(p)}</span>${esc(p.name)}</button></th>${rows.map(r=>`<td${ccAttr(r)}>${cell(r,p)}</td>`).join('')}<td></td></tr>`).join('');
-  return `<div class="tscroll"><table class="vt"><thead>${head}</thead><tbody>${body}</tbody></table></div><button class="addrow" data-act="addprop"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-add"/></svg> Nuova proprietà</button>`;
+  return `<div class="tscroll"><table class="vt${noSort?' hasgrip':''}"><thead>${head}</thead><tbody>${body}</tbody></table></div><button class="addrow" data-act="addprop"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-add"/></svg> Nuova proprietà</button>`;
 }
 function boardGroupProp(v){
   let g=prop(v.group);
@@ -17837,8 +17854,15 @@ svg.ic:not([style*="color"]):not(:is(.primary,.tab.on,.badge,.ibd,.sbmb,.av,.csd
 .calside .csd.sel.today{background:var(--second);color:var(--second-fg);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
 
 /* selezione righe */
-.tscroll table td.tcol,.tscroll table th.tcol{position:relative;padding-left:30px}
-.tscroll table td.tcol.fz,.tscroll table th.tcol.fz{position:sticky}
+.tscroll table td.scol,.tscroll table th.scol{position:relative;padding-left:30px}
+.tscroll table td.scol.hg,.tscroll table th.scol.hg{padding-left:48px}
+.tscroll table td.scol.fz,.tscroll table th.scol.fz{position:sticky}
+.rgrip{position:absolute;left:3px;top:50%;transform:translateY(-50%);width:16px;height:20px;display:flex;align-items:center;justify-content:center;cursor:grab;opacity:0;color:var(--muted);z-index:2}
+.rgrip .ic{width:14px;height:14px}
+tr:hover>td>.rgrip,.rgrip:focus-visible{opacity:1}
+.hg>.rsel{left:22px}
+tr.rdb>td{box-shadow:inset 0 2px 0 var(--accent)}tr.rda>td{box-shadow:inset 0 -2px 0 var(--accent)}
+tr.rdragging{opacity:.4}
 .rsel{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:16px;height:16px;border-radius:4px;border:1.5px solid color-mix(in srgb,var(--fg) 35%,transparent);background:var(--bg);padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;color:var(--accent-fg);z-index:2}
 .rsel .ic{width:12px;height:12px;color:var(--accent-fg)!important}
 .rsel i{display:block;width:8px;height:2px;border-radius:1px;background:var(--accent-fg)}
@@ -17950,6 +17974,7 @@ tr.rsl>td{background:color-mix(in srgb,var(--accent) 12%,var(--bg))}
   upd();
 })();
 </script>
+
 
 
 
