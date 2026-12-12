@@ -6253,10 +6253,10 @@ function addRow(pre){
   const i=$('c_'+r.id+'_'+S.props[0].id);if(i)i.focus();
   return r;
 }
-function deleteRow(id){if((S.templates||[]).some(t=>t.id===id)){S.templates=S.templates.filter(t=>t.id!==id);if(S.defaultTpl===id)S.defaultTpl=null;save();closePanel();return}
+function deleteRow(id){if((S.templates||[]).some(t=>t.id===id)){S.templates=S.templates.filter(t=>t.id!==id);if(S.defaultTpl===id)S.defaultTpl=null;save();if(panelId===id||PSTACK.some(x=>x.id===id))closePanel();else renderInstances(S.id);return}
   {const rr=S.rows.find(r=>r.id===id);if(rr){const rd=ROOT.dbs[rootOf(S)]||S,tp=rd.props&&rd.props[0];
     trashAdd({id:'tr_'+uid(),kind:'row',title:tp&&rr.v?String(rr.v[tp.id]||''):'',icon:'',at:Date.now(),by:acctId(),db:rootOf(S),dbName:rd.name||'',row:structuredClone(rr),pages:[],dbs:{}})}}
-  S.rows=S.rows.filter(r=>r.id!==id);relPurge(rootOf(S),id);save();const _s0=S,_c0=CTX;closePanel();renderInstances(S.id);Object.values(ROOT.dbs).forEach(d=>{if(!d.src&&d.id!==rootOf(_s0)&&(d.props||[]).some(q=>q.type==='relation'&&q.rdb===rootOf(_s0)))renderInstances(d.id)});S=_s0;if(_c0&&_c0.isConnected)CTX=_c0;if(typeof renderSidebar==='function')renderSidebar()}
+  S.rows=S.rows.filter(r=>r.id!==id);relPurge(rootOf(S),id);save();const _s0=S,_c0=CTX;/* chiude il pannello solo se la riga eliminata è quella aperta (o è nello stack): eliminare righe di un database dentro una pagina aperta non deve chiuderla */if(panelId===id||PSTACK.some(x=>x.id===id))closePanel();renderInstances(S.id);Object.values(ROOT.dbs).forEach(d=>{if(!d.src&&d.id!==rootOf(_s0)&&(d.props||[]).some(q=>q.type==='relation'&&q.rdb===rootOf(_s0)))renderInstances(d.id)});S=_s0;if(_c0&&_c0.isConnected)CTX=_c0;if(typeof renderSidebar==='function')renderSidebar()}
 
 /* ---------- pannello riga ---------- */
 function pnav(r,d){if(!r||r.tpl||!PD)return null;const prev=S;S=PD;let rs;try{rs=visibleRows(view())}finally{S=prev}const i=rs.findIndex(x=>x.id===r.id);return i<0?null:rs[i+d]||null}
