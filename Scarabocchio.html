@@ -1690,6 +1690,8 @@ body:has(.app[data-sb="closed"]):has(.inbp.pin:not([hidden])) #panelHost #panel[
 @media (min-width:801px){body:has(#panel:not([data-mode="full"])) .inbp,body:has(#panel:not([data-mode="full"])) .inbp.pin{z-index:29}}
 body:has(.app[data-sb="closed"] .inbp.pin:not([hidden])) #panel[data-mode="full"]{left:380px}
 #panelHost:has(#panel[data-mode="full"]) .scrim{display:none}
+#panelHost.hasbg .scrim{display:block!important;z-index:38}
+#panelHost .pbgc{pointer-events:none;user-select:none}
 body:has(#panel[data-mode="full"]) .topbar{position:sticky;top:0;z-index:39;background:var(--bg)}
 @media (max-width:800px){
   #panel[data-mode="full"],body:has(.app[data-sb="closed"]) #panel[data-mode="full"],body:has(.inbp.pin:not([hidden])) #panel[data-mode="full"]{left:0;--ppl:16px;--ppr:16px;padding-left:16px;padding-right:16px}
@@ -6275,8 +6277,8 @@ function renderPanel(){
    <div class="ptrow"><button type="button" class="ricon big${ICONS[r.icon]?'':' none'}" data-act="rowicon" data-row="${r.id}" aria-label="Cambia icona della pagina" title="Cambia icona">${ICONS[r.icon]?icoC(r.icon,r.iconColor):ico('document')}</button><input class="title-in" data-act="set" data-row="${r.id}" data-prop="${tp.id}" id="pt" ${(r.locked&&!isT)||(!isT&&lkLocked(r,tp.id))?'readonly':''} value="${esc(r.v[tp.id]||'')}" placeholder="${isT?'Nuova pagina':'Senza titolo'}" aria-label="Titolo"></div>`)}</aside>`;
   fixEditable($('panelHost'));mountDbs($('panelHost'));renderTbr();plmMount($('panelHost'));try{renderCrumbs()}catch(e){}
 }
-function openPanel(id){closePop();let v=null;try{v=S&&S.views?view():null}catch(e){}PV=v;const ov=v&&v.openIn;PMODE=(ov&&OPEN_IN[ov])?ov:openDef(v);PBACK=PMODE==='full'?'side':PMODE;{const po=panelId&&PD&&PD!==S?(PD.rows||[]).concat(PD.templates||[]).find(x=>x.id===panelId):null;if(po&&JSON.stringify(po.blocks||[]).includes('"db":"'+S.id+'"'))PSTACK.push({id:panelId,db:PD});else if(panelId&&PD!==S)PSTACK=[]}CRX=false;panelId=id;PD=S;renderPanel()}
-function popPanel(){if(!(panelId&&PD&&PSTACK.length)){closePanel();return}const e=PSTACK.pop();panelId=null;PD=null;S=e.db;openPanel(e.id)}
+function openPanel(id){const _pm0=PMODE;closePop();let v=null;try{v=S&&S.views?view():null}catch(e){}PV=v;const ov=v&&v.openIn;PMODE=(ov&&OPEN_IN[ov])?ov:openDef(v);PBACK=PMODE==='full'?'side':PMODE;{const po=panelId&&PD&&PD!==S?(PD.rows||[]).concat(PD.templates||[]).find(x=>x.id===panelId):null;if(po&&JSON.stringify(po.blocks||[]).includes('"db":"'+S.id+'"'))PSTACK.push({id:panelId,db:PD,mode:_pm0});else if(panelId&&PD!==S)PSTACK=[]}CRX=false;panelId=id;PD=S;renderPanel()}
+function popPanel(){if(!(panelId&&PD&&PSTACK.length)){closePanel();return}const e=PSTACK.pop();panelId=null;PD=null;S=e.db;openPanel(e.id);if(e.mode&&PMODE!==e.mode)pmodeSet(e.mode,true)}
 function closePanel(){const fp=PD;if(fp&&document.querySelector('.fd')){const s0=S;renderInstances(fp.id);S=s0}panelId=null;PD=null;PSTACK=[];CRX=false;try{renderCrumbs()}catch(e){}$('panelHost').innerHTML='';try{plmClean()}catch(e){}closeSlash();try{renderTbr()}catch(e){}if(isHome())renderHomeCal()}
 
 /* ---------- popover ----------
@@ -11230,7 +11232,7 @@ function crumbOwner(db){
   return ROOT.pages.find(x=>JSON.stringify([x.blocks||[],x.wiki||0]).includes(k))||null;
 }
 function crumbDbName(d){return dbLabel(d.name?d:(d.src&&ROOT.dbs[d.src])||d)}
-function crumbLevel(i){const e=PSTACK[i];if(!e)return;PSTACK.length=i;panelId=null;PD=null;S=e.db;openPanel(e.id)}
+function crumbLevel(i){const e=PSTACK[i];if(!e)return;PSTACK.length=i;panelId=null;PD=null;S=e.db;openPanel(e.id);if(e.mode&&PMODE!==e.mode)pmodeSet(e.mode,true)}
 function renderCrumbs(){
   const c=$('crumbs');if(!c)return;
   const open=!!(panelId&&PD),sep='<span class="crsep" aria-hidden="true">'+ico('chevron-right')+'</span>';
@@ -16096,11 +16098,11 @@ function goRow(rid,stay){
 /* ogni riga aperta (pagina intera, vista centrale, anteprima laterale) è una vera pagina: l'indirizzo la ricorda (#riga-ID, #centro-ID, #lato-ID) */
 window.addEventListener('hashchange',()=>{
   const h=RH.parse();
-  if(h){if(!(panelId===h.id&&PMODE===h.mode))rhOpen(h.id,h.mode);return}
+  if(h){if(!(panelId===h.id&&PMODE===h.mode))rhOpen(h.id,h.mode,h.parent);return}
   const r=panelId&&PD?(PD.rows||[]).find(x=>x.id===panelId):null;
   if(r&&!RH.loading&&!settingsOpen())closePanel();
 });
-setTimeout(()=>{const h=RH.parse();if(h)rhOpen(h.id,h.mode)},400);
+setTimeout(()=>{const h=RH.parse();if(h)rhOpen(h.id,h.mode,h.parent)},400);
 /* ultima modifica delle righe */
 {let _rt;
   const touch=r=>{r.ed=Date.now();r.eb=acctId();{const f=findRowAny(r.id);if(f)autoSync(f.db,r)}clearTimeout(_rt);_rt=setTimeout(()=>{save();if(document.querySelector('.fd')){const f=findRowAny(r.id),s0=S;if(f){renderInstances(f.db.id);S=s0}}const l=document.querySelector(PMODE==='full'?'#tbr .led':'#panel .led');if(l&&panelId===r.id)l.textContent='Modificato '+blkDate(r.ed)},500)};
@@ -16130,9 +16132,9 @@ setTimeout(()=>{if(ROOT.cur&&!PGNAV.st.length){PGNAV.st=[ROOT.cur];PGNAV.i=0}upd
 /* l'indirizzo segue la riga aperta: un refresh la riapre nella stessa modalità, sulla stessa pagina di sfondo */
 const RH={loading:false,home:'#database',pre:{full:'riga',side:'lato',center:'centro'},
   set(h){try{if(location.hash!==h)location.replace(h)}catch(e){}},
-  hashOf(id){return '#'+(RH.pre[PMODE]||'riga')+'-'+id},
-  parse(){const m=location.hash.match(/^#(riga|lato|centro)-([\w-]+)$/);return m?{id:m[2],mode:m[1]==='riga'?'full':m[1]==='lato'?'side':'center'}:null}};
-function rhOpen(rid,mode){
+  hashOf(id){const t=PSTACK[PSTACK.length-1];return '#'+(RH.pre[PMODE]||'riga')+'-'+id+(PMODE!=='full'&&t&&t.mode==='full'?'-da-'+t.id:'')},
+  parse(){const m=location.hash.match(/^#(riga|lato|centro)-([\w-]+?)(?:-da-([\w-]+))?$/);return m?{id:m[2],parent:m[3]||'',mode:m[1]==='riga'?'full':m[1]==='lato'?'side':'center'}:null}};
+function rhOpen(rid,mode,parent){
   const f=findRowAny(rid);
   if(!f||f.r.tpl){if(RH.parse())RH.set(RH.home);return}
   RH.loading=true;
@@ -16141,7 +16143,10 @@ function rhOpen(rid,mode){
     const pg=ROOT.pages.find(p=>JSON.stringify([p.blocks||[],p.wiki||0]).includes('"db":"'+f.db.id+'"'));
     if(pg)goPage(pg.id);
   }
-  setTimeout(()=>{try{S=f.db;openPanel(rid);if(PMODE!==mode)pmodeSet(mode,mode==='full')}finally{RH.loading=false}
+  setTimeout(()=>{try{
+    const pf=parent&&mode!=='full'?findRowAny(parent):null;
+    if(pf&&!pf.r.tpl){S=pf.db;openPanel(parent);if(PMODE!=='full')pmodeSet('full',true)}
+    S=f.db;openPanel(rid);if(PMODE!==mode)pmodeSet(mode,mode==='full')}finally{RH.loading=false}
     if(panelId)RH.set(RH.hashOf(panelId))},40);
 }
 {const _rp2=renderPanel;renderPanel=function(){
@@ -16150,9 +16155,23 @@ function rhOpen(rid,mode){
   if(row&&!row.tpl){if(!RH.loading)RH.set(RH.hashOf(panelId))}
   else if(!RH.loading&&RH.parse())RH.set(RH.home);
   return r}}
+/* aprendo una riga in anteprima laterale/centrale da una pagina a pagina intera, la pagina intera resta visibile dietro (non la vista del database) e chiudendo si torna a lei */
+let PBGC=null;
+{const _op2=openPanel;openPanel=function(id){
+  const cur=$('panel');
+  if(panelId&&cur&&cur.dataset.mode==='full'&&!cur.classList.contains('pbgc'))PBGC={id:panelId,node:cur.cloneNode(true)};
+  return _op2.apply(this,arguments)}}
+{const _rp3=renderPanel;renderPanel=function(){
+  const r=_rp3.apply(this,arguments);
+  const host=$('panelHost'),t=PSTACK[PSTACK.length-1];
+  if(host&&panelId&&PMODE!=='full'&&t&&t.mode==='full'&&PBGC&&PBGC.id===t.id){
+    const bg=PBGC.node.cloneNode(true);bg.classList.add('pbgc');bg.setAttribute('inert','');bg.setAttribute('aria-hidden','true');
+    host.appendChild(bg);host.classList.add('hasbg')}
+  else if(host)host.classList.remove('hasbg');
+  return r}}
 {const _cp2=closePanel;closePanel=function(){
   const wasOpen=!!panelId;
-  const r=_cp2.apply(this,arguments);
+  const r=_cp2.apply(this,arguments);PBGC=null;{const h=$('panelHost');if(h)h.classList.remove('hasbg')}
   if(wasOpen&&!RH.loading&&RH.parse())RH.set(RH.home);
   return r}}
 function navOk(k){return typeof k==='string'&&k.startsWith('mail:')?mailPg().enabled&&mailPg().mails.some(x=>x.id===k.slice(5)):k==='mail'?mailPg().enabled:k==='cal'?calPg().enabled:k==='graph'?graphPg().enabled:k==='home'||(typeof k==='string'&&k.startsWith('row:')?!!findRowAny(k.slice(4)):!!pageById(k))}
