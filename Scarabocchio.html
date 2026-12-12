@@ -8082,19 +8082,6 @@ function mapAfter(host,v){
   if(window.ResizeObserver){const ro=new ResizeObserver(()=>{if(MAPI.q!==my||!box.isConnected){ro.disconnect();return}fix()});ro.observe(box)}
   [60,300,900,2000].forEach(t=>setTimeout(fix,t));
   requestAnimationFrame(()=>requestAnimationFrame(fix));
-  /* rinforzo al primo render: finché l'utente non tocca la mappa, quando lo sfondo vettoriale ha finito di caricarsi (o la mappa
-     diventa visibile, o passa qualche istante) la mappa viene ridimensionata e ri-centrata, così non resta vuota o fuori misura */
-  let touched=false;const tch=()=>{touched=true};
-  ['pointerdown','wheel','touchstart'].forEach(n=>box.addEventListener(n,tch,{once:true,passive:true}));
-  const force=()=>{
-    if(MAPI.q!==my||!box.isConnected||!(box.clientWidth>0&&box.clientHeight>0))return;
-    try{m.invalidateSize()}catch(e){}
-    try{if(vl)vl.getMaplibreMap().resize()}catch(e){}
-    if(!touched){try{if(pts.length)fit();else m.setView(m.getCenter(),m.getZoom(),{animate:false})}catch(e){}}
-  };
-  try{if(vl)vl.getMaplibreMap().once('load',()=>setTimeout(force,50))}catch(e){}
-  [1200,3000,6000].forEach(t=>setTimeout(force,t));
-  if(window.IntersectionObserver){const io=new IntersectionObserver(es=>{if(MAPI.q!==my||!box.isConnected){io.disconnect();return}if(es.some(x=>x.isIntersecting)){io.disconnect();setTimeout(force,80)}});io.observe(box)}
   const fails=[];let netFail=false,done=0;
   const status=()=>{if(MAPI.q!==my)return;
     let t='';
