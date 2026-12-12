@@ -1028,6 +1028,9 @@ body.bsel-drag{user-select:none;-webkit-user-select:none;cursor:default}
 .tbi{width:28px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);flex:none}
 .tbi svg{width:18px;height:18px}
 .tbi.has{color:var(--accent)}
+.tbi.has:hover{color:var(--accent)}
+.toolbar .tbi.has[data-act="tfilter"],.toolbar .tbi.has[data-act="tsort"],.toolbar .tbi.has[data-act="tfilter"]:hover,.toolbar .tbi.has[data-act="tsort"]:hover{color:var(--accent)!important}
+.toolbar .tbi.has[data-act="tfilter"] svg.ic,.toolbar .tbi.has[data-act="tsort"] svg.ic{color:var(--accent)!important;fill:var(--accent)!important}
 .toolbar{position:relative}
 .tbmin{opacity:0;transition:opacity .15s}
 .toolbar:hover .tbmin,.tbmin:focus-visible{opacity:1}
@@ -4695,7 +4698,8 @@ function fpAnchor(k,kind){
 /* dopo ogni renderToolbar i pulsanti vengono ricreati: riaggancia il popover aperto */
 function fpReanchor(){if(!popEl||!popEl._fa)return;const el=fpAnchor(popEl._fa,popEl._fk);if(el)popAnchor=el}
 function fbarHTML(v){
-  const nf=fCount(v.filters),ns=(v.sorts||[]).length;if(!nf&&!ns)return '';
+  const nf=fCount(v.filters),ns=(v.sorts||[]).length;if(!nf&&!ns){v.fh=false;return ''}
+  if(v.fh)return '';
   const cv=ico('chevron-down');let h='';
   if(ns){const p0=prop(v.sorts[0].prop);h+=`<button type="button" class="fbtn on" data-act="fchips" data-fa="s" aria-label="Ordinamento" title="Ordinamento">${TIC.sort}<span>${ns===1&&p0?esc(p0.name):ns+' ordinamenti'}</span>${cv}</button>`}
   if(nf)h+=`<button type="button" class="fbtn on" data-act="fchipf" data-fa="f" aria-label="Filtro" title="Filtro">${TIC.filter}<span>${nf===1?'1 regola':nf+' regole'}</span>${cv}</button>`;
@@ -4827,8 +4831,8 @@ function renderToolbar(){if(!CTX)return;const _ap=document.getElementById('aupan
    tbi('tmin',ico('chevrons-right'),'Nascondi strumenti','tbmin')+
    '<span class="sp"></span>'+
    (so?`<input class="search" type="search" placeholder="Cerca…" value="${esc(QS[S.id]||'')}" aria-label="Cerca">`:'')+
-   tbi('tfilter',TIC.filter,'Filtro',fCount(v.filters)?'has':'')+
-   tbi('tsort',TIC.sort,'Ordina',v.sorts.length?'has':'')+
+   tbi('tfilter',TIC.filter,(fCount(v.filters)||v.sorts.length)?(v.fh?'Mostra filtri e ordinamenti':'Nascondi filtri e ordinamenti'):'Filtro',fCount(v.filters)?'has':'')+
+   tbi('tsort',TIC.sort,(fCount(v.filters)||v.sorts.length)?(v.fh?'Mostra filtri e ordinamenti':'Nascondi filtri e ordinamenti'):'Ordina',v.sorts.length?'has':'')+
    tbi('tauto',TIC.auto,'Automazioni',(S.autos&&S.autos.some(x=>x.on!==false))?'has':'')+
    tbi('tsearch',TIC.search,'Cerca',so?'has':'')+
    tbi('topen',TIC.open,'Apri come pagina')+
@@ -7827,6 +7831,7 @@ document.addEventListener('click',e=>{
   if(a==='tmin'){closePop();S.tbMin=!S.tbMin;save();renderToolbar();return}
   if(a==='tpls'){tplPop(el);return}
   if(a==='tauto'){auPanel();return}
+  if((a==='tfilter'||a==='tsort')&&(fCount(view().filters)||(view().sorts||[]).length)){closePop();const _v=view();_v.fh=!_v.fh;save();renderToolbar();return}
   if(a==='tfilter'||a==='fchipf'){filterPop(el);return}
   if(a==='tsort'||a==='fchips'){sortPop(el);return}
   if(a==='fchipadd'){filterPop(el,true);return}
