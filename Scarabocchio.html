@@ -5763,7 +5763,7 @@ function renderBody(){
   SYNCING=true;
   try{sib.forEach(el=>{S=ROOT.dbs[el.dataset.db];CTX=el;renderBody0()})}finally{SYNCING=false;S=s0;CTX=c0}
 }
-function renderBody0(){if(!CTX)return;if(typeof MAPI!=='undefined'&&MAPI.m){try{MAPI.m.remove()}catch(e){}MAPI.m=null;MAPI.q++}
+function renderBody0(){if(!CTX)return;{const _h=CTX.querySelector('.dbbody'),_s=_h&&_h._mst;if(_s&&_s.m){try{_s.m.remove()}catch(e){}_s.m=null;_s.q++}}
   const v=view(),host=CTX.querySelector('.dbbody'),scroll=host.querySelector('.tscroll,.board'),sx=scroll?scroll.scrollLeft:0;
   host.innerHTML=v.type==='table'?tableHTML(v):v.type==='vtable'?vtableHTML(v):v.type==='board'?boardHTML(v):v.type==='list'?listHTML(v):v.type==='calendar'?calHTML(v):v.type==='timeline'?tlHTML(v):v.type==='chart'?chartHTML(v):v.type==='map'?mapHTML(v):v.type==='feed'?feedHTML(v):galleryHTML(v);
   const ns=host.querySelector('.tscroll,.board');if(ns)ns.scrollLeft=sx;
@@ -8004,7 +8004,8 @@ document.addEventListener('focusout',e=>{
 document.addEventListener('mousedown',e=>{if(e.target.closest&&e.target.closest('.pwc .pwb'))e.preventDefault()},true);
 
 /* ---------- vista mappa ---------- */
-const MAPI={m:null,q:0};
+/* ogni vista mappa ha il proprio stato (host._mst): più database nella stessa pagina non si distruggono a vicenda */
+const MAPI={all:new Set()};
 const mapProp=v=>{const ps=S.props.filter(p=>p.type==='place');return ps.find(p=>p.id===v.locProp)||ps[0]||null};
 function placePop(anchor){
   const v=view();
@@ -8021,10 +8022,12 @@ function mapHTML(v){
 function mapAfter(host,v){
   const box=host.querySelector('.mapc'),note=host.querySelector('.mapnote'),pp=mapProp(v);
   if(!box||!pp||typeof L==='undefined'){if(note)note.textContent='Libreria mappa non disponibile.';return}
-  const my=++MAPI.q,geo=ROOT.geo||(ROOT.geo={});
+  MAPI.all.forEach(o=>{if(!o.host.isConnected){try{o.m&&o.m.remove()}catch(e){}o.m=null;o.q++;MAPI.all.delete(o)}});
+  const ST=host._mst||(host._mst={m:null,q:0,host});MAPI.all.add(ST);
+  const my=++ST.q,geo=ROOT.geo||(ROOT.geo={});
   const dark=isDark();
   const m=L.map(box,{zoomControl:true,attributionControl:true,scrollWheelZoom:true,maxZoom:19}).setView([45.4642,9.19],5);
-  MAPI.m=m;
+  ST.m=m;
   let ok=0,bad=0;
   let fell=false,vl=null;
   const raster=()=>{
@@ -8051,7 +8054,7 @@ function mapAfter(host,v){
         }catch(e){}
       });
       gl.on('error',e=>{if(!loaded&&!(e&&e.sourceId))raster()});
-      setTimeout(()=>{if(MAPI.q===my&&!loaded)raster()},8000);
+      setTimeout(()=>{if(ST.q===my&&!loaded)raster()},8000);
     }catch(e){raster()}
   }else raster();
   const items=visibleRows(v).filter(r=>!isEmpty(r.v[pp.id])).slice(0,v.limit||50).map(r=>({r,a:String(r.v[pp.id]).trim()}));
@@ -8073,17 +8076,30 @@ function mapAfter(host,v){
      ridimensionata e ri-centrata appena il contenitore ha una misura valida, e riprovata per qualche istante */
   let sized=box.clientWidth>0&&box.clientHeight>0;
   const fix=()=>{
-    if(MAPI.q!==my||!box.isConnected)return;
+    if(ST.q!==my||!box.isConnected)return;
     if(!(box.clientWidth>0&&box.clientHeight>0))return;
     try{m.invalidateSize()}catch(e){}
     try{if(vl)vl.getMaplibreMap().resize()}catch(e){}
     if(!sized){sized=true;fit()}
   };
-  if(window.ResizeObserver){const ro=new ResizeObserver(()=>{if(MAPI.q!==my||!box.isConnected){ro.disconnect();return}fix()});ro.observe(box)}
+  if(window.ResizeObserver){const ro=new ResizeObserver(()=>{if(ST.q!==my||!box.isConnected){ro.disconnect();return}fix()});ro.observe(box)}
   [60,300,900,2000].forEach(t=>setTimeout(fix,t));
   requestAnimationFrame(()=>requestAnimationFrame(fix));
+  /* rinforzo al primo render: finché l'utente non tocca la mappa, quando lo sfondo vettoriale ha finito di caricarsi (o la mappa
+     diventa visibile, o passa qualche istante) la mappa viene ridimensionata e ri-centrata, così non resta vuota o fuori misura */
+  let touched=false;const tch=()=>{touched=true};
+  ['pointerdown','wheel','touchstart'].forEach(n=>box.addEventListener(n,tch,{once:true,passive:true}));
+  const force=()=>{
+    if(ST.q!==my||!box.isConnected||!(box.clientWidth>0&&box.clientHeight>0))return;
+    try{m.invalidateSize()}catch(e){}
+    try{if(vl)vl.getMaplibreMap().resize()}catch(e){}
+    if(!touched){try{if(pts.length)fit();else m.setView(m.getCenter(),m.getZoom(),{animate:false})}catch(e){}}
+  };
+  try{if(vl)vl.getMaplibreMap().once('load',()=>setTimeout(force,50))}catch(e){}
+  [1200,3000,6000].forEach(t=>setTimeout(force,t));
+  if(window.IntersectionObserver){const io=new IntersectionObserver(es=>{if(ST.q!==my||!box.isConnected){io.disconnect();return}if(es.some(x=>x.isIntersecting)){io.disconnect();setTimeout(force,80)}});io.observe(box)}
   const fails=[];let netFail=false,done=0;
-  const status=()=>{if(MAPI.q!==my)return;
+  const status=()=>{if(ST.q!==my)return;
     let t='';
     if(missing.length&&done<missing.length)t='Ricerca delle posizioni… '+done+'/'+missing.length;
     else if(netFail)t='Impossibile ottenere le posizioni di alcuni indirizzi: rete non disponibile qui.';
@@ -8091,13 +8107,13 @@ function mapAfter(host,v){
     note.textContent=t};
   (async()=>{
     for(const it of missing){
-      if(MAPI.q!==my)return;
+      if(ST.q!==my)return;
       try{
         const list=await geoSearch(it.a,1),c0=list[0]&&list[0].coords;
-        if(MAPI.q!==my)return;
+        if(ST.q!==my)return;
         if(c0){geo[it.a]=c0;save();addMark(it,c0);fit()}
         else fails.push(it.a)
-      }catch(e){if(MAPI.q!==my)return;netFail=true}
+      }catch(e){if(ST.q!==my)return;netFail=true}
       done++;status();
       await new Promise(res=>setTimeout(res,200));
     }
