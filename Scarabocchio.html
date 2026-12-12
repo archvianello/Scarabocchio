@@ -9356,6 +9356,7 @@ function blockHTML(b,n,only){
       ?`<div class="bdwrap"><div class="bdbox" data-ed="bdopen" data-fid="${esc(b.fid)}" role="button" tabindex="0" aria-label="Apri la lavagna"></div><button type="button" class="tbi bdchg" data-ed="bdopen" aria-label="Apri la lavagna" title="Apri la lavagna">${ico('expand')}</button></div>`
       :`<button type="button" class="fileadd bdadd" data-ed="bdopen"><span class="fic">${ico('pencil')}</span><span>Nuova lavagna: clicca per disegnare</span></button>`}</div></div>`}
   if(b.type==='database'){const _d=ROOT.dbs[b.db],_lk=!!(_d&&_d.src),_sd=_lk?ROOT.dbs[_d.src]:null;return `<div class="blk" data-id="${b.id}" data-type="database">${handles}<div class="bc"><div class="dbi${_lk?' dbl':''}" data-db="${esc(b.db)}">${_lk?`<span class="dblk" title="Vista collegata del database «${esc((_sd&&_sd.name)||'Database senza titolo')}»">${ico('arrow-northeast')}</span>`:''}<input type="text" class="dbname" placeholder="${_lk?'Vista collegata senza titolo':'Database senza titolo'}" aria-label="${_lk?'Nome della vista collegata':'Nome del database'}"><div class="dbhead"><nav class="tabs" aria-label="Viste"></nav><div class="toolbar"></div></div><div class="fbarw"></div><div class="dbbody"></div></div></div></div>`}
+  if(b.type==='page'&&b.row){const f=findRowAny(b.row);return `<div class="blk" data-id="${b.id}" data-type="page">${handles}<div class="bc">${f?`<button type="button" class="pglink" data-row="${f.r.id}">${wkRowIcon(f.r)}<span>${esc(wkRowTitle(f.db,f.r))}</span></button>`:'<span class="pglink gone">Pagina eliminata</span>'}</div></div>`}
   if(b.type==='page'){const pg=pageById(b.page);return `<div class="blk" data-id="${b.id}" data-type="page">${handles}<div class="bc">${pg?`<button type="button" class="pglink" data-pg="${pg.id}">${iconHTML(pg)}<span>${esc(pTitle(pg))}</span></button>`:'<span class="pglink gone">Pagina eliminata</span>'}</div></div>`}
   if(isCols(b.type)){const cs=colsOf(b),w=colW(b);return `<div class="blk colblk" data-id="${b.id}" data-type="${b.type}"><div class="bc"><div class="cols">${cs.map((l,k)=>`${k?`<div class="csp"><i data-colresize="${k-1}" role="separator" aria-orientation="vertical" aria-label="Cambia la larghezza delle colonne"></i></div>`:''}<div class="ccol" style="flex:${w[k]} 1 0"><div class="editor" data-owner="col" data-k="${k}">${blocksHTML(l)}</div></div>`).join('')}</div></div></div>`}
   if(isCols(b.type)){const n=+b.type[1];return `<div class="blk" data-id="${b.id}" data-type="${b.type}">${handles}<div class="bc"><div class="cols" style="--n:${n}">${Array.from({length:n},(_,k)=>`<div class="col-t" data-k="${k}" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Colonna ${k+1}" data-ph="Colonna ${k+1}">${esc((b.cols||[])[k]||'')}</div>`).join('')}</div></div></div>`}
@@ -11189,6 +11190,14 @@ const pageById=id=>ROOT.pages.find(p=>p.id===id);
 const kids=pid=>ROOT.pages.filter(p=>p.parent===pid&&(pid!==null||(isCollab()?(p.owner?p.owner===acctId():((!!acctTplId()&&p.tplFor===acctTplId())||(!p.tplFor&&!!p.pub))):(!p.tplFor&&!p.owner))));
 const secOf=p=>p.owner?'priv':(p.tplFor||p.pub?'pub':'priv');
 const pTitle=p=>(p.title||'').trim()||'Senza titolo';
+/* wiki: le pagine (righe) del database della wiki compaiono come sottopagine nella sidebar e nella Home della wiki */
+const wkRows=p=>{try{const db=p&&p.wiki&&ROOT.dbs[p.wiki.db];if(!db)return[];return(db.rows||[]).filter(r=>!r.tpl&&(!isCollab()||acctRowOk(db,r)))}catch(e){return[]}};
+const wkRowTitle=(db,r)=>String((r.v||{})[db.props[0].id]||'').trim()||'Senza titolo';
+const wkRowIcon=r=>ICONS[r.icon]?icoC(r.icon,r.iconColor):ico('document');
+function wkRowItems(pid,d){
+  const p=pageById(pid);if(!p||!p.wiki||sbQ)return'';const db=ROOT.dbs[p.wiki.db];if(!db)return'';
+  let sel='';try{sel=PMODE==='full'?panelId:''}catch(e){}
+  return wkRows(p).map(r=>`<div class="sbi" role="treeitem" aria-selected="${r.id===sel}" data-id="${r.id}" data-wkrow="1" style="--d:${d}"><button type="button" class="sbc sp" tabindex="-1" aria-hidden="true">${ico('chevron-right')}</button><div class="sbt2" data-sb="gowrow" role="button" tabindex="0">${wkRowIcon(r)}<span class="sbn">${esc(wkRowTitle(db,r))}</span></div></div>`).join('')}
 const iconHTML=p=>ICONS[p.icon]?`<span class="pe">${icoC(p.icon,p.iconColor)}</span>`:DOCSVG;
 let sbQ='',sbEdit=null,sbDrag=null;
 function descIds(id){const out=[];const walk=x=>kids(x).forEach(k=>{out.push(k.id);walk(k.id)});walk(id);return out}
@@ -11203,11 +11212,11 @@ function applySb(){
 function renderSidebar(){
   const host=$('sbtree'),hostP=$('sbpub'),fav=$('sbfav');if(!host||!fav||!hostP)return;
   const item=(p,d)=>{
-    const hasK=!sbQ&&kids(p.id).length>0;
+    const hasK=!sbQ&&(kids(p.id).length>0||wkRows(p).length>0);
     const name=sbEdit===p.id?`<input class="sbren" id="sbren" value="${esc(p.title)}" placeholder="Senza titolo" aria-label="Nome della pagina">`:`<span class="sbn">${esc(pTitle(p))}</span>`;
     return `<div class="sbi" role="treeitem" aria-selected="${p.id===ROOT.cur}" ${hasK?`aria-expanded="${!!p.open}"`:''} data-id="${p.id}" draggable="${sbEdit!==p.id}" style="--d:${d}"><button type="button" class="sbc${hasK?'':' sp'}" data-sb="toggle" ${hasK?`aria-expanded="${!!p.open}"`:'tabindex="-1" aria-hidden="true"'} aria-label="Espandi o comprimi">${ico('chevron-right')}</button><div class="sbt2" data-sb="go" role="button" tabindex="0">${iconHTML(p)}${name}</div><span class="sba"><button type="button" data-sb="menu" aria-label="Opzioni di ${esc(pTitle(p))}">${ico('more')}</button><button type="button" data-sb="add" aria-label="Nuova sottopagina">${ico('add')}</button></span></div>`;
   };
-  const walk=(pid,d)=>kids(pid).map(p=>item(p,d)+(p.open?walk(p.id,d+1):'')).join('');
+  const walk=(pid,d)=>wkRowItems(pid,d)+kids(pid).map(p=>item(p,d)+(p.open?walk(p.id,d+1):'')).join('');
   if(sbQ){
     const t=sbQ.toLowerCase(),hits=ROOT.pages.filter(p=>inScope(p)&&pTitle(p).toLowerCase().includes(t));
     host.innerHTML=hits.length?hits.map(p=>item(p,0)).join(''):'<p class="sbempty">Nessuna pagina trovata.</p>';
@@ -12606,12 +12615,13 @@ function sbMenu(anchor,id){
 document.addEventListener('click',e=>{
   const el=e.target.closest&&e.target.closest('[data-sb]:not(#app)');if(!el)return;
   const a=el.dataset.sb,it=el.closest('.sbi'),id=it?it.dataset.id:el.dataset.id;
-  if(a==='go'){if(sbEdit===id||id===ROOT.cur)return;goPage(id,true)}
+  if(a==='go'){if(sbEdit===id)return;if(id===ROOT.cur){/* sono in una sua sottopagina (riga aperta): torno alla pagina principale */if(panelId&&PD)goPage(id,true);return}goPage(id,true)}
   else if(a==='dbcrumb'){const l=+el.dataset.lv;if(l===0)closePanel();else crumbLevel(l-1)}
   else if(a==='rowcrumb'){const l=+el.dataset.lv;if(l<PSTACK.length)crumbLevel(l)}
   else if(a==='crx'){CRX=true;renderCrumbs()}
   else if(a==='crumb')goPage(id);
   else if(a==='gorow')goRow(id);
+  else if(a==='gowrow'){navOpenRow(id);if(isMobile())$('app').dataset.sbm=''}
   else if(a==='unfavrow'){const f=findRowAny(id);if(f){f.r.fav=false;save();renderSidebar();if(panelId===id)renderPanel()}}
   else if(a==='toggle'){const p=pageById(id);if(p){p.open=!p.open;save();renderSidebar()}}
   else if(a==='add')addPage(id);
@@ -16803,7 +16813,7 @@ function renderWiki(){
   if(p.wiki.view!=='home'){if(db.views.some(x=>x.id===p.wiki.view))db.active=p.wiki.view;else p.wiki.view=db.active}
   body.dataset.last=db.active;
   body.innerHTML=`<div class="dbi" data-db="${esc(db.id)}"><div class="dbhead"><nav class="tabs" aria-hidden="true"></nav><div class="toolbar"></div></div><div class="fbarw"></div><div class="dbbody"></div></div>`;
-  wkPaint();mountDbs(body);
+  wkPaint();mountDbs(body);try{wkSyncAll()}catch(e){}
 }
 function wkGo(vid){
   const p=wkPage();if(!p)return;const db=ROOT.dbs[p.wiki.db];
@@ -16828,7 +16838,47 @@ function wkViews(anchor){
   if(db.wiki){const o=db.props.find(q=>q.type==='person'),nw=db.rows.filter(x=>!old.has(x)&&!(x.v[o&&o.id]||[]).length);
     if(o&&nw.length){nw.forEach(x=>{x.v[o.id]=[acctId()]});save();renderInstances(db.id)}}return r}}
 document.addEventListener('input',e=>{if(e.target.id!=='dbTitle')return;const p=wkPage();if(p){ROOT.dbs[p.wiki.db].name=e.target.value;save()}});
+document.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('.pglink[data-row]');if(g)navOpenRow(g.dataset.row)});
+const WKSIG={};let _wkT;
+/* Home della wiki: ogni pagina del database è un normale blocco «Pagina» (spostabile, eliminabile). Le nuove pagine si aggiungono in fondo una sola volta; se l'utente toglie un blocco non torna. */
+function wkRowLinked(L,id){return(L||[]).some(b=>b&&((b.type==='page'&&b.row===id)||wkRowLinked(b.kids,id)||(Array.isArray(b.cols)&&b.cols.some(c=>wkRowLinked(Array.isArray(c)?c:[],id)))))}
+function wkPruneRows(L){let ch=false;if(!Array.isArray(L))return ch;for(let i=L.length-1;i>=0;i--){const b=L[i];if(!b)continue;if(b.type==='page'&&b.row&&!findRowAny(b.row)){L.splice(i,1);ch=true;continue}if(wkPruneRows(b.kids))ch=true;if(Array.isArray(b.cols))b.cols.forEach(c=>{if(wkPruneRows(c))ch=true})}return ch}
+function wkSyncBlocks(){
+  if(isCollab())return false;
+  let ch=false,curCh=false;
+  ROOT.pages.forEach(p=>{if(!p.wiki)return;const db=ROOT.dbs[p.wiki.db];if(!db)return;
+    p.blocks=p.blocks||[];const seen=new Set(p.wiki.seen||[]);let c=false;
+    if(wkPruneRows(p.blocks))c=true;
+    wkRows(p).forEach(r=>{if(seen.has(r.id))return;seen.add(r.id);c=true;
+      if(!wkRowLinked(p.blocks,r.id)){const nb=newBlock('page');nb.row=r.id;const L=p.blocks,last=L[L.length-1];if(last&&last.type==='text'&&!last.text&&L.length>1)L.splice(L.length-1,0,nb);else L.push(nb)}});
+    if(c){p.wiki.seen=[...seen];ch=true;if(p.id===ROOT.cur)curCh=true}});
+  if(ch){save();
+    if(curCh){const ed=$('pageEditor');if(ed&&!isSpecial()&&!ed.contains(document.activeElement)){edList(ed);renderEditor(ed)}}}
+  return ch;
+}
+function wkLabels(){document.querySelectorAll('.pglink[data-row]').forEach(el=>{const f=findRowAny(el.dataset.row);if(!f)return;const h=wkRowIcon(f.r)+'<span>'+esc(wkRowTitle(f.db,f.r))+'</span>';if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h}})}
+function wkSyncAll(){
+  let ch=false;
+  try{wkSyncBlocks()}catch(e){console.error(e)}
+  ROOT.pages.forEach(p=>{if(!p.wiki)return;const db=ROOT.dbs[p.wiki.db];if(!db)return;
+    const sig=JSON.stringify(wkRows(p).map(r=>[r.id,wkRowTitle(db,r),r.icon,r.iconColor]));
+    if(WKSIG[p.id]!==sig){WKSIG[p.id]=sig;ch=true}});
+  if(!ch)return;
+  if(!sbEdit)renderSidebar();wkLabels();
+}
+{const _sv=save;save=function(){const r=_sv.apply(this,arguments);clearTimeout(_wkT);_wkT=setTimeout(()=>{try{wkSyncAll()}catch(e){}},200);return r}}
+/* riga della wiki aperta a pagina intera: evidenziata nella sidebar */
+function wkSelRows(){let sel='';try{sel=PMODE==='full'&&PD?panelId:''}catch(e){}
+  let hit=false;document.querySelectorAll('.sbi[data-wkrow]').forEach(el=>{const on=!!sel&&el.dataset.id===sel;if(on)hit=true;el.setAttribute('aria-selected',String(on))});
+  /* una sottopagina della wiki aperta: è lei la voce selezionata, non la pagina principale */
+  if(hit)document.querySelectorAll('.sbi:not([data-wkrow])[aria-selected="true"]').forEach(el=>el.setAttribute('aria-selected','false'));
+  else document.querySelectorAll('.sbi:not([data-wkrow])').forEach(el=>{if(el.dataset.id===ROOT.cur&&!el.closest('#sbfav'))el.setAttribute('aria-selected','true')})}
+{const _rs=renderSidebar;renderSidebar=function(){const r=_rs.apply(this,arguments);try{wkSelRows()}catch(e){}return r}}
+{const _ms=markSidebar;markSidebar=function(){const r=_ms.apply(this,arguments);try{wkSelRows()}catch(e){}return r}}
+{const _r=renderPanel;renderPanel=function(){const r=_r.apply(this,arguments);wkSelRows();return r}}
+{const _c=closePanel;closePanel=function(){const r=_c.apply(this,arguments);wkSelRows();return r}}
 renderWiki();
+setTimeout(()=>{try{wkSyncAll()}catch(e){}},0);
 </script>
 
 
