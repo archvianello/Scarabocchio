@@ -3064,7 +3064,7 @@ function rmPropFrom(db,pid){
 function relDbList(q,cur,here){
   const t=(q||'').trim().toLowerCase();
   return Object.values(ROOT.dbs).filter(d=>!d.src&&(!t||dbLabel(d).toLowerCase().includes(t))).map(d=>{
-    const pg=ROOT.pages.find(p=>JSON.stringify(p.blocks||[]).includes('"db":"'+d.id+'"'));
+    const pg=ROOT.pages.find(p=>JSON.stringify([p.blocks||[],p.wiki||0]).includes('"db":"'+d.id+'"'));
     return `<button type="button" class="it" data-p="rtpick" data-id="${esc(d.id)}"><span class="vi">${ico('database')}</span><span class="pn">${esc(dbLabel(d))}<small>${d.id===here?'Questo database':(pg?esc(pTitle(pg)):'Database')}</small></span>${d.id===cur?CKS:''}</button>`}).join('')||'<div class="empty" style="padding:8px">Nessun database trovato.</div>'}
 const isEmpty=v=>v==null||v===''||v===false||(Array.isArray(v)&&!v.length);
 
@@ -4877,7 +4877,7 @@ function renderToolbar(){if(!CTX)return;const _ap=document.getElementById('aupan
 function openDbPage(){
   const db=S;if(!db)return;
   let pg=db.pageId&&pageById(db.pageId);
-  if(pg&&!(pg.blocks||[]).some(b=>b.db===db.id))pg=null;
+  if(pg&&!(pg.wiki&&pg.wiki.db===db.id)&&!(pg.blocks||[]).some(b=>b.db===db.id))pg=null;
   if(pg&&pg.id===ROOT.cur){toast('Questa è già la pagina del database');return}
   if(!pg){
     const blk=newBlock('database');blk.db=db.id;
@@ -9374,7 +9374,7 @@ function dbLinkPop(anchor,ed,bid){
   let qs='';
   const list=()=>{const t=qs.trim().toLowerCase();
     return Object.values(ROOT.dbs).filter(d=>!d.src&&(!t||(d.name||'Database senza titolo').toLowerCase().includes(t))).map(d=>{
-      const pg=ROOT.pages.find(p=>JSON.stringify(p.blocks||[]).includes('"db":"'+d.id+'"'));
+      const pg=ROOT.pages.find(p=>JSON.stringify([p.blocks||[],p.wiki||0]).includes('"db":"'+d.id+'"'));
       return `<button type="button" class="it" data-p="dbl" data-n="${esc(d.id)}"><span class="mic">${ico('database')}</span><span class="pn">${esc(d.name||'Database senza titolo')}<small>${(d.rows||[]).length} elementi${pg?', '+esc(pTitle(pg)):''}</small></span></button>`}).join('')||'<div class="empty" style="padding:8px">Nessun database trovato.</div>'};
   const d=popup(anchor,{width:'290px',
     build:()=>`<h5 style="padding:6px 10px 2px;margin:0">Collega a una fonte dati</h5><input class="psearch" data-pi="q" placeholder="Cerca un database da collegare…" aria-label="Cerca un database da collegare"><div class="plist">${list()}</div>`,
@@ -10742,7 +10742,7 @@ function eachBlock(list,fn){(list||[]).forEach(b=>{if(!b)return;fn(b);eachBlock(
 const isDbBlk=b=>b&&(b.type==='database'||b.type==='dblink')&&!!b.db;
 function dbRefs(id){
   let n=0;const f=b=>{if(isDbBlk(b)&&b.db===id)n++};
-  ROOT.pages.forEach(p=>eachBlock(p.blocks,f));
+  ROOT.pages.forEach(p=>{eachBlock(p.blocks,f);if(p.wiki&&p.wiki.db===id)n++});
   Object.values(ROOT.dbs).forEach(d=>{if(!d||d.src)return;(d.rows||[]).concat(d.templates||[]).forEach(r=>eachBlock(r.blocks,f))});
   return n;
 }
@@ -11174,8 +11174,8 @@ function renderSidebar(){
 var PSTACK=[],CRX=false;
 function crumbOwner(db){
   const k='"db":"'+db.id+'"',cp=ROOT.cur&&pageById(ROOT.cur);
-  if(cp&&JSON.stringify(cp.blocks||[]).includes(k))return cp;
-  return ROOT.pages.find(x=>JSON.stringify(x.blocks||[]).includes(k))||null;
+  if(cp&&JSON.stringify([cp.blocks||[],cp.wiki||0]).includes(k))return cp;
+  return ROOT.pages.find(x=>JSON.stringify([x.blocks||[],x.wiki||0]).includes(k))||null;
 }
 function crumbDbName(d){return dbLabel(d.name?d:(d.src&&ROOT.dbs[d.src])||d)}
 function crumbLevel(i){const e=PSTACK[i];if(!e)return;PSTACK.length=i;panelId=null;PD=null;S=e.db;openPanel(e.id)}
@@ -12407,7 +12407,7 @@ function deletePage(id){
   const p=pageById(id);if(!p||(isCollab()&&p.tplFor))return;
   const gone=new Set([id,...descIds(id)]);
   const par=p.parent&&!gone.has(p.parent)?p.parent:null;
-  const gonePages=ROOT.pages.filter(x=>gone.has(x.id)),goneBlocks=gonePages.flatMap(x=>x.blocks||[]);
+  const gonePages=ROOT.pages.filter(x=>gone.has(x.id)),goneBlocks=gonePages.flatMap(x=>(x.blocks||[]).concat(x.wiki?[{type:'database',db:x.wiki.db}]:[]));
   const ent={id:'tr_'+uid(),kind:'page',title:p.title||'',icon:p.icon||'',iconColor:p.iconColor||'',at:Date.now(),by:acctId(),from:par&&pageById(par)?(pageById(par).title||'Senza titolo'):'',root:id,pages:structuredClone(gonePages),dbs:{}};
   ROOT.pages=ROOT.pages.filter(x=>!gone.has(x.id));
   trashCtx=ent;try{dropDbsOf(goneBlocks)}finally{trashCtx=null}
@@ -12425,6 +12425,7 @@ function cloneBlocks(bs){return bs.map(b=>{const n=Object.assign({},b,{id:uid()}
 function duplicatePage(id){
   const p=pageById(id);if(!p)return;
   const n={id:'pg_'+uid(),title:(p.title||'Senza titolo')+' (copia)',icon:p.icon,iconColor:p.iconColor||'',parent:p.parent,open:true,fav:false,blocks:cloneBlocks(p.blocks)};
+  if(p.wiki&&ROOT.dbs[p.wiki.db])n.wiki={db:cloneDb(ROOT.dbs[p.wiki.db]).id,view:p.wiki.view};
   ROOT.pages.splice(ROOT.pages.indexOf(p)+1,0,n);
   goPage(n.id);
 }
@@ -12433,6 +12434,7 @@ function pgUnlink(L,id){if(!Array.isArray(L))return;for(let i=L.length-1;i>=0;i-
 function pgLink(par,id){const pp=par&&pageById(par);if(!pp)return;pp.blocks=pp.blocks||[];if(pgLinked(pp.blocks,id))return;const nb=newBlock('page');nb.page=id;const L=pp.blocks,last=L[L.length-1];if(last&&last.type==='text'&&!last.text&&L.length>1)L.splice(L.length-1,0,nb);else L.push(nb)}
 function movePage(id,tid,zone,pub){
   const p=pageById(id);if(!p||isCollab())return;
+  if(zone==='in'&&id!==tid&&(pageById(tid)||{}).wiki){wkAdd(id,tid);return}
   const setPub=v=>{if(p.tplFor)return;if(v)p.pub=true;else delete p.pub};
   const oldPar=p.parent;
   const fin=()=>{if(oldPar!==p.parent){const o=oldPar&&pageById(oldPar);if(o)pgUnlink(o.blocks,id)}pgLink(p.parent,id);if(ROOT.cur===p.parent||ROOT.cur===oldPar)renderPage()};
@@ -12528,13 +12530,15 @@ function sbMenu(anchor,id){
   popup(anchor,{width:'240px',
     build:()=>{const r=(k,ic,l,c,x)=>`<button class="it mit${c?' '+c:''}" data-p="${k}"${x||''}><span class="mic">${ico(ic)}</span><span class="mtx">${l}</span></button>`;
       const nd=descIds(id).length;
-      return r('ren','pencil','Rinomina')+r('icon','smile','Cambia icona')+r('fav',p.fav?'sys-star-fill':'star-outline',p.fav?'Rimuovi dai preferiti':'Aggiungi ai preferiti')+r('sub','add','Nuova sottopagina')+r('dup','copy','Duplica')+'<div class="sep"></div>'+(isCollab()||p.tplFor||p.parent?'':r('sec',p.pub?'lock':'people',p.pub?'Sposta in Privato':'Sposta in Pubblico'))+r('up','arrow-up','Sposta su')+r('down','arrow-down','Sposta giù')+'<div class="sep"></div>'+r('del','delete',(armed?'Conferma eliminazione':'Elimina')+(nd?` (con ${nd} sottopagine)`:''),'danger',ROOT.pages.length<2?' disabled title="Serve almeno una pagina"':'')},
+      return r('ren','pencil','Rinomina')+r('icon','smile','Cambia icona')+r('fav',p.fav?'sys-star-fill':'star-outline',p.fav?'Rimuovi dai preferiti':'Aggiungi ai preferiti')+r('sub','add','Nuova sottopagina')+r('dup','copy','Duplica')+(isCollab()||p.tplFor?'':r('mv','arrow-right','Sposta in')+r('wiki','book',p.wiki?'Ritrasforma in pagina':'Trasforma in wiki'))+'<div class="sep"></div>'+(isCollab()||p.tplFor||p.parent?'':r('sec',p.pub?'lock':'people',p.pub?'Sposta in Privato':'Sposta in Pubblico'))+r('up','arrow-up','Sposta su')+r('down','arrow-down','Sposta giù')+'<div class="sep"></div>'+r('del','delete',(armed?'Conferma eliminazione':'Elimina')+(nd?` (con ${nd} sottopagine)`:''),'danger',ROOT.pages.length<2?' disabled title="Serve almeno una pagina"':'')},
     click:(a,el,d)=>{
       if(a==='ren'){closePop();sbEdit=id;renderSidebar()}
       else if(a==='icon'){closePop();setTimeout(()=>iconPop(anchor,id),0)}
       else if(a==='fav'){p.fav=!p.fav;save();closePop();renderSidebar()}
       else if(a==='sub'){closePop();addPage(id)}
       else if(a==='dup'){closePop();duplicatePage(id)}
+      else if(a==='wiki'){closePop();wkToggle(id)}
+      else if(a==='mv'){closePop();setTimeout(()=>wkMovePop(anchor,id),0)}
       else if(a==='sec'){movePage(id,null,'root',!p.pub);closePop()}
       else if(a==='up'){shiftPage(id,-1);closePop()}
       else if(a==='down'){shiftPage(id,1);closePop()}
@@ -12712,6 +12716,7 @@ function trashRestore(id){
       ps.forEach(p=>ROOT.pages.push(p));
       const miss=new Set();ps.forEach(p=>eachBlock(p.blocks,b=>{if(isDbBlk(b)&&!ROOT.dbs[b.db])miss.add(b.db)}));
       if(miss.size)stripDbBlocks(miss);
+      ps.forEach(p=>{if(p.wiki&&!ROOT.dbs[p.wiki.db])delete p.wiki});
     }else{
       (t.roots||[]).forEach(k=>{const d=ROOT.dbs[k];if(!d||d.src)return;
         if(dbRefs(k)===0)ROOT.pages.push({id:'pg_'+uid(),title:d.name||'',icon:'',parent:null,open:true,fav:false,by:acctId(),blocks:[{id:uid(),type:'database',db:k,text:'',checked:false},B('text','')]})});
@@ -15933,10 +15938,10 @@ function pageMenu(anchor){
   const soon=()=>toast('Funzione in arrivo');
   const it=(k,ic,l,o)=>{o=o||{};return`<button type="button" class="it mit" data-p="${k}"${o.dis?' disabled':''}><span class="mic">${ico(ic)}</span><span class="mtx">${l}</span>${o.sc?`<span class="msc">${o.sc}</span>`:''}${o.sw!==undefined?`<span class="sw2${o.sw?' on':''}"></span>`:''}${o.sub?`<span class="mar">${ico('chevron-right')}</span>`:''}${o.val?`<span class="msc">${o.val}</span>`:''}</button>`};
   const main=()=>[
-    [['link','link','Copia link',{sc:'Ctrl+L'}],['copy','paste','Copia contenuto pagina',{dis:home}],['dup','copy','Duplica',{sc:'Ctrl+D',dis:home}],['move','arrow-right','Sposta in',{sc:'Ctrl+Shift+P',dis:home}],['hist','history','Cronologia versioni'],['upd','chart','Aggiornamenti e analisi'],['fw','expand','Larghezza piena',{sw:!(p&&p.nw),dis:home}],['pbg','grid','Sfondo',{val:PGBG_L[(p&&p.bg)||'']+' ▾',dis:home}]],
+    [['link','link','Copia link',{sc:'Ctrl+L'}],['copy','paste','Copia contenuto pagina',{dis:home}],['dup','copy','Duplica',{sc:'Ctrl+D',dis:home}],['move','arrow-right','Sposta in',{sc:'Ctrl+Shift+P',dis:home}],['wiki','book',p&&p.wiki?'Ritrasforma in pagina':'Trasforma in wiki',{dis:!p||!!p.tplFor||isCollab()}],['hist','history','Cronologia versioni'],['upd','chart','Aggiornamenti e analisi'],['fw','expand','Larghezza piena',{sw:!(p&&p.nw),dis:home}],['pbg','grid','Sfondo',{val:PGBG_L[(p&&p.bg)||'']+' ▾',dis:home}]],
     [['lock','lock','Blocca pagina',{sw:!!(p&&p.locked),dis:home}],['trash','delete','Elimina',{dis:home}]],
     [['more','more','Altro',{sub:1}]]];
-  const more=()=>[[['back','arrow-left-basic','Indietro'],['tr','translate','Traduci',{sub:1}],['undo','undo','Annulla',{sc:'Ctrl+Z'}],['imp','download','Importa'],['exp','upload','Esporta'],['pdf','document','Esporta PDF'],['wiki','book','Trasforma in wiki'],['conn','network','Connessioni',{sub:1,val:'Nessuna'}]]];
+  const more=()=>[[['back','arrow-left-basic','Indietro'],['tr','translate','Traduci',{sub:1}],['undo','undo','Annulla',{sc:'Ctrl+Z'}],['imp','download','Importa'],['exp','upload','Esporta'],['pdf','document','Esporta PDF'],['conn','network','Connessioni',{sub:1,val:'Nessuna'}]]];
   const build=()=>{
     const all=(sub?more():main()),t=q.trim().toLowerCase();
     let h=all.map(g=>g.filter(x=>!t||x[2].toLowerCase().includes(t)).map(x=>it(x[0],x[1],x[2],x[3])).join('')).filter(Boolean).join('<div class="sep"></div>');
@@ -15958,6 +15963,8 @@ function pageMenu(anchor){
       if(a==='trash'){closePop();deletePage(p.id);return}
       if(a==='undo'){closePop();try{document.execCommand('undo')}catch(x){}return}
       if(a==='pdf'){closePop();exportPdf(false);return}
+      if(a==='wiki'){closePop();wkToggle(p.id);return}
+      if(a==='move'){closePop();setTimeout(()=>wkMovePop(anchor,p.id),0);return}
       closePop();soon();
     }});
   if(d)d.querySelector('.msearch').focus();
@@ -16003,7 +16010,7 @@ function rowMenu(anchor){
     [['link','link','Copia link',{sc:'Ctrl+L'}],['copy','paste','Copia contenuto pagina'],['dup','copy','Duplica',{sc:'Ctrl+D'}],['move','arrow-right','Sposta in',{sc:'Ctrl+Shift+P'}],['hist','history','Cronologia versioni'],['upd','chart','Aggiornamenti e analisi'],['fw','expand','Larghezza piena',{sw:!lyNarrow(db,r)}],['lay','dashboard','Personalizza layout',{dis:isCollab()}]],
     [['lock','lock','Blocca pagina',{sw:!!(r.locked||r.lkBody)}],['trash','delete','Elimina']],
     [['more','more','Altro',{sub:1}]]];
-  const more=()=>[[['back','arrow-left-basic','Indietro'],['tr','translate','Traduci',{sub:1}],['undo','undo','Annulla',{sc:'Ctrl+Z'}],['imp','download','Importa'],['exp','upload','Esporta'],['pdf','document','Esporta PDF'],['wiki','book','Trasforma in wiki'],['conn','network','Connessioni',{sub:1,val:'Nessuna'}]]];
+  const more=()=>[[['back','arrow-left-basic','Indietro'],['tr','translate','Traduci',{sub:1}],['undo','undo','Annulla',{sc:'Ctrl+Z'}],['imp','download','Importa'],['exp','upload','Esporta'],['pdf','document','Esporta PDF'],['conn','network','Connessioni',{sub:1,val:'Nessuna'}]]];
   const build=()=>{
     const all=(sub?more():main()),t=q.trim().toLowerCase();
     let h=all.map(g=>g.filter(x=>!t||x[2].toLowerCase().includes(t)).map(x=>it(x[0],x[1],x[2],x[3])).join('')).filter(Boolean).join('<div class="sep"></div>');
@@ -16030,7 +16037,7 @@ function rowMenu(anchor){
 }
 function goRow(rid,stay){
   const f=findRowAny(rid);if(!f)return;
-  const pg=stay?null:ROOT.pages.find(p=>JSON.stringify(p.blocks||[]).includes('"db":"'+f.db.id+'"'));
+  const pg=stay?null:ROOT.pages.find(p=>JSON.stringify([p.blocks||[],p.wiki||0]).includes('"db":"'+f.db.id+'"'));
   if(pg&&ROOT.cur!==pg.id)goPage(pg.id);
   setTimeout(()=>{S=f.db;openPanel(rid)},40);
 }
@@ -16065,7 +16072,7 @@ setTimeout(()=>{if(ROOT.cur&&!PGNAV.st.length){PGNAV.st=[ROOT.cur];PGNAV.i=0}upd
 function navOk(k){return typeof k==='string'&&k.startsWith('mail:')?mailPg().enabled&&mailPg().mails.some(x=>x.id===k.slice(5)):k==='mail'?mailPg().enabled:k==='cal'?calPg().enabled:k==='graph'?graphPg().enabled:k==='home'||(typeof k==='string'&&k.startsWith('row:')?!!findRowAny(k.slice(4)):!!pageById(k))}
 function navOpenRow(rid){
   const f=findRowAny(rid);if(!f)return;
-  const pg=ROOT.pages.find(p=>JSON.stringify(p.blocks||[]).includes('"db":"'+f.db.id+'"'));
+  const pg=ROOT.pages.find(p=>JSON.stringify([p.blocks||[],p.wiki||0]).includes('"db":"'+f.db.id+'"'));
   if(pg&&ROOT.cur!==pg.id)goPage(pg.id);
   setTimeout(()=>{S=f.db;openPanel(rid);if(PMODE!=='full')pmodeSet('full',true)},40);
 }
@@ -16434,7 +16441,7 @@ const gsGroup=ts=>{if(!ts)return'Meno recenti';const sod=new Date().setHours(0,0
   if(ts>=sod)return'Oggi';if(ts>=sod-864e5)return'Ieri';if(ts>=sod-7*864e5)return'Ultima settimana';if(ts>=sod-30*864e5)return'Ultimo mese';return'Meno recenti'};
 function gsBuild(){
   const dbIds=Object.keys(ROOT.dbs||{}).filter(k=>!(ROOT.dbs[k]||{}).src),hosts={};
-  ROOT.pages.forEach(p=>{const j=JSON.stringify(p.blocks||[]);dbIds.forEach(id=>{if(!hosts[id]&&j.includes('"db":"'+id+'"'))hosts[id]=p})});
+  ROOT.pages.forEach(p=>{const j=JSON.stringify([p.blocks||[],p.wiki||0]);dbIds.forEach(id=>{if(!hosts[id]&&j.includes('"db":"'+id+'"'))hosts[id]=p})});
   const chain=p=>{const a=[];let x=p,n=0;while(x&&n++<60){a.unshift(x);x=x.parent?pageById(x.parent):null}return a};
   const pathStr=t=>t.length>3?[t[0],'…',t[t.length-1]].join(' / '):t.join(' / ');
   const out=[];
@@ -16591,6 +16598,113 @@ document.addEventListener('keydown',e=>{
 /* il campo Cerca della sidebar apre il pannello */
 document.addEventListener('mousedown',e=>{const w=e.target.closest&&e.target.closest('.sbsw');if(!w)return;e.preventDefault();e.stopPropagation();gsOpen()},true);
 document.addEventListener('focusin',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('sbsearch')&&!GS.open&&Date.now()-GS.last>400){t.blur();gsOpen()}});
+
+/* ---------- wiki: una pagina normale diventa Home + database di pagine ---------- */
+function wkMake(p){
+  const id='db_'+uid(),T='p_'+uid(),O='p_'+uid(),V='p_'+uid(),G='p_'+uid(),E='p_'+uid(),v1=uid(),v2=uid();
+  const view=(vid,name,filters)=>({id:vid,name,type:'table',filters,sorts:[],group:'',hidden:[]});
+  return ROOT.dbs[id]={id,name:p.title||'',wiki:true,active:v1,rows:[],
+    props:[{id:T,name:'Pagina',type:'title'},{id:O,name:'Proprietario',type:'person'},{id:V,name:'Verifica',type:'select',options:[{name:'Verificata',color:'blue'},{name:'Da verificare',color:'yellow'}]},{id:G,name:'Tag',type:'multi',options:[]},{id:E,name:'Ultima modifica',type:'etime'}],
+    views:[view(v1,'Tutte le pagine',[]),view(v2,'Le mie pagine',[{prop:O,op:'is',value:[acctId()]}])]};
+}
+function wkRow(db,c){
+  const v={};db.props.forEach(q=>{v[q.id]=q.type==='person'||q.type==='multi'?[]:null});
+  v[db.props[0].id]=c.title||'';const o=db.props.find(q=>q.type==='person');if(o)v[o.id]=[acctId()];
+  const r={id:uid(),body:'',v,blocks:c.blocks,icon:c.icon||'',iconColor:c.iconColor||'',fav:!!c.fav,ct:c.ed||Date.now(),ed:c.ed||Date.now(),by:c.by||acctId()};
+  autoSync(db,r);return r;
+}
+const wkCan=c=>!!c&&!c.wiki&&!c.tplFor&&!kids(c.id).length;
+function wkTake(db,c){
+  db.rows.push(wkRow(db,c));ROOT.pages=ROOT.pages.filter(x=>x!==c);
+  ROOT.pages.forEach(x=>{pgUnlink(x.blocks,c.id);if(!x.blocks.length)x.blocks.push(newBlock())});
+}
+function wkUndoable(dbId,msg){
+  const pages=structuredClone(ROOT.pages),dbs=structuredClone(ROOT.dbs),cur=ROOT.cur;
+  return ()=>toast(msg,{label:'Annulla',fn:()=>{closePanel();ROOT.pages=pages;ROOT.dbs=dbs;ROOT.cur=cur;S=ROOT.dbs[Object.keys(ROOT.dbs)[0]];CTX=null;save();renderPage()}});
+}
+function wkToggle(id){
+  const p=pageById(id);if(!p||p.tplFor||isCollab())return;
+  closePanel();
+  if(p.wiki){
+    const db=ROOT.dbs[p.wiki.db],done=wkUndoable(p.wiki.db,'«'+pTitle(p)+'» è di nuovo una pagina');
+    delete p.wiki;
+    if(db){
+      db.rows.forEach(r=>{const c={id:'pg_'+uid(),title:String(r.v[db.props[0].id]||''),icon:r.icon||'',iconColor:r.iconColor||'',parent:p.id,open:true,fav:!!r.fav,by:r.by,ed:r.ed,blocks:r.blocks&&r.blocks.length?r.blocks:[newBlock()]};ROOT.pages.push(c);pgLink(p.id,c.id);relPurge(db.id,r.id)});
+      const links=new Set(Object.keys(ROOT.dbs).filter(k=>ROOT.dbs[k].src===db.id));
+      if(links.size){stripDbBlocks(links);links.forEach(k=>delete ROOT.dbs[k])}
+      delete ROOT.dbs[db.id];S=ROOT.dbs[Object.keys(ROOT.dbs)[0]]||S;CTX=null;
+    }
+    save();renderPage();done();return;
+  }
+  const done=wkUndoable(null,'«'+pTitle(p)+'» trasformata in wiki');
+  const db=wkMake(p);db.pageId=p.id;
+  const ch=kids(p.id),skipped=ch.filter(c=>!wkCan(c)).length;
+  ch.filter(wkCan).forEach(c=>wkTake(db,c));
+  p.wiki={db:db.id,view:'home'};p.open=true;
+  save();goPage(p.id);done();
+  if(skipped)setTimeout(()=>toast(skipped===1?'Una sottopagina con altre pagine dentro resta nella sidebar':skipped+' sottopagine con altre pagine dentro restano nella sidebar'),6100);
+}
+function wkAdd(id,wid){
+  const c=pageById(id),w=pageById(wid);if(!c||!w||!w.wiki||c===w)return;
+  const db=ROOT.dbs[w.wiki.db];if(!db)return;
+  if(!wkCan(c)){toast(c.wiki?'Una wiki non può entrare in un’altra wiki':c.tplFor?'Questa pagina è un template':'Sposta prima le sue sottopagine');return}
+  const done=wkUndoable(db.id,'«'+pTitle(c)+'» spostata in «'+pTitle(w)+'»');
+  const wasCur=ROOT.cur===c.id;wkTake(db,c);save();
+  if(wasCur){w.wiki.view=db.active;goPage(w.id)}else renderPage();
+  done();
+}
+function wkMovePop(anchor,id){
+  if(isCollab()){toast('Funzione non disponibile per i collaboratori');return}
+  popup(anchor,{width:'260px',build:()=>{
+    const no=new Set([id,...descIds(id)]),L=ROOT.pages.filter(x=>!no.has(x.id)&&!x.tplFor&&x.id!==(pageById(id)||{}).parent).sort((a,b)=>!!b.wiki-!!a.wiki);
+    return '<h5>Sposta in</h5>'+(L.map(x=>`<button type="button" class="it mit" data-p="${x.id}"><span class="mic">${ico(x.wiki?'book':'document')}</span><span class="mtx">${esc(pTitle(x))}</span>${x.wiki?'<span class="msc">wiki</span>':''}</button>`).join('')||'<div class="empty" style="padding:8px">Nessuna pagina disponibile.</div>')},
+    click:wid=>{closePop();movePage(id,wid,'in')}});
+}
+const wkPage=()=>{const p=isSpecial()?null:curPage();return p&&p.wiki&&ROOT.dbs[p.wiki.db]?p:null};
+function wkPaint(){
+  const p=wkPage(),bar=$('wkbar');if(!p||!bar)return;
+  const db=ROOT.dbs[p.wiki.db],v=db.views.find(x=>x.id===p.wiki.view),home=!v;
+  bar.querySelector('button').innerHTML=(home?ico('document'):icoC(viewIcon(v),v.iconColor))+`<span>${esc(home?'Home':v.name)}</span>`+ico('chevron-down');
+  $('dbview').classList.toggle('wk-home',home);$('dbview').classList.toggle('wk-db',!home);
+}
+function renderWiki(){
+  const dv=$('dbview'),p=wkPage();let bar=$('wkbar'),body=$('wkbody');
+  dv.classList.remove('wk-home','wk-db');
+  if(!p){if(bar)bar.remove();if(body)body.remove();return}
+  const db=ROOT.dbs[p.wiki.db];db.name=p.title||'';
+  if(!bar){
+    const t=dv.querySelector('.ptitle');
+    t.insertAdjacentHTML('afterend','<div id="wkbar"><button type="button" aria-haspopup="true"></button></div><div id="wkbody"></div>');
+    bar=$('wkbar');body=$('wkbody');bar.firstChild.addEventListener('click',e=>{e.stopPropagation();wkViews(bar.firstChild)});
+  }
+  if(p.wiki.view!=='home'){if(db.views.some(x=>x.id===p.wiki.view))db.active=p.wiki.view;else p.wiki.view=db.active}
+  body.dataset.last=db.active;
+  body.innerHTML=`<div class="dbi" data-db="${esc(db.id)}"><div class="dbhead"><nav class="tabs" aria-hidden="true"></nav><div class="toolbar"></div></div><div class="fbarw"></div><div class="dbbody"></div></div>`;
+  wkPaint();mountDbs(body);
+}
+function wkGo(vid){
+  const p=wkPage();if(!p)return;const db=ROOT.dbs[p.wiki.db];
+  p.wiki.view=vid;if(vid!=='home')db.active=vid;save();closePanel();renderPage(true);
+}
+function wkViews(anchor){
+  const p=wkPage();if(!p)return;const db=ROOT.dbs[p.wiki.db];
+  const row=(id,ic,name,more)=>`<div class="wkrow"><button type="button" class="it mit" data-p="go" data-id="${id}"><span class="mic">${ic}</span><span class="mtx">${esc(name)}</span>${p.wiki.view===id?`<span class="msc">${ico('checkmark')}</span>`:''}</button>${more?`<button type="button" class="wkmore" data-p="more" data-id="${id}" aria-label="Opzioni vista">${ico('more')}</button>`:'<i class="wkmore"></i>'}</div>`;
+  popup(anchor,{width:'250px',
+    build:()=>row('home',ico('document'),'Home')+db.views.map(v=>row(v.id,icoC(viewIcon(v),v.iconColor),v.name,true)).join('')+`<div class="sep"></div><button type="button" class="it mit" data-p="new"><span class="mic">${ico('add')}</span><span class="mtx">Nuova vista</span></button>`,
+    click:(a,el)=>{const vid=el.dataset.id;closePop();
+      if(a==='go'){wkGo(vid);return}
+      if(a==='more')wkGo(vid);
+      setTimeout(()=>{S=db;CTX=document.querySelector('#wkbody .dbi');if(a==='more')viewMenu(anchor);else addViewPop(anchor)},0)}});
+}
+{const _rp=renderPage;renderPage=function(){const r=_rp.apply(this,arguments);renderWiki();return r}}
+/* se la vista attiva cambia (es. nuova vista), la wiki la segue */
+{const _rt=renderTabs;renderTabs=function(){const r=_rt.apply(this,arguments);const b=CTX&&CTX.parentElement,p=wkPage();
+  if(b&&b.id==='wkbody'&&p&&S.id===p.wiki.db){if(b.dataset.last!==S.active){b.dataset.last=S.active;p.wiki.view=S.active;save()}wkPaint()}return r}}
+{const _ar=addRow;addRow=function(){const db=S,old=new Set(db.rows);const r=_ar.apply(this,arguments);
+  if(db.wiki){const o=db.props.find(q=>q.type==='person'),nw=db.rows.filter(x=>!old.has(x)&&!(x.v[o&&o.id]||[]).length);
+    if(o&&nw.length){nw.forEach(x=>{x.v[o.id]=[acctId()]});save();renderInstances(db.id)}}return r}}
+document.addEventListener('input',e=>{if(e.target.id!=='dbTitle')return;const p=wkPage();if(p){ROOT.dbs[p.wiki.db].name=e.target.value;save()}});
+renderWiki();
 </script>
 
 
@@ -17107,6 +17221,20 @@ span.pbtn{cursor:default}
 .pvb.on{background:var(--accent);color:var(--accent-fg)}
 </style>
 
+<style id="wiki-css">
+#wkbar{display:flex;align-items:center;height:36px;margin:2px 0 8px}
+#wkbar>button{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:18px;background:var(--hover);color:inherit;font:inherit;font-weight:500;padding:6px 13px;cursor:pointer;position:relative;z-index:2}
+#wkbar .ic{width:15px;height:15px}
+#dbview.wk-home #wkbody{display:none}
+#dbview.wk-db #pageEditor,#dbview.wk-db .edtail{display:none}
+#dbview.wk-db #wkbody{margin-top:-44px}
+#wkbody .tabs{visibility:hidden;overflow:hidden}
+#wkbody [data-act="topen"]{display:none}
+.wkrow{display:flex;align-items:center}
+.wkrow>.it{flex:1;min-width:0}
+.wkmore{flex:none;width:28px;height:28px;border:0;background:none;color:inherit;border-radius:6px;cursor:pointer}
+button.wkmore:hover{background:var(--hover)}
+</style>
 <style id="ds-uniform">
 /* =====================================================================
    DESIGN SYSTEM · uniformità grafica  (vedi GUIDA-STILE.md)
