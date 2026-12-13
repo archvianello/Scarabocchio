@@ -1448,6 +1448,11 @@ body:has(#auted) #fmov{z-index:100}
 body:has(#auted).fmopen .pop{z-index:130}
 .tin.auopt{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;color:var(--fg);text-align:left}
 .autx .chip{vertical-align:middle}
+/* ---------- messaggio delle notifiche ---------- */
+.inbp .inbc{text-align:left}
+.inbp .inbc .ib{align-items:stretch}
+.inbp .inbc .l1,.inbp .inbc .l2{justify-content:flex-start}
+.inbc .imsg{color:var(--fg);font-size:13px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--hover);border-radius:var(--radius);padding:7px 9px}
 /* ---------- inbox + ingranaggio ---------- */
 .ibx{position:relative}
 .ibd{position:absolute;top:0;right:-2px;min-width:15px;height:15px;padding:0 4px;border-radius:8px;box-sizing:border-box;background:#e5544b;color:#fff;font-size:10px;font-weight:600;line-height:15px;text-align:center;pointer-events:none}
@@ -11769,7 +11774,7 @@ function INB(){
 const inbToday=()=>{const t=new Date();return Math.round(Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())/864e5)};
 /* Notifiche: solo i promemoria delle date il cui orario è già scattato (nessuna scadenza imminente) */
 function inboxItems(){
-  const m=(INB().msgs||[]).filter(x=>(x.to||MAINID)===acctId()).map(x=>({db:x.db,row:x.row,key:'msg:'+x.id,type:'msg',f:x.f,dnv:Math.round(x.f/864e5),diff:0,title:x.title,text:x.text,src:x.src,page:x.page,icon:''}));
+  const m=(INB().msgs||[]).filter(x=>(x.to||MAINID)===acctId()).map(x=>({db:x.db,row:x.row,key:'msg:'+x.id,type:'msg',f:x.f,dnv:(d=>Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5))(new Date(x.f)),diff:0,title:x.title,text:x.text,src:x.src,page:x.page,icon:''}));
   return remItems().concat(m);
 }
 function inboxList(){
@@ -11828,7 +11833,7 @@ function renderInboxList(){
     if(x.type==='msg')return `<div class="inbc${rd?' rd':''}" role="button" tabindex="0" data-ib="open" data-k="${esc(x.key)}">
       <span class="ia">${ico('bell')}</span>
       <div class="ib"><div class="l1"><span class="tt"><b>${esc(x.title)}</b></span><span class="ts">${esc(inbShort(x))}</span><button type="button" class="ud" data-ib="tgl" data-k="${esc(x.key)}" aria-label="${rd?'Segna come non letto':'Segna come letto'}" title="${rd?'Segna come non letto':'Segna come letto'}"></button></div>
-      ${x.text?`<div class="l2"><span>${esc(x.text)}</span></div>`:''}<div class="l2"><span class="src">${esc(x.src)}</span></div></div>
+      ${x.text?`<div class="imsg">${esc(x.text)}</div>`:''}<div class="l2"><span class="src">${esc(x.src)}</span></div></div>
       <button type="button" class="ar" data-ib="arch" data-k="${esc(x.key)}" aria-label="${ar?'Ripristina':'Archivia'}" title="${ar?'Ripristina':'Archivia'}">${ico(ar?'undo':'archive')}</button></div>`;
     return `<div class="inbc${rd?' rd':''}" role="button" tabindex="0" data-ib="open" data-k="${esc(x.key)}">
       <span class="ia">${ico('alarm')}</span>
