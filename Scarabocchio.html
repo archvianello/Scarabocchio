@@ -3289,7 +3289,7 @@ function fixGraphPg(o){
   return g;
 }
 /* database collegato: ha viste proprie (indipendenti dall'originale) ma legge e scrive gli stessi dati */
-const LINK_OWN=['id','name','src','views','active','titleLevel','pageId'];
+const LINK_OWN=['id','name','src','views','active','titleLevel','pageId','rowAcc'];
 /* origine effettiva: una vista può avere una propria origine (v.src) diversa da quella del database collegato; vale solo per quella vista */
 function linkSrc(o,dbs){
   try{
@@ -3429,7 +3429,10 @@ function privPreUi(){
     el.addEventListener('change',e=>{const q=e.target.closest('select');if(q){PRIV_PRE=+q.value;privPreUi();renderPage()}});
     el.addEventListener('click',e=>{if(e.target.closest('[data-pre="off"]')){PRIV_PRE=0;privPreUi();renderPage()}})}
   el.innerHTML=`<span>${ico('view-off')} Anteprima dati riservati</span><select aria-label="Livello in anteprima">${[1,2,3,4,5].map(n=>`<option value="${n}"${PRIV_PRE===n?' selected':''}>Livello ${n}</option>`).join('')}<option value="6"${PRIV_PRE===6?' selected':''}>Senza livello</option></select><button type="button" data-pre="off">Esci</button>`}
-const acctRowOk=(db,r)=>{if(!isCollab())return true;const a=acctId(),ps=(db.props||[]).filter(p=>p.type==='person');if(!ps.length)return true;return ps.some(p=>Array.isArray(r.v[p.id])&&r.v[p.id].includes(a))};
+/* accesso alle righe: 'mine' (predefinito) = il collaboratore vede solo le righe in cui è assegnato (proprietà Persona); 'all' = vede tutte le righe.
+   Una vista collegata usa la propria scelta; se non ne ha una, eredita quella del database originale. */
+const rowAccOf=db=>{if(!db)return 'mine';const raw=db.__raw||db;if(raw.rowAcc==='all'||raw.rowAcc==='mine')return raw.rowAcc;const s=raw.src&&ROOT.dbs[raw.src];return s&&s.rowAcc==='all'?'all':'mine'};
+const acctRowOk=(db,r)=>{if(!isCollab())return true;if(rowAccOf(db)==='all')return true;const a=acctId(),ps=(db.props||[]).filter(p=>p.type==='person');if(!ps.length)return true;return ps.some(p=>Array.isArray(r.v[p.id])&&r.v[p.id].includes(a))};
 const personName=p=>p?([p.first,p.last].map(s=>(s||'').trim()).filter(Boolean).join(' ')||'Senza nome'):'';
 const personAv=(p,px)=>p.main?avatarHTML(px,px<30?.5:.4):`<span class="av" style="width:${px}px;height:${px}px;font-size:${Math.round(px*.56)}px;--c:var(--h-${ICOL_SLOTS.includes(p.bg)?p.bg:'blue'})">${icoC(ICONS[p.icon]?p.icon:'user',p.iconColor)}</span>`;
 const personVals=v=>(Array.isArray(v)?v:[]).map(personById).filter(Boolean);
@@ -5225,6 +5228,7 @@ function settingsPop(anchor){
       ${it(TIC.list,'Modifica proprietà')}
       ${it(TIC.auto,'Automazioni','','vauto')}
       ${it(TIC.turn,'Trasforma in')}
+      ${(!isCollab()&&S.props.some(p=>p.type==='person'))?it(TIC.lock,'Righe visibili ai collaboratori',rowAccOf(S)==='all'?'Tutte':'Solo assegnate','vrowacc'):''}
       ${it(TIC.more,'Altre impostazioni')}
       <div class="sep"></div>
       ${it(TIC.db,'Gestisci origini dati')}
@@ -5245,6 +5249,7 @@ function settingsPop(anchor){
       if(a==='vgroup'){closePop();groupPop(btn);return}
       if(a==='vauto'){closePop();auPanel();return}
       if(a==='vcond'){closePop();condPop(btn);return}
+      if(a==='vrowacc'){if(isCollab())return;S.rowAcc=rowAccOf(S)==='all'?'mine':'all';save();dd.refresh();render();toast(S.rowAcc==='all'?'I collaboratori vedono tutte le righe':'I collaboratori vedono solo le righe a loro assegnate');return}
       toast('Funzione in arrivo');
     }});
 }
