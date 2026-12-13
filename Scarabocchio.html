@@ -1115,6 +1115,7 @@ button.fjl.fsel{padding-left:8px;color:var(--fg)}
 .fcells .fsel[data-p="fp"]{flex:0 0 140px}
 .fcells .fsel[data-p="fo"]{flex:0 0 120px}
 .fcells .fv{flex:1 1 120px;min-width:90px}
+.fdg{display:flex;gap:6px;flex:1 1 230px;min-width:0}.fdg .fv{flex:1 1 100px;min-width:0}.fcells .fsel.fod[data-p="fo"]{flex:0 0 185px}
 input.fv{min-height:28px;box-sizing:border-box;font-size:13px}
 input.fv:disabled{background:var(--hover);opacity:.7}
 .fgrp{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:6px;background:var(--hover);border:1px solid var(--line);border-radius:var(--radius)}
@@ -3271,12 +3272,37 @@ function fixGraphPg(o){
 }
 /* database collegato: ha viste proprie (indipendenti dall'originale) ma legge e scrive gli stessi dati */
 const LINK_OWN=['id','name','src','views','active','titleLevel','pageId'];
+/* origine effettiva: una vista può avere una propria origine (v.src) diversa da quella del database collegato; vale solo per quella vista */
+function linkSrc(o,dbs){
+  try{
+    const vs=o.views||[];
+    if(vs.some(x=>x&&x.src)){
+      const cv=CTX&&CTX.isConnected&&CTX.dataset.db===o.id&&CTX.dataset.view;
+      const v=vs.find(x=>x.id===cv)||vs.find(x=>x.id===o.active)||vs[0];
+      if(v&&v.src&&v.src!==o.id){const t=dbs[v.src];if(t&&!t.src)return v.src}
+    }
+  }catch(e){}
+  return o.src;
+}
 function mkLink(t,dbs){
   return new Proxy(t,{
-    get(o,k){if(typeof k==='symbol'||LINK_OWN.includes(k))return o[k];const s=dbs[o.src];return s?s[k]:undefined},
-    set(o,k,v){if(LINK_OWN.includes(k)){o[k]=v;return true}const s=dbs[o.src];if(s)s[k]=v;return true},
-    has(o,k){const s=dbs[o.src];return LINK_OWN.includes(k)||!!(s&&k in s)}
+    get(o,k){if(k==='toJSON')return()=>o;if(k==='__raw')return o;if(typeof k==='symbol'||(LINK_OWN.includes(k)&&k!=='src'))return o[k];if(k==='src')return linkSrc(o,dbs);const s=dbs[linkSrc(o,dbs)];return s?s[k]:undefined},
+    set(o,k,v){if(LINK_OWN.includes(k)){o[k]=v;return true}const s=dbs[linkSrc(o,dbs)];if(s)s[k]=v;return true},
+    has(o,k){const s=dbs[linkSrc(o,dbs)];return LINK_OWN.includes(k)||!!(s&&k in s)}
   });
+}
+/* cambia l'origine dati della sola vista v (database collegati): azzera le impostazioni che dipendono dalle proprietà */
+function setViewSource(v,srcId){
+  const keep=['id','name','type','icon','iconColor','showIcon','showName'];
+  const nv={filters:[],sorts:[],group:'',hidden:[]};
+  keep.forEach(k=>{if(v[k]!==undefined)nv[k]=v[k]});
+  Object.keys(v).forEach(k=>delete v[k]);
+  Object.assign(v,nv);
+  const def=(S.__raw||S).src;
+  if(srcId&&srcId!==def)v.src=srcId;
+  const ps=((ROOT.dbs[srcId||def]||{}).props)||[];
+  if(v.type==='board'){const g=ps.find(p=>p.type==='status')||ps.find(p=>p.type==='select');if(g)v.group=g.id}
+  if(v.type==='chart')chartCfg(v);
 }
 function linkView(){const id=uid();return {id,name:'Tabella',type:'table',filters:[],sorts:[],group:'',hidden:[]}}
 function newLink(srcId){
@@ -3290,6 +3316,7 @@ function fixLinks(o){
     const d=o.dbs[k];if(!d||!d.src)return;
     const s=o.dbs[d.src];
     if(!s||s.src||d.src===k){delete o.dbs[k];return}
+    (d.views||[]).forEach(v=>{if(v&&v.src&&(!o.dbs[v.src]||o.dbs[v.src].src||v.src===k||v.src===d.src))delete v.src});
     if(!Array.isArray(d.views)||!d.views.length){const v=linkView();d.views=[v];d.active=v.id}
     if(!d.views.some(v=>v.id===d.active))d.active=d.views[0].id;
     o.dbs[k]=mkLink(d,o.dbs);
@@ -3633,6 +3660,7 @@ const fPass=(r,a,join)=>{const l=(a||[]).filter(x=>!fIsG(x)||fCount(x.items));if
 function passes(r,f){
   const p=prop(f.prop);if(!p)return true;let v=r.v[p.id];const x=f.value;if(isTimeT(p.type)&&typeof v==='string')v=v.slice(0,10);if(p.type==='relation')v=relTitles(p,v);
   const has=n=>Array.isArray(v)?v.includes(n):v===n;
+  if(DF_VALOPS.includes(f.op)&&isDateT(ET(p)))return dfPass(f,typeof v==='string'?v.slice(0,10):v);
   switch(f.op){
     case 'contains':return String(v??'').toLowerCase().includes(String(x??'').toLowerCase());
     case 'ncontains':return !String(v??'').toLowerCase().includes(String(x??'').toLowerCase());
@@ -3857,6 +3885,32 @@ function dtDescribe(c){
   if(c.op==='between')return op+' '+dtRefLabel(c.ref,c.date)+' e '+dtRefLabel(c.ref2,c.date2);
   if(c.op==='relative')return op+': '+((DT_DIRS.find(x=>x[0]===c.dir)||['','Corrente'])[1]).toLowerCase()+' '+((DT_UNITS.find(x=>x[0]===c.unit)||['','settimana'])[1]);
   return op;
+}
+/* filtri sulle proprietà data: stesse voci di Notion (è, prima di, dopo, il giorno o prima di/dopo di, compresa tra, relativa a oggi, vuota, non vuota).
+   Regola salvata: {prop, op, ref, date, ref2, date2, dir, unit}; le vecchie regole {op:'on'|'before'|'after', value:'AAAA-MM-GG'} continuano a funzionare. */
+OPS.date=DT_OPS.map(o=>o[0]==='notempty'?['nempty',o[1]]:o);
+const DF_VALOPS=['is','on','before','after','onorbefore','onorafter','between','relative'];
+function dfCond(f){
+  const legacy=f.ref==null&&f.date===undefined;
+  return {op:f.op==='on'?'is':f.op,ref:f.ref||'custom',date:legacy?f.value:f.date,ref2:f.ref2||'custom',date2:f.date2,dir:f.dir||'this',unit:f.unit||'week'};
+}
+function dfPass(f,val){
+  const c=dfCond(f);
+  if(c.op==='between'){if((c.ref==='custom'&&!dnOk(c.date))||(c.ref2==='custom'&&!dnOk(c.date2)))return true}
+  else if(c.op!=='relative'&&c.ref==='custom'&&!dnOk(c.date))return true; /* data non ancora scelta: la regola non filtra */
+  return dtMatch(c,val,todayDn());
+}
+function dfMat(x){if(x.ref==null&&x.date===undefined){x.ref='custom';x.date=typeof x.value==='string'?x.value:''}if(x.op==='on')x.op='is';return x}
+function dfOpSet(x,op){dfMat(x);x.op=op;
+  if(op==='relative'){x.dir=x.dir||'past';x.unit=x.unit||'week'}
+  if(op==='between'){x.ref=x.ref||'custom';x.ref2=x.ref2||'custom'}}
+const dfRefName=r=>r==='custom'?'Data personalizzata':((DT_REFS.find(x=>x[0]===r)||DT_REFS[0])[1]);
+function dfValHTML(x,path,cv){
+  const c=dfCond(x),btn=(act,txt)=>`<button type="button" class="fsel fv" data-p="${act}" data-path="${path}"><span class="ft">${esc(txt)}</span>${cv}</button>`;
+  const inp=(k,val)=>`<input class="fv" type="date" data-pi="fval" data-k="${k}" data-path="${path}" value="${esc(dnOk(val)?val:'')}" aria-label="Seleziona una data">`;
+  if(c.op==='relative')return `<span class="fdg">${btn('fdd',(DT_DIRS.find(o=>o[0]===c.dir)||DT_DIRS[2])[1])}${btn('fdu',(DT_UNITS.find(o=>o[0]===c.unit)||DT_UNITS[1])[1])}</span>`;
+  if(c.op==='between')return `<span class="fdg">${btn('fdr',dfRefName(c.ref))}${c.ref==='custom'?inp('date',c.date):''}</span><span class="fdg">${btn('fdr2',dfRefName(c.ref2))}${c.ref2==='custom'?inp('date2',c.date2):''}</span>`;
+  return `<span class="fdg">${btn('fdr',dfRefName(c.ref))}${c.ref==='custom'?inp('date',c.date):''}</span>`;
 }
 const AU_TYPES=['select','status','multi','checkbox','number','date'];
 const AU_SKIP=['formula','rollup','ctime','etime','cby','eby','button','seq'];
@@ -4866,6 +4920,7 @@ function filterPop(anchor,startPick,X){
     if(isPerT(p.type)){const pe=allPeople().find(q=>q.id===x.value);return `<button type="button" class="fsel fv" data-p="fv" data-path="${path}"><span class="ft">${pe?esc(personName(pe)):'<span class="fph">Seleziona…</span>'}</span>${cv}</button>`}
     if(p.type==='status'){const sv=fVals(x.value);return `<button type="button" class="fsel fv" data-p="fv" data-path="${path}"><span class="ft fchips">${sv.length?sv.map(n=>chip(p,n)).join(''):'<span class="fph">Seleziona…</span>'}</span>${cv}</button>`}
     if(isSel(p.type))return `<button type="button" class="fsel fv" data-p="fv" data-path="${path}"><span class="ft">${x.value?chip(p,x.value):'<span class="fph">Seleziona…</span>'}</span>${cv}</button>`;
+    if(isDateT(e))return dfValHTML(x,path,cv);
     const t=isNumT(e)?'number':isDateT(e)?'date':'text';
     return `<input class="fv" type="${t}"${t==='number'?' step="any"':''} data-pi="fval" data-path="${path}" value="${esc(x.value??'')}" placeholder="Valore" aria-label="Valore del filtro" autocomplete="off">`;
   };
@@ -4875,7 +4930,7 @@ function filterPop(anchor,startPick,X){
     const more=`<button type="button" class="tbi" data-p="fmore" data-path="${path}" aria-label="Altre azioni" title="Altre azioni">${ico('more')}</button>`;
     if(fIsG(x))return `<div class="frw">${lab}<div class="fgrp">${x.items.map((y,j)=>row(y,path+'.'+j,j,x.join)).join('')}${addBtn(path)}</div>${more}</div>`;
     const p=prop(x.prop)||fProps()[0],ops=opsFor(ET(p)),o=ops.find(k=>k[0]===x.op)||ops[0];
-    return `<div class="frw">${lab}<div class="fcells"><button type="button" class="fsel" data-p="fp" data-path="${path}"><span class="fi">${propIco(p)}</span><span class="ft">${esc(p.name)}</span>${cv}</button><button type="button" class="fsel" data-p="fo" data-path="${path}"><span class="ft">${esc(o[1])}</span>${cv}</button>${valHTML(x,path)}</div>${more}</div>`;
+    return `<div class="frw">${lab}<div class="fcells"><button type="button" class="fsel" data-p="fp" data-path="${path}"><span class="fi">${propIco(p)}</span><span class="ft">${esc(p.name)}</span>${cv}</button><button type="button" class="fsel${isDateT(ET(p))?' fod':''}" data-p="fo" data-path="${path}"><span class="ft">${esc(o[1])}</span>${cv}</button>${valHTML(x,path)}</div>${more}</div>`;
   };
   const build=W0(()=>{
     if(mode==='pick')return `<input class="psearch fq" data-pi="fq" placeholder="Filtra per…" aria-label="Filtra per proprietà" autocomplete="off" value="${esc(q)}"><div class="plist fpl">${list()}</div><div class="sep"></div><button type="button" class="it mit" data-p="fadv"><span class="mic">${ico('add')}</span><span class="mtx">Aggiungi filtro avanzato</span></button>`;
@@ -4897,8 +4952,11 @@ function filterPop(anchor,startPick,X){
         fMenu(el,[{ic:ico('add'),l:'Aggiungi regola di filtro',v:'rule'},{ic:ico('categories'),l:'Aggiungi gruppo di filtri',sub:'Un gruppo per annidare altri filtri',v:'group'}],it=>add(it.v));return;
       }
       const at=el.dataset.path?fAt(v.filters,el.dataset.path):{};if(!at.x)return;
-      if(a==='fp'){fMenu(el,fProps().map(p=>({ic:propIco(p),l:p.name,v:p.id,on:p.id===at.x.prop})),it=>{S=db;if(it.v===at.x.prop)return;const p=prop(it.v);if(!p)return;at.x.prop=p.id;at.x.op=opsFor(ET(p))[0][0];at.x.value='';upd(d)});return}
-      if(a==='fo'){const p=prop(at.x.prop)||fProps()[0];fMenu(el,opsFor(ET(p)).map(([k,l])=>({l,v:k,on:k===at.x.op})),it=>{S=db;at.x.op=it.v;if(noVal(it.v))at.x.value='';upd(d)});return}
+      if(a==='fp'){fMenu(el,fProps().map(p=>({ic:propIco(p),l:p.name,v:p.id,on:p.id===at.x.prop})),it=>{S=db;if(it.v===at.x.prop)return;const p=prop(it.v);if(!p)return;at.x.prop=p.id;at.x.op=opsFor(ET(p))[0][0];at.x.value='';['ref','date','ref2','date2','dir','unit'].forEach(k=>delete at.x[k]);upd(d)});return}
+      if(a==='fo'){const p=prop(at.x.prop)||fProps()[0],cur=(at.x.op==='on'?'is':at.x.op);fMenu(el,opsFor(ET(p)).map(([k,l])=>({l,v:k,on:k===cur})),it=>{S=db;if(isDateT(ET(p)))dfOpSet(at.x,it.v);else at.x.op=it.v;if(noVal(it.v))at.x.value='';upd(d)});return}
+      if(a==='fdr'||a==='fdr2'){dfMat(at.x);const k=a==='fdr'?'ref':'ref2';fMenu(el,DT_REFS.map(([key,lab])=>({l:lab.replace('…',''),v:key,on:(at.x[k]||'custom')===key})),it=>{S=db;at.x[k]=it.v;upd(d);if(it.v==='custom')focusVal(d)});return}
+      if(a==='fdd'){fMenu(el,DT_DIRS.map(([key,lab])=>({l:lab,v:key,on:(at.x.dir||'this')===key})),it=>{S=db;at.x.dir=it.v;upd(d)});return}
+      if(a==='fdu'){fMenu(el,DT_UNITS.map(([key,lab])=>({l:lab.charAt(0).toUpperCase()+lab.slice(1),v:key,on:(at.x.unit||'week')===key})),it=>{S=db;at.x.unit=it.v;upd(d)});return}
       if(a==='fv'){const p=prop(at.x.prop)||fProps()[0];
         if(p.type==='status'){fStatusPop(el,p,at.x,()=>{S=db;upd(d)});return}
         const items=isPerT(p.type)?allPeople().map(pe=>({l:personName(pe),v:pe.id,on:pe.id===at.x.value})):(p.options||[]).map(o=>({html:chip(p,o.name),v:o.name,on:o.name===at.x.value}));
@@ -4919,7 +4977,7 @@ function filterPop(anchor,startPick,X){
     input:W0((a,el,d)=>{
       S=db;
       if(a==='fq'){q=el.value;const l=d.querySelector('.fpl');if(l)l.innerHTML=list();return}
-      if(a==='fval'){const x=fAt(v.filters,el.dataset.path).x;if(x){x.value=el.value;save();if(X)X.after();else renderBody()}}
+      if(a==='fval'){const x=fAt(v.filters,el.dataset.path).x;if(x){const dk=el.dataset.k;if(dk==='date'||dk==='date2'){dfMat(x);x[dk]=el.value}else x.value=el.value;save();if(X)X.after();else renderBody()}}
     })});
   if(!d)return;
   if(!X){d._fa='f';d._fk=anchor.classList.contains('fbtn')?'c':'b'}
@@ -5034,7 +5092,7 @@ function settingsPop(anchor){
       ${it(TIC.paint,'Colore condizionale',(v.cond||[]).length?String(v.cond.length):'','vcond')}
       ${plain(TIC.link,'Copia link alla vista')}
       <div class="sep"></div><div class="mlab">Impostazioni origine dati</div>
-      ${it(TIC.src,'Origine',S.name||'Database',null,true)}
+      ${it(TIC.src,'Origine',dbLabel(ROOT.dbs[S.src||S.id]||S),null,true)}
       ${it(TIC.list,'Modifica proprietà')}
       ${it(TIC.auto,'Automazioni')}
       ${it(TIC.turn,'Trasforma in')}
@@ -5820,7 +5878,7 @@ function chartSettingsPop(anchor){
       <div class="sep"></div><div class="cvs-sec">Stile</div>
       ${isN?R('color-palette','Colore',c.ndyn?'Colore dinamico':((NCOL.find(q=>q[0]===c.ncolor)||[])[1]||'Predefinito'),'ncol')+R('arrows-vertical','Altezza',CH_HL[c.height],'height'):R('color-palette','Colore',(CH_COL.find(x=>x[0]===c.color)||CH_COL[0])[1],'color')+R('paint-brush','Altre opzioni di stile','','style')}
       <div class="sep"></div>
-      ${R('network','Origine',S.name||'Database','',true)}
+      ${R('network','Origine',dbLabel(ROOT.dbs[S.src||S.id]||S),'',true)}
       ${R('filtered','Filtro',fCount(v.filters)?String(fCount(v.filters)):'','vfilter')}
       <div class="sep"></div>
       ${R('download','Salva grafico come…','','save')}
@@ -7934,6 +7992,7 @@ const viewIconGrid=q=>{q=(q||'').trim().toLowerCase();const ns=q?Object.keys(ICO
   return ns.length?ns.map(m=>`<button type="button" class="eb" data-p="vpick" data-e="${m}" title="${m}" aria-label="Icona ${m}">${ico(m)}</button>`).join(''):'<div class="empty" style="padding:8px">Nessuna icona trovata (cerca in inglese).</div>'};
 function viewMenu(anchor){
   const v=view();let mode='main';
+  const srcLabel=()=>{const x=ROOT.dbs[S.src||S.id];return dbLabel(x||S)};
   const tabEl=()=>CTX&&CTX.querySelector(`.tab[data-id="${v.id}"]`);
   const sync=()=>{renderTabs();const t=tabEl();if(t)popAnchor=t};
   const d=popup(anchor,{width:'270px',
@@ -7941,7 +8000,9 @@ function viewMenu(anchor){
       if(mode==='icon')return `<div class="vmhead"><button class="it" data-p="vback" style="width:auto" aria-label="Indietro">${ico('arrow-left-basic')}</button><h5 style="margin:0;flex:1">Icona della vista</h5></div><input class="psearch" data-pi="vq" placeholder="Cerca icona (inglese)…" aria-label="Cerca icona" autocomplete="off"><div class="egrid igrid" style="padding:4px 0">${viewIconGrid('')}</div><div class="sep"></div><button class="it" data-p="vreset">Icona predefinita del tipo</button>`;
       const lk=document.querySelector('.app').classList.contains('locked');
       const row=(k,ic,l,o)=>{o=o||{};const dis=o.dis||(lk&&o.edit);return `<button type="button" class="it mit${o.danger?' danger':''}" data-p="${k}"${dis?' disabled':''}><span class="mic">${ico(ic)}</span><span class="mtx">${l}</span>${o.val?`<span class="msc">${esc(o.val)}</span>`:''}${o.sub?`<span class="mar">${ico('chevron-right')}</span>`:''}</button>`};
-      if(mode==='main')return row('vren','pencil','Rinomina',{edit:1})+row('mas','paint-brush','Mostra come',{edit:1,sub:1})+row('vedit','sliders-horizontal','Modifica vista',{edit:1})+row('vsrc','network','Origine',{sub:1,val:S.name||'Database'})+'<div class="sep"></div>'+row('vlink','link','Copia link alla vista')+row('vsb','list-indent','Aggiungi vista alla barra laterale',{edit:1})+row('vopen','arrow-northeast','Apri come pagina intera')+row('vtit','view','Mostra titoli origini dati')+'<div class="sep"></div>'+row('vdup','copy','Duplica vista',{edit:1})+(S.views.length>1?row('vdel','delete','Elimina vista',{edit:1,danger:1}):'');
+      if(mode==='main')return row('vren','pencil','Rinomina',{edit:1})+row('mas','paint-brush','Mostra come',{edit:1,sub:1})+row('vedit','sliders-horizontal','Modifica vista',{edit:1})+row('vsrc','network','Origine',{sub:1,edit:1,val:srcLabel()})+'<div class="sep"></div>'+row('vlink','link','Copia link alla vista')+row('vsb','list-indent','Aggiungi vista alla barra laterale',{edit:1})+row('vopen','arrow-northeast','Apri come pagina intera')+row('vtit','view','Mostra titoli origini dati')+'<div class="sep"></div>'+row('vdup','copy','Duplica vista',{edit:1})+(S.views.length>1?row('vdel','delete','Elimina vista',{edit:1,danger:1}):'');
+      if(mode==='src'){const cur=S.src,ds=Object.values(ROOT.dbs).filter(x=>x&&!x.src);
+        return `<button type="button" class="it" data-p="vtomain">${ico('arrow-left-basic')} Indietro</button><h5>Origine di questa vista</h5>${ds.map(x=>`<button type="button" class="it ${x.id===cur?'on':''}" data-p="vsrcpick" data-n="${esc(x.id)}"><span class="vi">${ico('database')}</span>${esc(dbLabel(x))}${x.id===cur?CKS:''}</button>`).join('')||'<div class="empty" style="padding:8px">Nessun database trovato.</div>'}<div class="sep"></div><div class="empty" style="padding:4px 10px 8px;font-size:12px">Cambia solo questa vista: le altre viste restano collegate alla loro origine. Filtri, ordinamenti e proprietà mostrate vengono azzerati.</div>`}
       if(mode==='ren')return `<div class="vmhead"><button class="vmicon" data-p="viconopen" title="Cambia icona" aria-label="Cambia icona">${icoC(viewIcon(v),v.iconColor)}</button><input data-pi="vname" data-pc="vname" value="${esc(v.name)}" aria-label="Nome vista" autocomplete="off"></div>`;
       const si=v.showIcon!==false,sn=v.showName!==false,one=S.views.length===1;
       return `<button type="button" class="it" data-p="vtomain">${ico('arrow-left-basic')} Indietro</button><div class="vmhead"><button class="vmicon" data-p="viconopen" title="Cambia icona" aria-label="Cambia icona">${icoC(viewIcon(v),v.iconColor)}</button><input data-pi="vname" data-pc="vname" value="${esc(v.name)}" aria-label="Nome vista" autocomplete="off"></div>
@@ -7971,7 +8032,9 @@ function viewMenu(anchor){
       if(a==='vedit'){const db=S;closePop();setTimeout(()=>{S=db;settingsPop(tabEl()||anchor)},0);return}
       if(a==='vlink'){closePop();toast(copyText(location.href)?'Link copiato':'Copia non disponibile qui');return}
       if(a==='vopen'){closePop();openDbPage();return}
-      if(a==='vsrc'||a==='vsb'||a==='vtit'){closePop();toast('Funzione in arrivo');return}
+      if(a==='vsrc'){if(!S.src){closePop();toast('Questo è il database originale: crea una vista collegata per usare un’altra origine');return}mode='src';d.refresh();return}
+      if(a==='vsrcpick'){const id=el.dataset.n;if(id&&id!==S.src&&ROOT.dbs[id]&&!ROOT.dbs[id].src){setViewSource(v,id);save();closePop();render();toast('Origine cambiata solo per questa vista')}else{mode='main';d.refresh()}return}
+      if(a==='vsb'||a==='vtit'){closePop();toast('Funzione in arrivo');return}
       if(a==='vpick'){v.icon=el.dataset.e;if(v.showIcon===false)v.showIcon=true;save();mode='menu';d.refresh();sync();return}
       if(a==='vreset'){v.icon='';save();mode='menu';d.refresh();sync();return}
       if(a==='vshowname'){if(!tabToggle(v,'name'))return;save();d.refresh();sync();return}
@@ -11034,7 +11097,7 @@ function purgeDb(id,seen,acc){
   const d=ROOT.dbs[id];if(!d||dbRefs(id)>0)return;
   if(d.src){if(trashCtx)trashCtx.dbs[id]=JSON.parse(JSON.stringify(d));delete ROOT.dbs[id];return}                       /* vista collegata: i dati restano nell'originale */
   const rows=(d.rows||[]).slice(),tpls=(d.templates||[]).slice();
-  const links=Object.keys(ROOT.dbs).filter(k=>ROOT.dbs[k]&&ROOT.dbs[k].src===id);
+  const links=Object.keys(ROOT.dbs).filter(k=>ROOT.dbs[k]&&(ROOT.dbs[k].__raw||ROOT.dbs[k]).src===id);
   if(trashCtx){trashCtx.dbs[id]=structuredClone(d);links.forEach(k=>{trashCtx.dbs[k]=JSON.parse(JSON.stringify(ROOT.dbs[k]))})}
   delete ROOT.dbs[id];                                          /* da qui in poi le sue righe non contano più come riferimenti */
   rows.forEach(r=>relPurge(id,r.id));                           /* toglie le righe dalle relazioni degli altri database */
