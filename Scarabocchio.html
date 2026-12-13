@@ -4422,8 +4422,11 @@ const dxIso=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
 const DX=(r,p)=>{const x=r.v&&r.v[p.id+'~x'];return x&&typeof x==='object'?x:{}};
 /* time block: giorni e orari di lavoro di una data con inizio e fine (giorni 0=lun … 6=dom) */
 const TB_N=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'],TB_NL=['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'];
-const tbOf=(r,p)=>{const t=DX(r,p).tb;if(!t||!Array.isArray(t.d))return null;const d=[...new Set(t.d.map(Number).filter(k=>k>=0&&k<=6))].sort();if(!d.length)return null;
+const tbNorm=t=>{if(!t||!Array.isArray(t.d))return null;const d=[...new Set(t.d.map(Number).filter(k=>k>=0&&k<=6))].sort();if(!d.length)return null;
   return {d,s:/^\d\d:\d\d$/.test(t.s)?t.s:'09:00',e:/^\d\d:\d\d$/.test(t.e)?t.e:'18:00'}};
+/* time block effettivo: quello della cella (o {off:1} per escluderlo), altrimenti quello della proprietà */
+const tbEff=(x,p)=>{const t=x&&x.tb;if(t&&t.off)return null;return tbNorm(t)||tbNorm(p&&p.tbp)};
+const tbOf=(r,p)=>tbEff(DX(r,p),p);
 function tbDays(s,e,tb){
   e=Math.min(e,s+3660);const o=[];
   for(let n=s;n<=e;n++)if(!tb||tb.d.includes((n+3)%7))o.push(n);
@@ -4537,7 +4540,7 @@ function dateCellPop(anchor,rid,pid){
     +(e?`<div class="dpf"><input class="dpin${sel==='e'?' on':''}" data-p="dsel_e" data-pc="de" value="${esc(dnOk(x.e)?dFmt(f,x.e):'')}" placeholder="Data di fine" autocomplete="off" aria-label="Data di fine">${t?`<input class="dpin dpt" data-pc="dte" value="${esc(tF(f,x.et))}" placeholder="Ora" autocomplete="off" aria-label="Ora di fine">`:''}</div>`:'')
     +`<div class="dph"><b>${esc(mt.charAt(0).toUpperCase()+mt.slice(1))}</b><button type="button" class="dpb" data-p="dtoday">${t?'Ora':'Oggi'}</button><button type="button" class="dpb" data-p="dprev" aria-label="Mese precedente">${ico('chevron-left')}</button><button type="button" class="dpb" data-p="dnext" aria-label="Mese successivo">${ico('chevron-right')}</button></div>`
     +`<div class="dpw">${['Lun','Mar','Mer','Gio','Ven','Sab','Dom'].map(x=>`<span>${x}</span>`).join('')}</div><div class="dpg">${cells}</div><div class="sep"></div>`
-    +tg('dtend','Data di fine',e)+(e?tg('dtb','Time block: giorni e orari di lavoro',!!x.tb)+(x.tb?tbPanel(x.tb):''):'')+rv('dfmt','Formato data',DFMT.find(z=>z[0]===(p.dfmt||'short'))[1])+tg('dtime','Includi ora',t)
+    +tg('dtend','Data di fine',e)+(e?(()=>{const te=tbEff(x,p);return tg('dtb','Time block: giorni e orari di lavoro',!!te)+(te?tbPanel(te):'')})():'')+rv('dfmt','Formato data',DFMT.find(z=>z[0]===(p.dfmt||'short'))[1])+tg('dtime','Includi ora',t)
     +(t?rv('dtfmt','Formato ora',TFMT.find(z=>z[0]===(p.tfmt||'h24'))[1])+rv('dtz','Fuso orario',tzLab(x.tz)):'')
     +'<div class="sep"></div>'
     +`<button type="button" class="it" data-p="dclear">Cancella</button>`;
@@ -4553,8 +4556,9 @@ function dateCellPop(anchor,rid,pid){
         return}
       if(a==='tbs'||a==='tbe'){
         const n=parseTimeIn(el.value);
-        if(!n||!x.tb){toast('Ora non valida');fit(d);return}
-        const t=Object.assign({},x.tb);t[a==='tbs'?'s':'e']=n;
+        const te=tbEff(x,p);
+        if(!n||!te){toast('Ora non valida');fit(d);return}
+        const t=Object.assign({},te);t[a==='tbs'?'s':'e']=n;
         if(t.s>=t.e){toast('L’orario di fine deve seguire quello di inizio');fit(d);return}
         x.tb=t;p.tbd=Object.assign({},t);apply(v||tdy(),x,d);return}
       if(a==='dts'||a==='dte'){const n=parseTimeIn(el.value);if(!n){toast('Ora non valida');fit(d);return}if(a==='dts')x.t=n;else x.et=n;apply(v||tdy(),x,d)}
@@ -4573,10 +4577,11 @@ function dateCellPop(anchor,rid,pid){
         return}
       if(a==='dtb'){
         const b=v||tdy();
-        if(x.tb)delete x.tb;else x.tb=Object.assign({d:[0,1,2,3,4],s:'09:00',e:'18:00'},p.tbd||{});
+        if(tbEff(x,p)){if(tbNorm(p.tbp))x.tb={off:1};else delete x.tb}
+        else x.tb=Object.assign({d:[0,1,2,3,4],s:'09:00',e:'18:00'},p.tbd||{});
         apply(b,x,d);return}
-      if(a.startsWith('tbd_')&&x.tb){
-        const k=+a.slice(4),t=Object.assign({},x.tb),ds=new Set(t.d);
+      if(a.startsWith('tbd_')&&tbEff(x,p)){
+        const k=+a.slice(4),t=Object.assign({},tbEff(x,p)),ds=new Set(t.d);
         if(ds.has(k)){if(ds.size>1)ds.delete(k);else{toast('Serve almeno un giorno di lavoro');return}}else ds.add(k);
         t.d=[...ds].sort();x.tb=t;p.tbd=Object.assign({},t);apply(v||tdy(),x,d);return}
       if(a==='dtend'){const b=v||tdy();if(x.e){delete x.e;delete x.et;delete x.tb}else{x.e=b;if(x.t)x.et=x.t;sel='e'}apply(b,x,d);return}
@@ -7746,8 +7751,9 @@ function propMenu(anchor,pid,startMode){
       const dr=(a,ic,label,val)=>`<button type="button" class="it" data-p="${a}"><span class="vi">${ico(ic)}</span><span class="pml">${label}</span><span class="msc">${esc(val)}</span><span class="pms">${ico('chevron-right')}</span></button>`;
       if(mode==='dd_fmt')return back('Formato data')+DFMT.map(([k,l])=>row('ddf_'+k,'',l,{on:(p.dfmt||'short')===k})).join('');
       if(mode==='dd_time')return back('Formato ora')+TFMT.map(([k,l])=>row('ddt_'+k,'',l,{on:(p.tfmt||'h24')===k})).join('');
+      if(mode==='dd_tb'){const tp=tbNorm(p.tbp);return back('Time block')+`<button type="button" class="it dprow" data-p="ddtb_on" role="switch" aria-checked="${!!tp}"><span class="pml">Attiva time block</span><span class="sw${tp?' on':''}"></span></button>`+(tp?tbPanel(tp):'')+'<div class="empty" style="padding:6px 8px">Vale per tutte le righe con data di inizio e fine. Dal selettore di ogni cella puoi comunque cambiarlo o escluderlo per quella riga.</div>'}
       if(mode==='dd_not')return back('Notifiche')+NOTP(p).map(([k,l])=>row('ddn_'+k,'',l,{on:(p.notif||'none')===k})).join('')+'<div class="empty" style="padding:6px 8px">Valgono per tutte le date della proprietà. Senza ora, i promemoria in minuti o ore scattano il giorno stesso alle 9:00.</div>';
-      return back('Modifica proprietà')+dr('dd_fmt','calendar','Formato data',DFMT.find(z=>z[0]===(p.dfmt||'short'))[1])+dr('dd_time','clock','Formato ora',TFMT.find(z=>z[0]===(p.tfmt||'h24'))[1])+(p.type==='date'?dr('dd_not','alarm','Notifiche',NOTP(p).find(z=>z[0]===(p.notif||'none'))[1])+(()=>{const ds=(S.rows||[]).filter(r=>dnOk(r.v&&r.v[p.id])),on=ds.length?ds.every(r=>DX(r,p).t):!!p.tinc;return `<button type="button" class="it" data-p="dd_tinc"><span class="vi">${ico('clock')}</span><span class="pml">Includi ora</span><span class="sw2 ${on?'on':''}" aria-hidden="true"></span></button>`})():'');
+      return back('Modifica proprietà')+dr('dd_fmt','calendar','Formato data',DFMT.find(z=>z[0]===(p.dfmt||'short'))[1])+dr('dd_time','clock','Formato ora',TFMT.find(z=>z[0]===(p.tfmt||'h24'))[1])+(p.type==='date'?dr('dd_tb','calendar','Time block',tbNorm(p.tbp)?tbSummary(tbNorm(p.tbp)):'Nessuno')+dr('dd_not','alarm','Notifiche',NOTP(p).find(z=>z[0]===(p.notif||'none'))[1])+(()=>{const ds=(S.rows||[]).filter(r=>dnOk(r.v&&r.v[p.id])),on=ds.length?ds.every(r=>DX(r,p).t):!!p.tinc;return `<button type="button" class="it" data-p="dd_tinc"><span class="vi">${ico('clock')}</span><span class="pml">Includi ora</span><span class="sw2 ${on?'on':''}" aria-hidden="true"></span></button>`})():'');
     }
     if(mode==='edit'&&p.type==='formula')return back('Modifica proprietà')+row('fmedit','formula','Modifica formula',{sub:1});
     if(mode==='edit')return back('Modifica proprietà')+(isSel(p.type)?optListHTML():'<div class="empty" style="padding:8px">Nessuna impostazione aggiuntiva per questo tipo di proprietà.</div>');
@@ -7785,6 +7791,12 @@ function propMenu(anchor,pid,startMode){
       if(a==='pname'){const n=el.value.trim(),bad=!!n&&propNameTaken(S,n,p.id);pnErr(d,el,bad);if(n&&!bad){renameFormulaPropertyRefs(p.name,n,S.id);p.name=n;save();refreshAll()}}
       if(a==='soname2'){const o=p.options[sidx],nn=el.value.trim();if(o&&nn&&nn!==o.name&&renameOpt(p,o,nn)){save();renderBody()}}},
     change:(a,el,d)=>{
+      if((a==='tbs'||a==='tbe')&&p.type==='date'){
+        const n=parseTimeIn(el.value),te=tbNorm(p.tbp);
+        if(!n||!te){toast('Ora non valida');d.refresh();return}
+        const t=Object.assign({},te);t[a==='tbs'?'s':'e']=n;
+        if(t.s>=t.e){toast('L’orario di fine deve seguire quello di inizio');d.refresh();return}
+        p.tbp=t;p.tbd=Object.assign({},t);save();render();d.refresh();return}
       if(a==='name'){const n=el.value.trim();if(n&&propNameTaken(S,n,p.id))toast('Esiste già una proprietà con questo nome');else if(n){renameFormulaPropertyRefs(p.name,n,S.id);p.name=n;save();refreshAll()}el.value=p.name;pnErr(d,el,false)}
       if(a==='soname'&&p.type==='status'){const o=p.options[sidx];if(o){if(!renameOpt(p,o,el.value.trim()))el.value=o.name;save();renderBody();return}}
       if(a==='soname2'){const o=p.options[sidx];if(o){if(!el.value.trim()||(el.value.trim()!==o.name&&p.options.some(x=>x!==o&&x.name===el.value.trim())))el.value=o.name;save();renderBody();return}}
@@ -7806,7 +7818,12 @@ function propMenu(anchor,pid,startMode){
         if(sv)p.suffix=sv;else delete p.suffix;
         save();d.refresh();render();toast(val||sv?'Prefisso e suffisso ID aggiornati':'Prefisso e suffisso ID rimossi');return}
       if(p.type==='date'){
-        if(a==='dd_fmt'||a==='dd_time'||a==='dd_not'){go(a);return}
+        if(a==='dd_fmt'||a==='dd_time'||a==='dd_not'||a==='dd_tb'){go(a);return}
+        if(a==='ddtb_on'){if(tbNorm(p.tbp))delete p.tbp;else p.tbp=Object.assign({d:[0,1,2,3,4],s:'09:00',e:'18:00'},p.tbd||{});save();render();d.refresh();return}
+        if(a.startsWith('tbd_')&&tbNorm(p.tbp)){
+          const k=+a.slice(4),t=Object.assign({},tbNorm(p.tbp)),ds=new Set(t.d);
+          if(ds.has(k)){if(ds.size>1)ds.delete(k);else{toast('Serve almeno un giorno di lavoro');return}}else ds.add(k);
+          t.d=[...ds].sort();p.tbp=t;p.tbd=Object.assign({},t);save();render();d.refresh();return}
         if(a==='dd_tinc'){const ds=(S.rows||[]).filter(r=>dnOk(r.v&&r.v[p.id])),on=ds.length?ds.every(r=>DX(r,p).t):!!p.tinc;
           ds.forEach(r=>{const x=Object.assign({},DX(r,p));if(on){delete x.t;delete x.et;delete x.tz}else if(!x.t){x.t='09:00';if(x.e)x.et='09:00'}setDX(r,p,x)});
           if(on)delete p.tinc;else p.tinc=1;save();render();go('edit');return}
