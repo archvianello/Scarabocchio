@@ -3385,6 +3385,32 @@ const personAv=(p,px)=>p.main?avatarHTML(px,px<30?.5:.4):`<span class="av" style
 const personVals=v=>(Array.isArray(v)?v:[]).map(personById).filter(Boolean);
 const personChip=p=>`<span class="pchip">${personAv(p,20)}<span>${esc(personName(p))}</span></span>`;
 const personOptsHTML=sel=>allPeople().map(p=>`<option value="${esc(p.id)}" ${sel===p.id?'selected':''}>${esc(personName(p))}</option>`).join('');
+/* valore di una relazione nei pulsanti: id separati da virgola + operazione */
+const relIdsOf=v=>String(v==null?'':v).split(',').map(x=>x.trim()).filter(Boolean);
+const REL_OPS=[['set','Sostituisci con'],['add','Aggiungi'],['rm','Rimuovi'],['toggle','Inverti']];
+function relOpApply(cur,ids,op){cur=Array.isArray(cur)?cur.slice():[];
+  if(op==='clear')return [];if(op==='add')return [...cur,...ids.filter(x=>!cur.includes(x))];
+  if(op==='rm')return cur.filter(x=>!ids.includes(x));
+  if(op==='toggle'){const out=cur.filter(x=>!ids.includes(x));ids.forEach(x=>{if(!cur.includes(x))out.push(x)});return out}
+  return ids}
+function relChipsFor(rt,ids){return ids.map(id=>{const r=(rt.rows||[]).find(x=>x.id===id);return r?`<span class="rchip">${ICONS[r.icon]?icoC(r.icon,r.iconColor):ico('document')}<span>${esc(relTitleOf(rt,r))}</span></span>`:''}).join('')}
+function relPickPop(anchor,rt,ids,one,onChange){
+  ids=ids.slice();let qs='';
+  const list=()=>{const q=qs.trim().toLowerCase();
+    return (rt.rows||[]).filter(x=>!x.tpl&&(!q||relTitleOf(rt,x).toLowerCase().includes(q))).slice(0,200).map(x=>`<button type="button" class="it ${ids.includes(x.id)?'on':''}" data-p="rpk" data-n="${esc(x.id)}"><span class="vi">${ICONS[x.icon]?icoC(x.icon,x.iconColor):ico('document')}</span><span class="pml">${esc(relTitleOf(x.id?rt:rt,x))}</span>${ids.includes(x.id)?CKS:''}</button>`).join('')||'<div class="empty" style="padding:8px">Nessuna pagina.</div>'};
+  const chips=()=>ids.length?`<div class="rpkbox">${ids.map(id=>{const r=(rt.rows||[]).find(x=>x.id===id);return r?`<span class="rchip">${ICONS[r.icon]?icoC(r.icon,r.iconColor):ico('document')}<span>${esc(relTitleOf(rt,r))}</span><button type="button" class="rpx" data-p="rx" data-n="${esc(id)}" aria-label="Rimuovi">×</button></span>`:''}).join('')}<button type="button" class="rpclr" data-p="rclr" aria-label="Svuota" title="Svuota">×</button></div>`:'';
+  const d=popup(anchor,{width:'300px',
+    build:()=>`<div class="mlab">Imposta proprietà su</div><div class="rpkc">${chips()}</div><input class="psearch" data-pi="q" placeholder="Cerca una pagina…" aria-label="Cerca una pagina" autocomplete="off" value="${esc(qs)}"><div class="plist" style="max-height:300px;overflow:auto">${list()}</div>`,
+    input:(a,el,dd)=>{qs=el.value;dd.querySelector('.plist').innerHTML=list()},
+    click:(a,el,dd)=>{const n=el.dataset.n;
+      if(a==='rpk'){ids=ids.includes(n)?ids.filter(x=>x!==n):(one?[n]:[...ids,n])}
+      else if(a==='rx')ids=ids.filter(x=>x!==n);
+      else if(a==='rclr')ids=[];
+      else return;
+      onChange(ids.slice());dd.querySelector('.rpkc').innerHTML=chips();dd.querySelector('.plist').innerHTML=list();
+      if(one&&a==='rpk')closePop()}});
+  if(d)d.querySelector('.psearch').focus();
+}
 /* proprietà della pagina collegata mostrate accanto al nome (per ogni proprietà relazione) */
 const relShowIds=(p,t)=>{const ok=new Set(relPropsOf(t).map(q=>q.id));return (Array.isArray(p.rshow)?p.rshow:[]).filter(id=>ok.has(id))};
 const relPropsOf=t=>(t.props||[]).filter((q,i)=>i>0&&!['button','password'].includes(q.type));
@@ -3731,7 +3757,7 @@ function pbApply(db,r,q,a){
   else if(t==='multi'){const arr=Array.isArray(cur)?cur.slice():[];v=op==='clear'?[]:op==='add'?(a.val&&!arr.includes(a.val)?arr.concat(a.val):arr):op==='rm'?arr.filter(x=>x!==a.val):(a.val?[a.val]:arr)}
   else if(t==='date'){if(op==='clear')v=null;else if(op==='today')v=dxIso(new Date());else if(op==='plus'){const d=new Date();d.setDate(d.getDate()+(parseInt(a.val,10)||0));v=dxIso(d)}else v=/^\d{4}-\d\d-\d\d/.test(a.val||'')?String(a.val).slice(0,10):cur}
   else if(t==='person')v=op==='clear'?[]:op==='me'?[acctId()]:(a.val?[a.val]:cur);
-  else if(t==='relation'){const arr=Array.isArray(cur)?cur.slice():[];v=op==='clear'?[]:op==='add'?(a.val&&!arr.includes(a.val)?arr.concat(a.val):arr):op==='rm'?arr.filter(x=>x!==a.val):(a.val?[a.val]:arr);relSet(db,r,q,v);v=r.v[q.id]}
+  else if(t==='relation'){relSet(db,r,q,relOpApply(cur,relIdsOf(a.val),op));v=r.v[q.id]}
   else v=op==='clear'?'':btnInterp(db,r,a.val,false);
   r.v[q.id]=v;markRow(r,db);
 }
@@ -4052,7 +4078,7 @@ function openAutoEditor(db,orig){
     if(t==='select'||t==='status')return fld('Azione',sel(ok,i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
     if(t==='multi')return fld('Azione',sel(ok,i,[['add','Aggiungi'],['rm','Rimuovi'],['set','Imposta solo'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
     if(t==='date')return fld('Azione',sel(ok,i,[['today','Imposta a oggi'],['plus','Oggi + giorni'],['set','Data fissa'],['clear','Svuota']],op))+(op==='plus'?fld('Giorni',inp(vk,i,x[vk],'es. 7','number')):op==='set'?fld('Data',inp(vk,i,x[vk],'','date')):'');
-    if(t==='relation'){const rt=relDb(q);return fld('Azione',sel(ok,i,[['add','Aggiungi pagina'],['rm','Rimuovi pagina'],['set','Imposta solo'],['clear','Svuota']],op))+(op==='clear'?'':fld('Pagina',rt?sel(vk,i,[['','Scegli…']].concat((rt.rows||[]).filter(z=>!z.tpl).map(z=>[z.id,relTitleOf(rt,z)||'Senza titolo'])),x[vk]):''))}
+    if(t==='relation'){const rt=relDb(q),ids=relIdsOf(x[vk]);return fld('Azione',sel(ok,i,REL_OPS,op==='clear'?'set':op))+fld('Pagine',`<button type="button" class="tin rvb" data-ax="rel" data-i="${i}">${rt&&ids.length?relChipsFor(rt,ids):'<span class="muted">Scegli pagine…</span>'}</button>`)}
     if(t==='person')return fld('Azione',sel(ok,i,[['me','Chi ha fatto la modifica'],['set','Una persona…'],['clear','Svuota']],op))+(op==='set'?fld('Persona',sel(vk,i,[['','Scegli…']].concat(allPeople().map(z=>[z.id,personName(z)||'Senza nome'])),x[vk])):'');
     return fld('Azione',sel(ok,i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Testo',inp(vk,i,x[vk],'Testo; puoi usare {Nome proprietà}')));
   };
@@ -4189,6 +4215,8 @@ function openAutoEditor(db,orig){
       close();save();const pn=document.getElementById('aupanel');if(pn&&pn._redraw)pn._redraw();toast(isNew?'Automazione abilitata':'Automazione salvata')}
     else if(k==='trigdel'){e.stopPropagation();W.trigs.splice(i,1);draw()}
     else if(k==='trigedit')trigMenu(x,i);
+    else if(k==='rel'){const a=W.acts[i];if(!a)return;const d=tdbOf(a),q=d&&d.props.find(y=>y.id===a.prop),rt=q&&relDb(q);if(!rt)return;
+      relPickPop(x,rt,relIdsOf(a.val),q.rlim===1,ids=>{a.val=ids.join(',');x.innerHTML=ids.length?relChipsFor(rt,ids):'<span class="muted">Scegli pagine…</span>'})}
     else if(k==='actdel'){W.acts.splice(i,1);draw()}
     else if(k==='newtrig')trigMenu(x,null);
     else if(k==='newact')actMenu(x)});
@@ -4242,7 +4270,7 @@ function openBtnEditor(pid){
     if(t==='select'||t==='status')return fld('Azione',sel('op',i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
     if(t==='multi')return fld('Azione',sel('op',i,[['add','Aggiungi'],['rm','Rimuovi'],['set','Imposta solo'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
     if(t==='date')return fld('Azione',sel('op',i,[['today','Imposta a oggi'],['plus','Oggi + giorni'],['set','Data fissa'],['clear','Svuota']],op))+(op==='plus'?fld('Giorni',inp('val',i,a.val,'es. 7 (anche negativo)','number')):op==='set'?fld('Data',inp('val',i,a.val,'','date')):'');
-    if(t==='relation'){const rt=relDb(q);return fld('Azione',sel('op',i,[['add','Aggiungi pagina'],['rm','Rimuovi pagina'],['set','Imposta solo'],['clear','Svuota']],op))+(op==='clear'?'':fld('Pagina',rt?sel('val',i,[['','Scegli…']].concat((rt.rows||[]).filter(z=>!z.tpl).map(z=>[z.id,relTitleOf(rt,z)||'Senza titolo'])),a.val):'<div class="empty">Database eliminato</div>'))}
+    if(t==='relation'){const rt=relDb(q),ids=relIdsOf(a.val);return fld('Azione',sel('op',i,REL_OPS,op==='clear'?'set':op))+fld('Pagine',`<button type="button" class="tin rvb" data-bx="rel" data-i="${i}">${rt&&ids.length?relChipsFor(rt,ids):'<span class="muted">Scegli pagine…</span>'}</button>`)}
     if(t==='person')return fld('Azione',sel('op',i,[['me','Chi preme il pulsante'],['set','Una persona…'],['clear','Svuota']],op))+(op==='set'?fld('Persona',sel('val',i,[['','Scegli…']].concat(allPeople().map(x=>[x.id,personName(x)||'Senza nome'])),a.val)):'');
     return fld('Azione',sel('op',i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Testo',inp('val',i,a.val,'Testo; puoi usare {Nome proprietà}')));
   };
@@ -4277,6 +4305,8 @@ function openBtnEditor(pid){
     const x=e.target.closest('[data-bx]');if(!x||x.tagName==='SELECT')return;
     const k=x.dataset.bx,i=+x.dataset.i;
     if(k==='close')close();
+    else if(k==='rel'){const a=A(i);if(!a)return;const d=a.t==='rel'?relDb(db.props.find(y=>y.id===a.rel)):db,q=d&&d.props.find(y=>y.id===a.prop),rt=q&&relDb(q);if(!rt)return;
+      relPickPop(x,rt,relIdsOf(a.val),q.rlim===1,ids=>{a.val=ids.join(',');save();x.innerHTML=ids.length?relChipsFor(rt,ids):'<span class="muted">Scegli pagine…</span>'})}
     else if(k==='color'){b.color=x.dataset.v;save();draw()}
     else if(k==='del'){b.acts.splice(i,1);save();draw()}
     else if(k==='up'&&i>0){[b.acts[i-1],b.acts[i]]=[b.acts[i],b.acts[i-1]];save();draw()}
@@ -9126,19 +9156,19 @@ function bNormRefs(b){(b.acts||[]).forEach(a=>{
 const BPOS=[['below','sotto il pulsante'],['above','sopra il pulsante']];
 const BPT=['text','number','url','phone','email','place','select','status','multi','date','checkbox','relation'];
 const btnPropsOf=db=>(db&&db.props?db.props.filter((x,i)=>i>0&&BPT.includes(x.type)):[]);
-function btnValEd(p,v){
+function btnValEd(p,v,op){
   const o=(p.options||[]).map(x=>x.name);
   if(String(v)[0]==='='||p.type==='number')return bAt(`<input type="text" class="bin" data-bp="${p.id}" value="${esc(v||'')}" placeholder="Numero o formula">`);
   const sg=h=>`<div class="bfx">${h}<input type="hidden" data-bp="${p.id}" value="${esc(v||'')}"><button type="button" class="tbi" data-ed="btnfx" title="Formula personalizzata" aria-label="Formula personalizzata">${ico('formula')}</button></div>`;
   if(p.type==='select'||p.type==='status')return sg(`<select class="bsel wide" data-bp="${p.id}"><option value="">Vuoto</option>${o.map(n=>`<option${v===n?' selected':''}>${esc(n)}</option>`).join('')}</select>`);
-  if(p.type==='relation'){const rt=relDb(p);return `<select class="bsel wide" data-bp="${p.id}"><option value="">Vuoto</option>${rt?(rt.rows||[]).filter(z=>!z.tpl).map(z=>`<option value="${esc(z.id)}"${v===z.id?' selected':''}>${esc(relTitleOf(rt,z)||'Senza titolo')}</option>`).join(''):''}</select>`}
+  if(p.type==='relation'){const rt=relDb(p),ids=relIdsOf(v);return `<div class="rvw"><select class="bsel" data-bo="${p.id}" aria-label="Operazione">${REL_OPS.map(([k,l])=>`<option value="${k}"${(op||'set')===k?' selected':''}>${l}</option>`).join('')}</select><button type="button" class="bsel wide rvb" data-ed="btnrel" data-pid="${p.id}">${rt&&ids.length?relChipsFor(rt,ids):'<span class="muted">Scegli pagine…</span>'}</button></div>`}
   if(p.type==='checkbox')return `<select class="bsel wide" data-bp="${p.id}"><option value="1"${v==='1'?' selected':''}>Sì</option><option value="0"${v!=='1'?' selected':''}>No</option></select>`;
   if(p.type==='number')return `<input type="number" class="bin" data-bp="${p.id}" value="${esc(v||'')}" placeholder="Numero">`;
   if(p.type==='date'){const fix=!v||v[0]!=='{';return `<div class="bfx"><select class="bsel wide" data-bp="${p.id}" data-dm="1">${[['','Vuoto'],['{Data attivazione}','Data attivazione'],['{Ora attivazione}','Ora attivazione'],['pick','Scegli una data…']].map(([k,l])=>`<option value="${k}"${(k==='pick'?fix&&v:v===k||(!v&&!k))?' selected':''}>${l}</option>`).join('')}</select>${v&&fix?`<input type="date" class="bin" data-bp="${p.id}" value="${v==='pick'?'':esc(v)}">`:''}<button type="button" class="tbi" data-ed="btnfx" title="Formula personalizzata" aria-label="Formula personalizzata">${ico('formula')}</button></div>`}
   return bAt(`<input type="text" class="bin" data-bp="${p.id}" value="${esc(v||'')}" placeholder="${p.type==='multi'?'Valori separati da virgola':'Vuoto, testo o =formula'}">`);
 }
 function btnPropsHTML(a,db){
-  const rows=(a.props||[]).map(e=>{const p=db.props.find(x=>x.id===e.pid);return p?`<div class="bprow" data-pid="${p.id}"><span class="bpn">${propIco(p)}<span>${esc(p.name)}</span></span>${btnValEd(p,e.val)}<button type="button" class="tbi" data-ed="btnprm" aria-label="Rimuovi proprietà" title="Rimuovi proprietà">${ico('close')}</button></div>`:''}).join('');
+  const rows=(a.props||[]).map(e=>{const p=db.props.find(x=>x.id===e.pid);return p?`<div class="bprow" data-pid="${p.id}"><span class="bpn">${propIco(p)}<span>${esc(p.name)}</span></span>${btnValEd(p,e.val,e.op)}<button type="button" class="tbi" data-ed="btnprm" aria-label="Rimuovi proprietà" title="Rimuovi proprietà">${ico('close')}</button></div>`:''}).join('');
   return rows+`<button type="button" class="bpadd" data-ed="btnprop">${ico('categories')}<span>Modifica proprietà</span>${ico('chevron-down')}</button>`;
 }
 function btnActHTML(a,i,n,b){
@@ -9237,7 +9267,7 @@ function btnAsk(a){
   });
 }
 const btnVal=(p,v)=>{const t=p.type;if(t==='number'){const n=parseFloat(v);return isFinite(n)?n:''}if(t==='checkbox')return v==='1';if(t==='multi')return String(v||'').split(',').map(x=>x.trim()).filter(Boolean);return v||''};
-function btnApply(db,row,list,c){(list||[]).forEach(e=>{const p=db.props.find(x=>x.id===e.pid);if(!p)return;if(p.type==='relation'){const id=String(e.val||'');relSet(db,row,p,id?[id]:[]);return}row.v[p.id]=btnVal(p,e.val==='pick'?'':bRes(e.val,c,row,db))})}
+function btnApply(db,row,list,c){(list||[]).forEach(e=>{const p=db.props.find(x=>x.id===e.pid);if(!p)return;if(p.type==='relation'){relSet(db,row,p,relOpApply(row.v[p.id],relIdsOf(e.val),e.op||'set'));return}row.v[p.id]=btnVal(p,e.val==='pick'?'':bRes(e.val,c,row,db))})}
 /* la pagina (riga di database o template) in cui si trova il pulsante */
 function bThis(b){for(const db of Object.values(ROOT.dbs)){if(db.src)continue;for(const row of (db.rows||[]).concat(db.templates||[])){let hit=false;eachBlock(row.blocks,x=>{if(x===b||x.id===b.id)hit=true});if(hit)return {db,row}}}return null}
 /* pagina normale (non riga di database) vista come «riga» di sola lettura, così context("This page") e .prop("…") funzionano anche fuori dai database.
@@ -9381,16 +9411,19 @@ document.addEventListener('click',e=>{
       click:(k)=>{if(!L.some(x=>x.id===k))return;closePop();(act.props=act.props||[]).push({pid:k,val:''});touchB(b);renderEditor(ed,null)}});
     const d=popEl,q=d&&d.querySelector('input');if(q){q.addEventListener('input',()=>{const v=q.value.toLowerCase();d.querySelectorAll('[data-n]').forEach(x=>{x.hidden=!x.dataset.n.includes(v)})});q.focus()}
     return}
+  if(a==='btnrel'){const act=ar[ix],db=bTgtDb(b,act),pid=el.dataset.pid,q=db&&db.props.find(x=>x.id===pid),rt=q&&relDb(q),en=(act.props||[]).find(x=>x.pid===pid);if(!rt||!en)return;
+    relPickPop(el,rt,relIdsOf(en.val),q.rlim===1,ids=>{en.val=ids.join(',');touchB(b);save();const bx=document.querySelector(`.bact[data-a="${act.id}"] .bprow[data-pid="${pid}"] .rvb`);if(bx)bx.innerHTML=ids.length?relChipsFor(rt,ids):'<span class="muted">Scegli pagine…</span>'});return}
   if(a==='btnprm'){const pid=el.closest('.bprow').dataset.pid;ar[ix].props=(ar[ix].props||[]).filter(x=>x.pid!==pid);touchB(b);renderEditor(ed,null);return}
 },true);
 document.addEventListener('input',e=>{
-  const t=e.target.closest&&e.target.closest('.btnblk [data-bi],.btnblk [data-ba],.btnblk [data-bp],.btnblk [data-bv],.btnblk [data-bn]');if(!t)return;
+  const t=e.target.closest&&e.target.closest('.btnblk [data-bi],.btnblk [data-ba],.btnblk [data-bp],.btnblk [data-bo],.btnblk [data-bv],.btnblk [data-bn]');if(!t)return;
   const c=imgCtx(t);if(!c||c.b.type!=='button')return;
   const b=c.b;
   if(t.dataset.bi){b[t.dataset.bi]=t.value;const sp=c.w.querySelector('.bbtn span'),bt=c.w.querySelector('.bbtn'),hi=!!(b.icon&&ICONS[b.icon])&&!t.value;if(sp){sp.textContent=t.value||(hi?'':'Nuovo pulsante');sp.hidden=hi}if(bt)bt.classList.toggle('bico',hi)}
   else{const a=(b.acts||[]).find(x=>x.id===(t.closest('.bact')||{dataset:{}}).dataset.a);if(!a)return;
     if(t.dataset.bn){const v=(a.vars||[])[+t.dataset.bn];if(v)v.name=t.value}
     else if(t.dataset.bv){const v=(a.vars||[])[+t.dataset.bv];if(v)v.val=t.value}
+    else if(t.dataset.bo){const en=(a.props||[]).find(x=>x.pid===t.dataset.bo);if(en)en.op=t.value}
     else if(t.dataset.bp){const en=(a.props||[]).find(x=>x.pid===t.dataset.bp);if(en){en.val=t.value;if(t.dataset.dm){touchB(b);renderEditor(c.ed,null);return}}}
     else{a[t.dataset.ba]=t.value;if(t.dataset.ba==='target'&&a.type!=='insert'){a.props=[];if(a.type==='editpages'||a.type==='delpages'){a.filters=[];a.fjoin='and'}touchB(b);renderEditor(c.ed,null);return}}}
   touchB(b);save();
@@ -18013,6 +18046,9 @@ tr.rsl>td{background:color-mix(in srgb,var(--accent) 12%,var(--bg))}
 .rrw .rminus{display:block;width:10px;height:2px;border-radius:1px;background:currentColor}
 .rpr{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:6px}.rpr:hover{background:var(--hover)}.rpr .rpn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rpr .pvg{cursor:grab;color:var(--muted);display:inline-flex}
 .rpr.drop-before{box-shadow:0 -2px 0 var(--accent)}.rpr.drop-after{box-shadow:0 2px 0 var(--accent)}
+.rvw{display:flex;gap:6px;align-items:center;width:100%}.rvw .bsel:not(.wide){flex:none;width:auto}.rvb{display:flex;flex-wrap:wrap;gap:4px;align-items:center;text-align:left;min-height:32px;cursor:pointer;background:var(--bg)}.rvb .rchip{margin:0}
+.rpkbox{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 28px 6px 6px;margin:0 8px 6px;border-radius:8px;background:var(--hover);position:relative}.rpkbox .rchip{background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:1px 4px;margin:0}.rpx,.rpclr{border:0;background:transparent;cursor:pointer;color:var(--muted);padding:0 2px;font-size:14px;line-height:1}.rpclr{position:absolute;right:6px;top:8px;width:16px;height:16px;border-radius:50%;background:var(--line)}
+body:has(.btnov) .pop{z-index:130}
 </style>
 
 <script>
