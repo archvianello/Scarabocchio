@@ -725,10 +725,11 @@ a.sbhome{text-decoration:none}
 .dbico:not(.has){color:var(--muted);opacity:0}.dbtl:hover>.dbico,.dbico:focus-visible{opacity:1}@media(hover:none){.dbico:not(.has){opacity:.5}}.app.locked .dbico{pointer-events:none}
 .dblk{position:absolute;left:2px;top:10px;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);pointer-events:none}
 .dblk .ic{width:15px;height:15px}
-.dbi.dbl:has(>.dbname[data-lvl="h1"])>.dblk{top:17px}
-.dbi.dbl:has(>.dbname[data-lvl="h2"])>.dblk{top:14px}
-.dbi.dbl:has(>.dbname[data-lvl="h3"])>.dblk{top:12px}
-.dbi.dbl:has(>.dbname[hidden])>.dblk{display:none}
+.dbi.dbl:has(>.dbtl>.dbname[data-lvl="h1"])>.dblk{top:17px}
+.dbi.dbl:has(>.dbtl>.dbname[data-lvl="h2"])>.dblk{top:14px}
+.dbi.dbl:has(>.dbtl>.dbname[data-lvl="h3"])>.dblk{top:12px}
+.dbi.dbl:has(>.dbtl>.dbname[hidden])>.dblk{display:none}
+.dbi.dbl:has(>.dbtl[hidden])>.dblk{display:none}
 .dbi.dbl.nosrc>.dblk{display:none}
 .dbname[data-lvl="h1"]{font-size:1.9em;font-weight:700;line-height:1.25}
 .dbname[data-lvl="h2"]{font-size:1.5em;font-weight:650;line-height:1.3}
