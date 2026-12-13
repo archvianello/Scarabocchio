@@ -3456,7 +3456,7 @@ function relPop(anchor,rid,pid){
     click:(a,el,dd)=>{
       const cur=Array.isArray(r.v[pid])?r.v[pid]:[],n=el.dataset.n;
       if(a==='rcfg'){cfg(el);return}
-      if(a==='rname'&&cur.includes(n)){closePop();navOpenRow(n);return}
+      if(a==='rname'&&cur.includes(n)){closePop();const f=findRowAny(n);if(f){S=f.db;openPanel(n);if(PMODE!=='side')pmodeSet('side',true)}return}
       if(a==='rname'||a==='rtog'){relSet(db,r,p,cur.includes(n)?cur.filter(x=>x!==n):(one?[n]:[...cur,n]))}
       else if(a==='rnew'){const title=qs.trim();if(!title)return;if(t.src)return;auNewRow(t,title,null,null,false);const nr=t.rows[t.rows.length-1];relSet(db,r,p,one?[nr.id]:[...cur,nr.id]);qs='';const sp=dd.querySelector('.psearch');if(sp)sp.value=''}
       else return;
