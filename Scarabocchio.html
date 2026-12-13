@@ -3442,6 +3442,8 @@ const acctRowOk=(db,r)=>{if(!isCollab())return true;if(rowAccOf(db)==='all')retu
 const personName=p=>p?([p.first,p.last].map(s=>(s||'').trim()).filter(Boolean).join(' ')||'Senza nome'):'';
 const personAv=(p,px)=>p.main?avatarHTML(px,px<30?.5:.4):`<span class="av" style="width:${px}px;height:${px}px;font-size:${Math.round(px*.56)}px;--c:var(--h-${ICOL_SLOTS.includes(p.bg)?p.bg:'blue'})">${icoC(ICONS[p.icon]?p.icon:'user',p.iconColor)}</span>`;
 const personVals=v=>(Array.isArray(v)?v:[]).map(personById).filter(Boolean);
+/* proprietà Persona con limite: p.plim===1 → al massimo 1 persona (altrimenti nessun limite) */
+const personOne=p=>!!p&&p.type==='person'&&p.plim===1;
 const personChip=p=>`<span class="pchip">${personAv(p,20)}<span>${esc(personName(p))}</span></span>`;
 const personOptsHTML=sel=>allPeople().map(p=>`<option value="${esc(p.id)}" ${sel===p.id?'selected':''}>${esc(personName(p))}</option>`).join('');
 /* valore di una relazione nei pulsanti: id separati da virgola + operazione */
@@ -3525,20 +3527,22 @@ function relPop(anchor,rid,pid){
   if(d)d.querySelector('.psearch').focus();
 }
 function personPop(anchor,rid,pid){
-  const r=rowById(rid);let qs='';
+  const r=rowById(rid),one=personOne(prop(pid));let qs='';
   const list=()=>{const cur=personVals(r.v[pid]).map(x=>x.id),t=qs.trim().toLowerCase(),all=allPeople();
     const ps=all.filter(x=>(personName(x)+' '+(x.email||'')).toLowerCase().includes(t));
     return ps.map(x=>`<button class="it ${cur.includes(x.id)?'on':''}" data-p="popt" data-n="${esc(x.id)}">${personAv(x,24)}<span class="pn">${esc(personName(x))}${x.main||x.email?`<small>${x.main?'Account principale'+(x.email?', ':''):''}${esc(x.email||'')}</small>`:''}</span>${cur.includes(x.id)?CKS:''}</button>`).join('')
      +(!all.length?'<div class="empty" style="padding:8px">Nessuna persona. <a href="#impostazioni-collaboratori">Aggiungi collaboratori nelle Impostazioni</a>.</div>':!ps.length?'<div class="empty" style="padding:8px">Nessun risultato.</div>':'')
      +(cur.length?'<button class="it" data-p="pclear">Rimuovi tutti</button>':'')};
   const d=popup(anchor,{width:'260px',
-    build:()=>`<input class="psearch" data-pi="q" placeholder="Cerca un collaboratore…" aria-label="Cerca un collaboratore"><div class="plist">${list()}</div>`,
+    build:()=>`<input class="psearch" data-pi="q" placeholder="Cerca un collaboratore…" aria-label="Cerca un collaboratore">${one?'<div class="mlab">Massimo 1 persona</div>':''}<div class="plist">${list()}</div>`,
     input:(a,el,d)=>{qs=el.value;d.querySelector('.plist').innerHTML=list()},
     click:(a,el,d)=>{
-      if(a==='popt'){const n=el.dataset.n,c=personVals(r.v[pid]).map(x=>x.id);r.v[pid]=c.includes(n)?c.filter(x=>x!==n):[...c,n]}
+      if(a==='popt'){const n=el.dataset.n,c=personVals(r.v[pid]).map(x=>x.id);r.v[pid]=c.includes(n)?c.filter(x=>x!==n):(one?[n]:[...c,n])}
       else if(a==='pclear')r.v[pid]=[];
       else return;
-      markRow(r,S);save();refreshAll();d.querySelector('.plist').innerHTML=list()}});
+      markRow(r,S);save();refreshAll();
+      if(one&&a==='popt'&&(r.v[pid]||[]).length){closePop();return}
+      d.querySelector('.plist').innerHTML=list()}});
   if(d)d.querySelector('.psearch').focus();
 }
 let pDel=null,pT=null,pEdit=null,tpDel=null,tpRm=null,tgDel=null;
@@ -3816,7 +3820,7 @@ function pbApply(db,r,q,a){
   else if(t==='select'||t==='status')v=op==='clear'?null:(a.val||cur);
   else if(t==='multi'){const arr=Array.isArray(cur)?cur.slice():[];v=op==='clear'?[]:op==='add'?(a.val&&!arr.includes(a.val)?arr.concat(a.val):arr):op==='rm'?arr.filter(x=>x!==a.val):(a.val?[a.val]:arr)}
   else if(t==='date'){if(op==='clear')v=null;else if(op==='today')v=dxIso(new Date());else if(DT_ACTR.includes(op))v=fromDn(dtRef(op,null,todayDn()));else if(op==='plus'){const d=new Date();d.setDate(d.getDate()+(parseInt(a.val,10)||0));v=dxIso(d)}else v=/^\d{4}-\d\d-\d\d/.test(a.val||'')?String(a.val).slice(0,10):cur}
-  else if(t==='person')v=op==='clear'?[]:op==='me'?[acctId()]:(a.val?[a.val]:cur);
+  else if(t==='person'){v=op==='clear'?[]:op==='me'?[acctId()]:(a.val?[a.val]:cur);if(personOne(q)&&Array.isArray(v))v=v.slice(0,1)}
   else if(t==='relation'){relSet(db,r,q,relOpApply(cur,relIdsOf(a.val),op));v=r.v[q.id]}
   else v=op==='clear'?'':btnInterp(db,r,a.val,false);
   r.v[q.id]=v;markRow(r,db);
@@ -4652,7 +4656,7 @@ function tbPanel(tb){
    +`<div class="tbd" role="group" aria-label="Giorni di lavoro">${TB_N.map((n,k)=>`<button type="button" data-p="tbd_${i}_${k}" aria-pressed="${z.d.includes(k)}" title="${TB_NL[k]}" aria-label="${TB_NL[k]}">${n.charAt(0)}</button>`).join('')}</div>`
    +`<div class="tbh"><label>Dalle<input class="dpin" data-pc="tbs_${i}" value="${esc(z.s)}" autocomplete="off" aria-label="Inizio orario di lavoro"></label><label>Alle<input class="dpin" data-pc="tbe_${i}" value="${esc(z.e)}" autocomplete="off" aria-label="Fine orario di lavoro"></label>`
    +(bl.length>1?`<button type="button" class="tbrm" data-p="tbx_${i}" title="Rimuovi questa fascia" aria-label="Rimuovi fascia ${i+1}">×</button>`:'')+`</div></div>`).join('')
-   +`<button type="button" class="it tbadd" data-p="tbadd">+ Aggiungi time block</button>`
+   +`<button type="button" class="it tbadd" data-p="tbadd">+ Aggiungi fascia oraria</button>`
    +`<p class="tbn">I giorni non selezionati in nessuna fascia vengono saltati nel calendario e nella timeline.</p></div>`;
 }
 const setDX=(r,p,x)=>{const c={};Object.keys(x||{}).forEach(k=>{if(x[k]!==''&&x[k]!=null)c[k]=x[k]});if(Object.keys(c).length)r.v[p.id+'~x']=c;else delete r.v[p.id+'~x']};
@@ -4687,7 +4691,7 @@ function dateText(p,r){
 }
 function dateSpan(p,r){
   const t=dateText(p,r);if(!t)return '';
-  const f=remFire(p,r,DX(r,p)),tb=tbOf(r,p),ti=tb?` title="${esc('Time block: '+tbSummary(tb))}"`:'';
+  const f=remFire(p,r,DX(r,p)),tb=tbOf(r,p),ti=tb?` title="${esc('Fasce orarie: '+tbSummary(tb))}"`:'';
   return f==null?`<span${ti}>${esc(t)}</span>`:`<span class="dtr${f<=Date.now()?' late':''}" data-fire="${f}"${ti}>${esc(t)}</span>`;
 }
 function parseDateIn(s,p){
@@ -4755,7 +4759,7 @@ function dateCellPop(anchor,rid,pid){
     +(e?`<div class="dpf"><input class="dpin${sel==='e'?' on':''}" data-p="dsel_e" data-pc="de" value="${esc(dnOk(x.e)?dFmt(f,x.e):'')}" placeholder="Data di fine" autocomplete="off" aria-label="Data di fine">${t?`<input class="dpin dpt" data-pc="dte" value="${esc(tF(f,x.et))}" placeholder="Ora" autocomplete="off" aria-label="Ora di fine">`:''}</div>`:'')
     +`<div class="dph"><b>${esc(mt.charAt(0).toUpperCase()+mt.slice(1))}</b><button type="button" class="dpb" data-p="dtoday">${t?'Ora':'Oggi'}</button><button type="button" class="dpb" data-p="dprev" aria-label="Mese precedente">${ico('chevron-left')}</button><button type="button" class="dpb" data-p="dnext" aria-label="Mese successivo">${ico('chevron-right')}</button></div>`
     +`<div class="dpw">${['Lun','Mar','Mer','Gio','Ven','Sab','Dom'].map(x=>`<span>${x}</span>`).join('')}</div><div class="dpg">${cells}</div><div class="sep"></div>`
-    +tg('dtend','Data di fine',e)+(e?(()=>{const te=tbEff(x,p);return tg('dtb','Time block: giorni e orari di lavoro',!!te)+(te?tbPanel(te):'')})():'')+rv('dfmt','Formato data',DFMT.find(z=>z[0]===(p.dfmt||'short'))[1])+tg('dtime','Includi ora',t)
+    +tg('dtend','Data di fine',e)+(e?(()=>{const te=tbEff(x,p);return tg('dtb','Fasce orarie: giorni e orari di lavoro',!!te)+(te?tbPanel(te):'')})():'')+rv('dfmt','Formato data',DFMT.find(z=>z[0]===(p.dfmt||'short'))[1])+tg('dtime','Includi ora',t)
     +(t?rv('dtfmt','Formato ora',TFMT.find(z=>z[0]===(p.tfmt||'h24'))[1])+rv('dtz','Fuso orario',tzLab(x.tz)):'')
     +'<div class="sep"></div>'
     +`<button type="button" class="it" data-p="dclear">Cancella</button>`;
@@ -6464,7 +6468,7 @@ function calHTML(v){
   });
   const ev=(o,lane)=>{
     const r=o.r,full=o.c0===0||o.a===o.s0,pr=full?evProps(r,v):'';
-    return `<div class="ev${pr?' evx':''}${o.l?'':' cl'}${o.rt?'':' cr'}" draggable="true" data-act="open" data-row="${r.id}" data-a="${o.a}" data-s0="${o.s0}" ${ccd(r)} style="${ccv(r)}grid-column:${o.c0+1}/${o.c1+2};grid-row:${lane+2}"${o.tb?` title="${esc('Time block: '+tbSummary(o.tb))}"`:''}>${o.hs&&rz?'<i class="evg evg-l" data-h="l"></i>':''}<div class="evt">${rowIcoS(r)}${esc(rowTitle(r))||'<span class="ph">Senza titolo</span>'}</div>${pr}${o.he&&rz?'<i class="evg evg-r" data-h="r"></i>':''}</div>`;
+    return `<div class="ev${pr?' evx':''}${o.l?'':' cl'}${o.rt?'':' cr'}" draggable="true" data-act="open" data-row="${r.id}" data-a="${o.a}" data-s0="${o.s0}" ${ccd(r)} style="${ccv(r)}grid-column:${o.c0+1}/${o.c1+2};grid-row:${lane+2}"${o.tb?` title="${esc('Fasce orarie: '+tbSummary(o.tb))}"`:''}>${o.hs&&rz?'<i class="evg evg-l" data-h="l"></i>':''}<div class="evt">${rowIcoS(r)}${esc(rowTitle(r))||'<span class="ph">Senza titolo</span>'}</div>${pr}${o.he&&rz?'<i class="evg evg-r" data-h="r"></i>':''}</div>`;
   };
   let g='';
   for(let w=0;w<weeks;w++){
@@ -6560,7 +6564,7 @@ function rowFromTpl(tp){
 function addRow(pre){
   const v=view(),r=rowFromTpl(tplDefault());
   S.props.forEach(p=>{if(p.type==='status'){stNorm(p);if(p.def&&(r.v[p.id]==null||r.v[p.id]===''))r.v[p.id]=p.def}});
-  (v.fjoin==='or'?[]:v.filters).forEach(f=>{if(fIsG(f))return;const p=prop(f.prop);const fv=Array.isArray(f.value)?f.value:(f.value?[f.value]:[]);if(p&&f.op==='is'&&fv.length&&(isSel(p.type)||p.type==='person'))r.v[p.id]=p.type==='multi'||p.type==='person'?fv:fv[0]});
+  (v.fjoin==='or'?[]:v.filters).forEach(f=>{if(fIsG(f))return;const p=prop(f.prop);const fv=Array.isArray(f.value)?f.value:(f.value?[f.value]:[]);if(p&&f.op==='is'&&fv.length&&(isSel(p.type)||p.type==='person'))r.v[p.id]=p.type==='multi'||p.type==='person'?(personOne(p)?fv.slice(0,1):fv):fv[0]});
   Object.assign(r.v,pre||{});
   if(isCollab()&&!acctRowOk(S,r)){const pp=S.props.find(p=>p.type==='person');if(pp)r.v[pp.id]=[acctId()]}
   S.props.forEach(q=>{if(q.type==='seq'&&(r.v[q.id]==null||r.v[q.id]===''))r.v[q.id]=nextSeq(S,q)});
@@ -7035,8 +7039,7 @@ function propsPop(anchor,startAdd){
       if(a==='add'&&el.dataset.t==='relation'){RF={db:here(),name:'',limit:0,two:false,backName:'',limOpen:false};relMode='form';dd.refresh();const i=dd.querySelector('[data-pi="rfname"]');if(i)i.focus();return}
       if(a==='add'){const t=el.dataset.t,p={id:'p_'+uid(),name:TYPES[t],type:t};
         if(t==='button')p.btn=btnDefault();
-        if(t==='select'||t==='multi')p.options=[];
-        else if(isSel(t))p.options=[{name:'Opzione 1',color:'blue'},{name:'Opzione 2',color:'green'}];
+        if(isSel(t))p.options=[];
         p.name=uniqPropName(S,p.name);
         S.props.push(p);S.rows.forEach(r=>{r.v[p.id]=t==='multi'||t==='person'?[]:t==='checkbox'?false:null});
         if(isAuto(t))S.rows.forEach(r=>autoSync(S,r));
@@ -7252,7 +7255,7 @@ function stNorm(p){
   os.forEach((o,i)=>{if(!STG.some(g=>g[0]===o.g))o.g=i===0?'todo':(i===n-1&&n>1?'done':'prog')});
   const by=g=>os.filter(o=>o.g===g);
   p.options=[...by('todo'),...by('prog'),...by('done')];
-  if(p.def&&!p.options.some(o=>o.name===p.def&&o.g==='todo'))p.def=null;
+  if(p.def&&!p.options.some(o=>o.name===p.def))p.def=null;
   if(!p.def){const f=p.options.find(o=>o.g==='todo');if(f)p.def=f.name}
   return p;
 }
@@ -7933,8 +7936,8 @@ function propMenu(anchor,pid,startMode){
     const gl=(STG.find(x=>x[0]===o.g)||[])[1]||'';
     return `<div class="vmhead"><button type="button" class="it" data-p="sback" style="width:auto" aria-label="Indietro">${ico('arrow-left-basic')}</button><h5 style="margin:0;flex:1">Stato: ${esc(gl)}</h5></div>
       <div class="vs-name"><input type="text" data-pc="soname" data-pi="soname" value="${esc(o.name)}" aria-label="Nome dello stato" autocomplete="off"></div>
-      ${o.g==='todo'&&p.def!==o.name?'<button type="button" class="it" data-p="sdef">Imposta come predefinito</button>':''}
-      <button type="button" class="it danger" data-p="sdel">Elimina</button>
+      <button type="button" class="it" data-p="sdel"><span class="vi">${ico('delete')}</span><span class="pml">Elimina</span></button>
+      ${p.def!==o.name?'<button type="button" class="it" data-p="sdef"><span class="vi">'+ico('flag')+'</span><span class="pml">Imposta come predefinito</span></button>':''}
       <div class="sep"></div><h5>Colori</h5>`+COLORS.map(c=>`<button type="button" class="it" data-p="scol" data-c="${c}"><span class="chip c-${c}"><i class="dot"></i>${colLabel(c)}</span>${o.color===c?CKS:''}</button>`).join('');
   };
   const optBack=t=>`<div class="vmhead"><button type="button" class="it" data-p="oback" style="width:auto" aria-label="Indietro">${ico('arrow-left-basic')}</button><h5 style="margin:0;flex:1">${t}</h5></div>`;
@@ -7980,6 +7983,9 @@ function propMenu(anchor,pid,startMode){
           +`<div class="rsh"><div class="rsl">Mostra come</div><div class="rtl">`+[['number','Numero','<b>42</b>'],['bar','Barra','<span class="rbar"><i style="width:55%"></i></span>'],['ring','Anello','<span class="rring" style="--v:60"></span>']].map(([k,l,pv])=>`<button type="button" class="rt${show===k?' on':''}" data-p="rls_${k}"><span class="rtv">${pv}</span><span>${l}</span></button>`).join('')+`</div>${show!=='number'?`<div class="rext"><button type="button" class="it" data-p="rl_col"><span class="pml">Colore</span><span class="msc"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;background:${rcolVar(rcolOf(p))}"></span>${rcolLab(rcolOf(p))}</span><span class="pms">${ico('chevron-right')}</span></button><div class="rdv"><label for="rdiv">Dividi per</label><input id="rdiv" type="number" min="1" step="any" data-pi="rdiv" value="${+p.div>0?+p.div:100}" aria-label="Dividi per"></div><button type="button" class="it" data-p="rlnum"><span class="pml">Mostra numero</span><span class="sw2 ${p.shownum===false?'':'on'}" aria-hidden="true"></span></button></div>`:''}<div class="rnote">Le modifiche si applicano a tutte le viste che mostrano questa proprietà.</div></div>`:'');
     }
     if(mode==='rlimit')return back('Limite')+row('rl1','','1 pagina',{on:p.rlim===1})+row('rl0','','Nessun limite',{on:p.rlim!==1});
+    if(mode==='plimit'&&p.type==='person')return back('Limite')+row('pl1','','1 persona',{on:p.plim===1})+row('pl0','','Nessun limite',{on:p.plim!==1});
+    if(mode==='edit'&&p.type==='person')return back('Modifica proprietà')
+      +`<button type="button" class="it" data-p="plimit"><span class="vi">${ico('123')}</span><span class="pml">Limite</span><span class="msc">${p.plim===1?'1 persona':'Nessun limite'}</span><span class="pms">${ico('chevron-right')}</span></button>`;
     if(mode==='edit'&&p.type==='relation'){const t=relDb(p),tn=!t?'Database eliminato':p.rdb===rootOf(S)?'Questo database':dbLabel(t);
       return back('Modifica proprietà')+`<button type="button" class="it" disabled title="Il database collegato non si può cambiare"><span class="vi">${ico('table')}</span><span class="pml">Collegato a</span><span class="msc">${esc(tn)}</span></button>`
         +`<button type="button" class="it" data-p="rlimit"><span class="vi">${ico('123')}</span><span class="pml">Limite</span><span class="msc">${p.rlim===1?'1 pagina':'Nessun limite'}</span><span class="pms">${ico('chevron-right')}</span></button>`
@@ -7988,9 +7994,9 @@ function propMenu(anchor,pid,startMode){
       const dr=(a,ic,label,val)=>`<button type="button" class="it" data-p="${a}"><span class="vi">${ico(ic)}</span><span class="pml">${label}</span><span class="msc">${esc(val)}</span><span class="pms">${ico('chevron-right')}</span></button>`;
       if(mode==='dd_fmt')return back('Formato data')+DFMT.map(([k,l])=>row('ddf_'+k,'',l,{on:(p.dfmt||'short')===k})).join('');
       if(mode==='dd_time')return back('Formato ora')+TFMT.map(([k,l])=>row('ddt_'+k,'',l,{on:(p.tfmt||'h24')===k})).join('');
-      if(mode==='dd_tb'){const tp=tbNorm(p.tbp);return back('Time block')+`<button type="button" class="it dprow" data-p="ddtb_on" role="switch" aria-checked="${!!tp}"><span class="pml">Attiva time block</span><span class="sw${tp?' on':''}"></span></button>`+(tp?tbPanel(tp):'')+'<div class="empty" style="padding:6px 8px">Vale per tutte le righe con data di inizio e fine. Dal selettore di ogni cella puoi comunque cambiarlo o escluderlo per quella riga.</div>'}
+      if(mode==='dd_tb'){const tp=tbNorm(p.tbp);return back('Fasce orarie')+`<button type="button" class="it dprow" data-p="ddtb_on" role="switch" aria-checked="${!!tp}"><span class="pml">Attiva fasce orarie</span><span class="sw${tp?' on':''}"></span></button>`+(tp?tbPanel(tp):'')+'<div class="empty" style="padding:6px 8px">Vale per tutte le righe con data di inizio e fine. Dal selettore di ogni cella puoi comunque cambiarlo o escluderlo per quella riga.</div>'}
       if(mode==='dd_not')return back('Notifiche')+NOTP(p).map(([k,l])=>row('ddn_'+k,'',l,{on:(p.notif||'none')===k})).join('')+'<div class="empty" style="padding:6px 8px">Valgono per tutte le date della proprietà. Senza ora, i promemoria in minuti o ore scattano il giorno stesso alle 9:00.</div>';
-      return back('Modifica proprietà')+dr('dd_fmt','calendar','Formato data',DFMT.find(z=>z[0]===(p.dfmt||'short'))[1])+dr('dd_time','clock','Formato ora',TFMT.find(z=>z[0]===(p.tfmt||'h24'))[1])+(p.type==='date'?dr('dd_tb','calendar','Time block',tbNorm(p.tbp)?tbSummary(tbNorm(p.tbp)):'Nessuno')+dr('dd_not','alarm','Notifiche',NOTP(p).find(z=>z[0]===(p.notif||'none'))[1])+(()=>{const ds=(S.rows||[]).filter(r=>dnOk(r.v&&r.v[p.id])),on=ds.length?ds.every(r=>DX(r,p).t):!!p.tinc;return `<button type="button" class="it" data-p="dd_tinc"><span class="vi">${ico('clock')}</span><span class="pml">Includi ora</span><span class="sw2 ${on?'on':''}" aria-hidden="true"></span></button>`})():'');
+      return back('Modifica proprietà')+dr('dd_fmt','calendar','Formato data',DFMT.find(z=>z[0]===(p.dfmt||'short'))[1])+(p.type==='date'?(()=>{const ds=(S.rows||[]).filter(r=>dnOk(r.v&&r.v[p.id])),on=ds.length?ds.every(r=>DX(r,p).t):!!p.tinc;return `<button type="button" class="it" data-p="dd_tinc"><span class="vi">${ico('clock')}</span><span class="pml">Includi ora</span><span class="sw2 ${on?'on':''}" aria-hidden="true"></span></button>`})():'')+dr('dd_time','clock','Formato ora',TFMT.find(z=>z[0]===(p.tfmt||'h24'))[1])+(p.type==='date'?dr('dd_not','alarm','Notifiche',NOTP(p).find(z=>z[0]===(p.notif||'none'))[1])+dr('dd_tb','calendar','Fasce orarie',tbNorm(p.tbp)?tbSummary(tbNorm(p.tbp)):'Nessuna'):'');
     }
     if(mode==='edit'&&p.type==='formula')return back('Modifica proprietà')+row('fmedit','formula','Modifica formula',{sub:1});
     if(mode==='edit')return back('Modifica proprietà')+(isSel(p.type)?optListHTML():'<div class="empty" style="padding:8px">Nessuna impostazione aggiuntiva per questo tipo di proprietà.</div>');
@@ -8093,6 +8099,10 @@ function propMenu(anchor,pid,startMode){
           if(p.def===n)p.def=null;stNorm(p);sidx=-1;save();go('edit');renderBody();return}
       }
       if(a==='rlimit'){go('rlimit');return}
+      if(a==='plimit'&&p.type==='person'){go('plimit');return}
+      if((a==='pl1'||a==='pl0')&&p.type==='person'){p.plim=a==='pl1'?1:0;
+        if(p.plim===1)S.rows.forEach(r=>{const x=r.v&&r.v[p.id];if(Array.isArray(x)&&x.length>1){r.v[p.id]=x.slice(0,1);markRow(r,S)}});
+        save();go('edit');render();return}
       if(a==='rl1'||a==='rl0'){p.rlim=a==='rl1'?1:0;
         if(p.rlim===1)S.rows.forEach(r=>{const x=r.v[p.id];if(Array.isArray(x)&&x.length>1)relSet(S,r,p,x.slice(0,1))});
         save();go('edit');render();if(p.rdb!==rootOf(S))renderInstances(p.rdb);return}
@@ -8106,7 +8116,7 @@ function propMenu(anchor,pid,startMode){
       if(a==='phold'){toast('Funzione in arrivo');return}
       if(a==='fmedit'){closePop();setTimeout(()=>openFormulaEditor(pid),0);return}
       if(a==='btnedit'){closePop();setTimeout(()=>openBtnEditor(pid),0);return}
-      if(a==='pback'){go(({rl_rel:'edit',rl_tgt:'edit',rl_calc:'edit',rl_fmt:'edit',rl_dec:'edit',rl_cnt:'rl_calc',rl_pct:'rl_calc',rl_more:'rl_calc',rl_col:'edit',priv:'access'})[mode]||'main');return}
+      if(a==='pback'){go(({rl_rel:'edit',rl_tgt:'edit',rl_calc:'edit',rl_fmt:'edit',rl_dec:'edit',rl_cnt:'rl_calc',rl_pct:'rl_calc',rl_more:'rl_calc',rl_col:'edit',priv:'access',plimit:'edit'})[mode]||'main');return}
       if(/^rl_/.test(a)){go(a);return}
       if(a.startsWith('rlk_')){p.bcol=a.slice(4);save();go('edit');render();return}
       if(a==='rlnum'){p.shownum=p.shownum===false;if(p.shownum)delete p.shownum;else p.shownum=false;save();d.refresh();render();return}
