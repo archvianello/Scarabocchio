@@ -8589,8 +8589,10 @@ document.addEventListener('pointerdown',e=>{
     const d=dayAt(lx,ly);
     if(d!=null){if(h==='l'){ns=Math.min(d,e0);ne=e0}else{ne=Math.max(d,s0);ns=s0}const k=ns+'|'+ne;if(k!==key){key=k;paint()}}
     /* la card segue il puntatore pixel per pixel nella sua riga */
-    if(h==='r'){ev.style.justifySelf='start';ev.style.width=Math.max(26,Math.min(wr.right-er.left,lx-er.left))+'px'}
-    else{ev.style.justifySelf='end';ev.style.width=Math.max(26,Math.min(er.right-wr.left,er.right-lx))+'px'}
+    /* misure in pixel della finestra; la larghezza va data in pixel CSS, quindi si divide per lo zoom dell'interfaccia */
+    const z=ZF()||1,dx=lx-px;
+    if(h==='r'){ev.style.justifySelf='start';ev.style.width=Math.max(26,Math.min(wr.right-er.left,er.width+dx))/z+'px'}
+    else{ev.style.justifySelf='end';ev.style.width=Math.max(26,Math.min(er.right-wr.left,er.width-dx))/z+'px'}
   };
   const mv=m=>{lx=m.clientX;ly=m.clientY;if(!act){if(Math.hypot(lx-px,ly-py)<4)return;act=true}if(!raf)raf=requestAnimationFrame(frame)};
   const sc=()=>{M=meta()};
