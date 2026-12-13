@@ -718,7 +718,11 @@ a.sbhome{text-decoration:none}
 .dbname{width:100%;border:0;background:none;padding:4px 2px;font-weight:600;font-size:1.1em;font-family:var(--font-head);border-radius:var(--radius)}
 .dbname:hover,.dbname:focus{background:var(--hover);outline:0}
 .dbi.dbl{position:relative}
-.dbi.dbl>.dbname{padding-left:22px}
+.dbi.dbl>.dbtl{padding-left:22px}
+.tlin{position:relative}.tldrop{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--accent) 22%,transparent);pointer-events:none;z-index:1}.tldrop::after{content:attr(data-l);position:absolute;top:2px;left:100%;margin-left:4px;font-size:12px;white-space:nowrap;background:var(--fg);color:var(--bg);padding:1px 6px;border-radius:4px}.undated .ev[draggable]{cursor:grab}
+.dbtl{display:flex;align-items:center;gap:2px}.dbtl>.dbname{flex:1;min-width:0;width:auto}.dbtl:has(>.dbname[hidden]),.dbi.nosrc>.dbtl{display:none}
+.dbico{flex:none;display:inline-flex;align-items:center;justify-content:center;width:1.6em;height:1.6em;padding:0;border:0;background:none;border-radius:var(--radius);cursor:pointer;color:var(--fg)}.dbico:hover{background:var(--hover)}.dbico .ic{width:1.15em;height:1.15em}
+.dbico:not(.has){color:var(--muted);opacity:0}.dbtl:hover>.dbico,.dbico:focus-visible{opacity:1}@media(hover:none){.dbico:not(.has){opacity:.5}}.app.locked .dbico{pointer-events:none}
 .dblk{position:absolute;left:2px;top:10px;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);pointer-events:none}
 .dblk .ic{width:15px;height:15px}
 .dbi.dbl:has(>.dbname[data-lvl="h1"])>.dblk{top:17px}
@@ -6199,7 +6203,7 @@ function addDateProp(){
   const p={id:'p_'+uid(),name:n,type:'date'};S.props.push(p);S.rows.forEach(r=>{r.v[p.id]=null});hideNew(S,p.id,view());save();render();
 }
 const noDateHTML=()=>'<p class="empty">Aggiungi una proprietà di tipo Data per usare questa vista.</p><button class="addrow" data-act="adddateprop"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-add"/></svg> Aggiungi proprietà Data</button>';
-const undatedHTML=l=>l.length?`<div class="undated"><span class="cnt">Senza data (${l.length})</span>${l.map(r=>`<span class="ev" data-act="open" data-row="${r.id}" ${ccd(r)} style="${ccv(r)}">${rowIcoS(r)}${esc(rowTitle(r))||'Senza titolo'}</span>`).join('')}</div>`:'';
+const undatedHTML=l=>l.length?`<div class="undated"><span class="cnt">Senza data (${l.length})</span>${l.map(r=>`<span class="ev" draggable="true" data-act="open" data-row="${r.id}" ${ccd(r)} style="${ccv(r)}">${rowIcoS(r)}${esc(rowTitle(r))||'Senza titolo'}</span>`).join('')}</div>`:'';
 const OPNB=r=>`<button type="button" class="opn" data-act="open" data-row="${r.id}">Apri</button>`;
 function evProps(r,v,inl){
   const ps=shownProps(v).filter(p=>p!==S.props[0]);if(!ps.length)return '';
@@ -6292,7 +6296,7 @@ function tlHTML(v){
     }
     return hd+`<div class="tlr"><div class="tll" data-act="open" data-row="${r.id}" style="height:${rh}px"><span class="tlttl">${rowIcoS(r)}${ti||'<span class="ph">Senza titolo</span>'}</span>${v.tlTable?OPNB(r):''}</div><div class="tlt" style="width:${W}px;height:${rh}px;${bg}"><div class="tlbar${pr?' tlc':''}${sk?' tlsk':''}" data-act="open" data-row="${r.id}" data-s="${s}" data-e="${e}" data-ppd="${ppd}" title="${tt}" ${ccd(r)} style="${ccv(r)}left:${(s-lo)*ppd}px;width:${Math.max((e-s+1)*ppd,8)}px;${pr?'height:'+(rh-10)+'px':''}">${sk}<div class="tlw"${off?` style="padding-left:${off+8}px"`:''}><span class="evt">${rowIcoS(r)}${ti||'<span class="ph">Senza titolo</span>'}</span>${pr}</div>${ep||rg?'<i class="tlg tlg-l" data-h="l"></i><i class="tlg tlg-r" data-h="r"></i>':''}</div></div></div>`}).join('');
   const zoom=`<div class="seg">${[['day','Giorni'],['week','Settimane'],['month','Mesi']].map(([k,l])=>`<button type="button" data-act="tlzoom" data-s="${k}" aria-pressed="${sc===k}">${l}</button>`).join('')}</div>`;
-  return `<div class="calbar"><button class="tb" data-act="tltoday">Oggi</button>${zoom}</div><div class="tlscroll" data-v="${v.id}"><div class="tlin${v.tlTable?' wtbl':''}" style="width:calc(var(--lw) + ${W}px)"><div class="tlr tlh"><div class="tll"></div><div class="tlt" style="width:${W}px"><div class="tlrow">${top}</div><div class="tlrow">${bot}</div></div></div>${rowsH}<div class="tltd" style="left:calc(var(--lw) + ${(t-lo)*ppd+ppd/2}px)"></div></div></div>`+(items.length?'':'<p class="empty">Nessun elemento con una data.</p>')+undatedHTML(und);
+  return `<div class="calbar"><button class="tb" data-act="tltoday">Oggi</button>${zoom}</div><div class="tlscroll" data-v="${v.id}"><div class="tlin${v.tlTable?' wtbl':''}" style="width:calc(var(--lw) + ${W}px)" data-lo="${lo}" data-days="${days}"><div class="tlr tlh"><div class="tll"></div><div class="tlt" style="width:${W}px"><div class="tlrow">${top}</div><div class="tlrow">${bot}</div></div></div>${rowsH}<div class="tltd" style="left:calc(var(--lw) + ${(t-lo)*ppd+ppd/2}px)"></div></div></div>`+(items.length?'':'<p class="empty">Nessun elemento con una data.</p>')+undatedHTML(und);
 }
 function tlAfter(host,v){
   const s=host.querySelector('.tlscroll');if(!s)return;
@@ -8475,7 +8479,27 @@ let dragOff=0;
 const calDayAt=e=>{const t=e.target.closest&&e.target.closest('.day[data-date]');if(t)return t;const w=e.target.closest&&e.target.closest('.calw');if(!w)return null;const ds=w.querySelectorAll(':scope>.day'),nc=ds.length||7,rc=w.getBoundingClientRect(),i=Math.max(0,Math.min(nc-1,Math.floor((e.clientX-rc.left)/rc.width*nc)));return ds[i]||null};
 document.addEventListener('dragstart',e=>{const c=e.target.closest&&e.target.closest('.ev[data-row][draggable]');if(c){dragId=c.dataset.row;dragOff=(+c.dataset.a-+c.dataset.s0)||0;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',dragId)}catch(x){}}});
 document.addEventListener('dragover',e=>{const c=calDayAt(e);if(c&&dragId){e.preventDefault();document.querySelectorAll('.day.over').forEach(x=>x!==c&&x.classList.remove('over'));c.classList.add('over')}});
-document.addEventListener('dragend',()=>document.querySelectorAll('.day.over').forEach(x=>x.classList.remove('over')));
+document.addEventListener('dragend',()=>{dragId=null;document.querySelectorAll('.day.over').forEach(x=>x.classList.remove('over'));tlDropClear()});
+/* timeline: una chip senza data lasciata sulla linea del tempo prende la data di quel punto */
+function tlDropClear(){document.querySelectorAll('.tldrop').forEach(x=>x.remove())}
+function tlDayAt(e){
+  const sc=e.target.closest&&e.target.closest('.tlscroll'),inn=sc&&sc.querySelector('.tlin'),h=inn&&inn.querySelector('.tlh>.tlt');if(!h)return null;
+  const r=h.getBoundingClientRect(),n=+inn.dataset.days,i=Math.floor((e.clientX-r.left)/(r.width/n));
+  return i<0||i>=n?null:{sc,inn,h,i,day:+inn.dataset.lo+i,n};
+}
+document.addEventListener('dragover',e=>{
+  if(!dragId)return;const t=tlDayAt(e);if(!t){tlDropClear();return}
+  e.preventDefault();let m=t.inn.querySelector('.tldrop');
+  if(!m){tlDropClear();m=document.createElement('div');m.className='tldrop';t.inn.appendChild(m)}
+  const w=t.h.offsetWidth/t.n;m.style.left=(t.h.offsetLeft+t.i*w)+'px';m.style.width=Math.max(w,3)+'px';m.dataset.l=dLab(t.day,{day:'numeric',month:'short'});
+});
+document.addEventListener('drop',e=>{
+  const t=dragId&&tlDayAt(e);if(!t)return;e.preventDefault();tlDropClear();ctxFrom(t.sc);
+  const sp=dateCfg(view()).sp,id=dragId;dragId=null;
+  if(!sp||!rowById(id))return;
+  if(sp.type!=='date'){toast('La data è calcolata: non si può impostare');return}
+  setVal(id,sp.id,fromDn(t.day));renderInstances(S.id);
+});
 document.addEventListener('drop',e=>{
   const c=calDayAt(e);if(!c||!dragId)return;e.preventDefault();ctxFrom(c);
   const sp=dateCfg(view()).sp;
@@ -8828,8 +8852,15 @@ function queueFormulaDependents(changed){
 }
 function applyDbTitle(db){
   const l=db.titleLevel||'';
-  document.querySelectorAll('.dbi[data-db="'+db.id+'"] .dbname').forEach(n=>{n.dataset.lvl=l;n.hidden=l==='none'});
+  document.querySelectorAll('.dbi[data-db="'+db.id+'"] .dbname').forEach(n=>{n.dataset.lvl=l;n.hidden=l==='none';
+    const b=n.parentElement.querySelector('.dbico');if(!b)return;const has=!!ICONS[db.icon];b.classList.toggle('has',has);b.innerHTML=has?icoC(db.icon,db.iconColor):ico('smile');b.style.fontSize=getComputedStyle(n).fontSize});
 }
+document.addEventListener('click',e=>{
+  const el=e.target.closest&&e.target.closest('.dbico');if(!el)return;
+  const db=ROOT.dbs[el.closest('.dbi').dataset.db];if(!db)return;e.stopPropagation();
+  const set=(m,c)=>{db.icon=m;db.iconColor=c;save();applyDbTitle(db);renderSidebar()};
+  iconPicker(el,{icon:db.icon,color:db.iconColor,onPick:set,onColor:c=>set(db.icon,c),onRemove:()=>set('','')});
+});
 function mountDbs(root){
   const ps=S,pc=CTX;
   root.querySelectorAll('.dbi').forEach(el=>{
@@ -9463,7 +9494,7 @@ function blockHTML(b,n,only){
     return `<div class="blk bdblk" data-id="${b.id}" data-type="board">${handles}<div class="bc">${b.fid
       ?`<div class="bdwrap"><div class="bdbox" data-ed="bdopen" data-fid="${esc(b.fid)}" role="button" tabindex="0" aria-label="Apri la lavagna"></div><button type="button" class="tbi bdchg" data-ed="bdopen" aria-label="Apri la lavagna" title="Apri la lavagna">${ico('expand')}</button></div>`
       :`<button type="button" class="fileadd bdadd" data-ed="bdopen"><span class="fic">${ico('pencil')}</span><span>Nuova lavagna: clicca per disegnare</span></button>`}</div></div>`}
-  if(b.type==='database'){const _d=ROOT.dbs[b.db],_lk=!!(_d&&_d.src),_sd=_lk?ROOT.dbs[_d.src]:null;return `<div class="blk" data-id="${b.id}" data-type="database">${handles}<div class="bc"><div class="dbi${_lk?' dbl':''}" data-db="${esc(b.db)}">${_lk?`<span class="dblk" title="Vista collegata del database «${esc((_sd&&_sd.name)||'Database senza titolo')}»">${ico('arrow-northeast')}</span>`:''}<input type="text" class="dbname" placeholder="${_lk?'Vista collegata senza titolo':'Database senza titolo'}" aria-label="${_lk?'Nome della vista collegata':'Nome del database'}"><div class="dbhead"><nav class="tabs" aria-label="Viste"></nav><div class="toolbar"></div></div><div class="fbarw"></div><div class="dbbody"></div></div></div></div>`}
+  if(b.type==='database'){const _d=ROOT.dbs[b.db],_lk=!!(_d&&_d.src),_sd=_lk?ROOT.dbs[_d.src]:null;return `<div class="blk" data-id="${b.id}" data-type="database">${handles}<div class="bc"><div class="dbi${_lk?' dbl':''}" data-db="${esc(b.db)}">${_lk?`<span class="dblk" title="Vista collegata del database «${esc((_sd&&_sd.name)||'Database senza titolo')}»">${ico('arrow-northeast')}</span>`:''}<div class="dbtl"><button type="button" class="dbico" aria-label="Icona del database" title="Icona del database"></button><input type="text" class="dbname" placeholder="${_lk?'Vista collegata senza titolo':'Database senza titolo'}" aria-label="${_lk?'Nome della vista collegata':'Nome del database'}"></div><div class="dbhead"><nav class="tabs" aria-label="Viste"></nav><div class="toolbar"></div></div><div class="fbarw"></div><div class="dbbody"></div></div></div></div>`}
   if(b.type==='page'&&b.row){const f=findRowAny(b.row);return `<div class="blk" data-id="${b.id}" data-type="page">${handles}<div class="bc">${f?`<button type="button" class="pglink" data-row="${f.r.id}">${wkRowIcon(f.r)}<span>${esc(wkRowTitle(f.db,f.r))}</span></button>`:'<span class="pglink gone">Pagina eliminata</span>'}</div></div>`}
   if(b.type==='page'){const pg=pageById(b.page);return `<div class="blk" data-id="${b.id}" data-type="page">${handles}<div class="bc">${pg?`<button type="button" class="pglink" data-pg="${pg.id}">${iconHTML(pg)}<span>${esc(pTitle(pg))}</span></button>`:'<span class="pglink gone">Pagina eliminata</span>'}</div></div>`}
   if(isCols(b.type)){const cs=colsOf(b),w=colW(b);return `<div class="blk colblk" data-id="${b.id}" data-type="${b.type}"><div class="bc"><div class="cols">${cs.map((l,k)=>`${k?`<div class="csp"><i data-colresize="${k-1}" role="separator" aria-orientation="vertical" aria-label="Cambia la larghezza delle colonne"></i></div>`:''}<div class="ccol" style="flex:${w[k]} 1 0"><div class="editor" data-owner="col" data-k="${k}">${blocksHTML(l)}</div></div>`).join('')}</div></div></div>`}
