@@ -1441,6 +1441,13 @@ th.fz{z-index:3}
 .aunpick{flex:1;background:transparent;color:var(--muted);text-align:left}
 .tin.aunmsg{max-width:none;resize:vertical;font:inherit;color:var(--fg)}
 .aunok{margin-left:auto}
+.aunbox{position:relative}
+.aunbox .aunmsg{display:block;width:100%;box-sizing:border-box;padding-bottom:30px}
+.aunbar{position:absolute;right:6px;bottom:4px;display:flex;gap:2px;color:var(--muted)}
+body:has(#auted) #fmov{z-index:100}
+body:has(#auted).fmopen .pop{z-index:130}
+.tin.auopt{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;color:var(--fg);text-align:left}
+.autx .chip{vertical-align:middle}
 /* ---------- inbox + ingranaggio ---------- */
 .ibx{position:relative}
 .ibd{position:absolute;top:0;right:-2px;min-width:15px;height:15px;padding:0 4px;border-radius:8px;box-sizing:border-box;background:#e5544b;color:#fff;font-size:10px;font-weight:600;line-height:15px;text-align:center;pointer-events:none}
@@ -3995,11 +4002,23 @@ function auWho(db,r,x){
   });
   return [...new Set(out)].slice(0,20);
 }
+/* valori menzionabili nel messaggio: {Chi ha attivato}, {Oggi}, {Questa pagina.Proprietà}… */
+const AU_TOK=['Chi ha attivato','Data attivazione','Ora attivazione','Oggi'],AU_TOKR=['Creatore della pagina','Questa pagina'];
+/* messaggio: testo con {…} oppure, se inizia con =, formula */
+function auText(db,r,msg){
+  let s=String(msg||'');const F=s[0]==='=',n=bNow(),tp=db.props[0];
+  const map={'Chi ha attivato':personName(personById(acctId()))||'Tu','Data attivazione':n.day,'Oggi':n.day,'Ora attivazione':n.day+' '+n.hm};
+  if(r){map['Questa pagina']=String(r.v[tp.id]||'').trim()||'Senza titolo';map['Creatore della pagina']=personName(personById(r.by||MAINID))}
+  s=s.replace(/\{([^{}]+)\}/g,(m,k)=>{const nm=k.replace(/^Questa pagina\./,'').trim(),has=r&&db.props.some(q=>String(q.name).trim().toLowerCase()===nm.toLowerCase());
+    const v=k in map?map[k]:has?btnInterp(db,r,'{'+nm+'}',false):null;return v==null?m:F?JSON.stringify(String(v)):v});
+  if(!F)return s;
+  const t0=BTX;try{BTX=r?{db,row:r}:null;return String(FMX.txt(FMX.run(s.slice(1),r||{id:'',v:{}},0,db)))}catch(e){console.warn('Formula del messaggio non valida',e);return ''}finally{BTX=t0}
+}
 function auNotify(db,r,x,a){
   const to=auWho(db,r,x);if(!to.length)return;
   const o=(ROOT.inbox&&typeof ROOT.inbox==='object')?ROOT.inbox:(ROOT.inbox={}),m=o.msgs||(o.msgs=[]);
   const tp=db.props[0],page=r?String(r.v[tp.id]||'').trim()||'Senza titolo':'';
-  const text=r?btnInterp(db,r,x.msg,false):String(x.msg||'');
+  const text=auText(db,r,x.msg);
   to.forEach(id=>m.push({id:uid(),f:Date.now(),title:(a&&a.name)||page||'Automazione',text,to:id===MAINID?'':id,src:(page&&a&&a.name?page+' · ':'')+dbLabel(db),page:'',db:r?db.id:'',row:r?r.id:''}));
   if(m.length>200)m.splice(0,m.length-200);
 }
@@ -4077,6 +4096,13 @@ function auTrigText(db,tr){
 }
 const auToName=v=>v==='@me'?'chi ha attivato':v==='@creator'?'creatore della pagina':v==='@fx'?'formula personalizzata':personName(personById(v))||'persona rimossa';
 const auActOk=x=>x.t==='notify'?!!(x.to&&x.to.length&&(!x.to.includes('@fx')||String(x.fx||'').trim())):x.t==='add'||!!x.prop;
+/* voci di menu con le pillole colorate; gli stati sono divisi nei tre gruppi */
+function auOptList(q,act,cur){
+  const st=q.type==='status';if(st)stNorm(q);
+  const row=o=>`<button type="button" class="it" data-p="${act}" data-id="${esc(o.name)}">${chip(q,o.name)}${cur===o.name?`<span class="aunok">${ico('checkmark')}</span>`:''}</button>`;
+  if(!st)return (q.options||[]).map(row).join('')||'<div class="empty" style="padding:8px 10px">Nessuna opzione.</div>';
+  return STG.map(([g,l])=>{const os=q.options.filter(o=>o.g===g);return os.length?`<div class="aus2">${l}</div>`+os.map(row).join(''):''}).join('');
+}
 function auActText(db,x){
   const tdb=x.t==='rel'?(()=>{const rp=db.props.find(p=>p.id===x.rel);return rp&&relDb(rp)})():x.t==='editin'?ROOT.dbs[x.db]:db;
   if(x.t==='notify')return 'invia notifica a '+((x.to||[]).map(auToName).join(', ')||'…');
@@ -4160,9 +4186,10 @@ function openAutoEditor(db,orig){
   const sel=(k,i,opts,cur)=>`<select class="tin" data-af="${k}" data-i="${i}">${opts.map(o=>o2(o[0],o[1],cur)).join('')}</select>`;
   const inp=(k,i,cur,ph,type)=>`<input class="tin" type="${type||'text'}" data-af="${k}" data-i="${i}" value="${esc(cur==null?'':cur)}" placeholder="${esc(ph||'')}" autocomplete="off">`;
   const tdbOf=x=>x.t==='rel'?(()=>{const rp=db.props.find(p=>p.id===x.rel);return rp&&relDb(rp)})():x.t==='editin'?ROOT.dbs[x.db]:db;
+  const optBtn=(q,k,i,cur)=>`<button type="button" class="tin auopt" data-ax="opt" data-k="${k}" data-i="${i}" data-pid="${esc(q.id)}">${cur?chip(q,cur):'<span class="muted">Scegli…</span>'}${ico('chevron-down')}</button>`;
   const valHTML=(x,i,pk,ok,vk)=>{
     const d=tdbOf(x),q=d&&d.props.find(p=>p.id===x[pk]);if(!q)return '';const t=q.type,op=x[ok]||defOp(q);
-    const vo=()=>sel(vk,i,(q.options||[]).map(o=>[o.name,o.name]),x[vk]);
+    const vo=()=>optBtn(q,vk,i,x[vk]);
     if(t==='checkbox')return fld('Azione',sel(ok,i,[['on','Seleziona'],['off','Deseleziona'],['toggle','Inverti']],op));
     if(t==='number')return fld('Azione',sel(ok,i,[['set','Imposta a'],['inc','Aumenta di'],['dec','Diminuisci di'],['clear','Svuota']],op))+(op==='clear'?'':fld('Valore',inp(vk,i,x[vk],'0','number')));
     if(t==='select'||t==='status')return fld('Azione',sel(ok,i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
@@ -4177,7 +4204,7 @@ function openAutoEditor(db,orig){
     if(x.t==='notify'){const to=x.to||(x.to=[]);
       return `<div class="bfl"><span>Persone</span><div class="aunto">${to.map(v=>`<button type="button" class="aunchip" data-ax="unto" data-i="${i}" data-v="${esc(v)}" title="Rimuovi">${esc(auToName(v).replace(/^./,c=>c.toUpperCase()))} ${ico('close')}</button>`).join('')}<button type="button" class="aunpick" data-ax="topick" data-i="${i}">${to.length?'Aggiungi…':'Seleziona fino a 20 persone…'}</button></div></div>`
         +(to.includes('@fx')?fld('Formula personalizzata (deve restituire i nomi)',inp('fx',i,x.fx,'es. prop("Responsabile")')):'')
-        +`<label class="bfl"><span>Messaggio</span><textarea class="tin aunmsg" data-af="msg" data-i="${i}" rows="3" placeholder="${isEvery()?'Scrivi il messaggio':'Scrivi il messaggio; puoi usare {Nome proprietà}'}">${esc(x.msg||'')}</textarea></label>`}
+        +`<div class="bfl"><span>Messaggio</span><div class="aunbox"><textarea class="tin aunmsg" data-af="msg" data-i="${i}" rows="3" aria-label="Messaggio" placeholder="Scrivi il messaggio">${esc(x.msg||'')}</textarea><div class="aunbar"><button type="button" class="tbi" data-ax="at" data-i="${i}" aria-label="Menziona" title="Menziona una persona, pagina o data">@</button><button type="button" class="tbi" data-ax="fx" data-i="${i}" aria-label="Formula" title="Formula">${ico('formula')}</button></div></div></div>`}
     if(x.t==='add'){const t=ROOT.dbs[x.db],can=t&&t.props.some(q=>q.type==='relation'&&q.rdb===db.id);
       return fld('Database',sel('db',i,rootDbs().map(d=>[d.id,dbLabel(d)]),x.db))+fld('Titolo della nuova pagina',inp('title',i,x.title,'Nuova pagina; puoi usare {Nome}'))+(can&&!isEvery()?`<label class="bchk"><input type="checkbox" data-af="link" data-i="${i}"${x.link!==false?' checked':''}> Collega alla pagina corrente</label>`:'')}
     if(x.t==='rel'){const rps=db.props.filter(q=>q.type==='relation'&&relDb(q));
@@ -4187,11 +4214,15 @@ function openAutoEditor(db,orig){
       const fq=t.props.filter(q=>AU_TYPES.includes(q.type)),fp=t.props.find(q=>q.id===x.fprop);
       let h=fld('Database',sel('db',i,rootDbs().map(d=>[d.id,dbLabel(d)]),x.db))+fld('Solo le pagine dove',sel('fprop',i,[['','Tutte le pagine']].concat(fq.map(q=>[q.id,q.name])),x.fprop||''));
       if(fp){h+=fld('Condizione',sel('fop',i,AU_OPS(fp.type).filter(o=>o[0]!=='any').map(o=>[o[0],o[1].replace('…','')]),x.fop));
-        if(['is','isnot','has','hasnot'].includes(x.fop))h+=fld('Valore',sel('fval',i,(fp.options||[]).map(o=>[o.name,o.name]),x.fval));else if(['eq','gt','lt'].includes(x.fop))h+=fld('Numero',inp('fval',i,x.fval,'0','number'))}
+        if(['is','isnot','has','hasnot'].includes(x.fop))h+=`<div class="bfl"><span>Valore</span>${optBtn(fp,'fval',i,x.fval)}</div>`;else if(['eq','gt','lt'].includes(x.fop))h+=fld('Numero',inp('fval',i,x.fval,'0','number'))}
       return h+fld('Proprietà da modificare',sel('prop',i,setProps(t).map(q=>[q.id,q.name]),x.prop))+valHTML(x,i,'prop','op','val')}
     return fld('Proprietà',sel('prop',i,setProps(db).map(q=>[q.id,q.name]),x.prop))+valHTML(x,i,'prop','op','val');
   };
-  const trigRow=(tr,i)=>`<div class="autr" data-ax="trigedit" data-i="${i}" role="button" tabindex="0"><span class="vi">${ico(auTrigIcon(db,tr))}</span><span class="autx">${esc(auTrigText(db,tr).replace(/^./,c=>c.toUpperCase()))}</span><button type="button" data-ax="trigdel" data-i="${i}" aria-label="Rimuovi trigger">${ico('close')}</button></div>`;
+  const trigTx=tr=>{let h=esc(auTrigText(db,tr).replace(/^./,c=>c.toUpperCase()));
+    const q=tr.kind==='prop'&&db.props.find(p=>p.id===tr.prop);
+    if(q&&isSel(q.type)&&AU_NEEDV.includes(tr.op)&&tr.val)h=h.replace('«'+esc(tr.val)+'»',()=>chip(q,tr.val));
+    return h};
+  const trigRow=(tr,i)=>`<div class="autr" data-ax="trigedit" data-i="${i}" role="button" tabindex="0"><span class="vi">${ico(auTrigIcon(db,tr))}</span><span class="autx">${trigTx(tr)}</span><button type="button" data-ax="trigdel" data-i="${i}" aria-label="Rimuovi trigger">${ico('close')}</button></div>`;
   const actCard=(x,i)=>`<div class="bact"><div class="bah"><span class="vi">${ico(auActIcon(x))}</span><b>${actLabel[x.t||'set']}</b><span class="sp"></span><button type="button" data-ax="actdel" data-i="${i}" aria-label="Rimuovi azione">${ico('close')}</button></div><div class="bab">${actBody(x,i)}</div></div>`;
   const draw=()=>{
     const ok=W.trigs.length&&W.acts.length&&W.acts.every(auActOk);
@@ -4207,7 +4238,7 @@ function openAutoEditor(db,orig){
       </div><div class="btf"><button type="button" class="sbtn" data-ax="cancel">Annulla</button><span class="sp"></span><button type="button" class="pri" data-ax="save"${ok?'':' disabled'}>${isNew?'Abilita':'Salva'}</button></div></div>`;
   };
   const close=()=>{document.removeEventListener('keydown',kd,true);ov.remove()};
-  const kd=e=>{if(e.key==='Escape'&&!popEl){e.preventDefault();e.stopPropagation();close()}};
+  const kd=e=>{if(e.key==='Escape'&&!popEl&&!document.getElementById('fmov')){e.preventDefault();e.stopPropagation();close()}};
   document.addEventListener('keydown',kd,true);
   const done=()=>{closePop();draw()};
   /* ----- menu dei trigger ----- */
@@ -4232,7 +4263,7 @@ function openAutoEditor(db,orig){
         let ops=AU_OPS(p.type).map(o=>it('op',o[0],'',p.name+' '+o[1],AU_NEEDV.includes(o[0])));
         if(p.type==='date')ops.push(it('dt','','calendar','Oggi rispetto a questa data…',1));
         return back(p.name)+ops.join('');}
-      if(TM.step==='val'){const p=TM.prop;return back('Condizione')+(p.options||[]).map(o=>it('val',o.name,'',o.name)).join('')||'';}
+      if(TM.step==='val'){const p=TM.prop;return back('Condizione')+auOptList(p,'val',TM.idx!=null?TM.tr.val:null);}
       if(TM.step==='num')return back('Condizione')+`<div style="padding:6px 8px;display:flex;gap:6px"><input class="psearch" data-pi="num" type="number" step="any" value="${esc(TM.tr.val==null?'':TM.tr.val)}" placeholder="Numero"><button type="button" class="sbtn" data-p="numok">OK</button></div>`;
       if(TM.step==='dtops')return back(TM.prop.name)+DT_OPS.map(o=>it('dtop',o[0],'',o[1],['is','before','after','onorbefore','onorafter','between','relative'].includes(o[0]))).join('');
       if(TM.step==='ref'||TM.step==='ref2')return back('Condizione')+DT_REFS.map(o=>it('ref',o[0],'',o[1])).join('');
@@ -4333,6 +4364,18 @@ function openAutoEditor(db,orig){
     else if(k==='rel'){const a=W.acts[i];if(!a)return;const d=tdbOf(a),q=d&&d.props.find(y=>y.id===a.prop),rt=q&&relDb(q);if(!rt)return;
       relPickPop(x,rt,relIdsOf(a.val),q.rlim===1,ids=>{a.val=ids.join(',');x.innerHTML=ids.length?relChipsFor(rt,ids):'<span class="muted">Scegli pagine…</span>'})}
     else if(k==='topick')toMenu(x,i);
+    else if(k==='at'){const a=W.acts[i],ta=x.closest('.aunbox').querySelector('textarea'),from=ta.selectionStart,to=ta.selectionEnd,ev=isEvery();
+      const tok=AU_TOK.concat(ev?[]:AU_TOKR).map(n=>['{'+n+'}',n,/Oggi|Data|Ora/.test(n)?'calendar':'user']);
+      const pr=ev?[]:db.props.filter(q=>q.type!=='button').map(q=>['{Questa pagina.'+q.name+'}','Questa pagina · '+q.name,TI[q.type]||'document']);
+      bPick(x,[...tok,...allPeople().map(p=>[personName(p),personName(p),'user']),...ROOT.pages.filter(inScope).map(p=>[pTitle(p),pTitle(p),'document']),...pr],v=>{
+        ta.value=ta.value.slice(0,from)+v+ta.value.slice(to);a.msg=ta.value;ta.focus();ta.setSelectionRange(from+v.length,from+v.length)})}
+    else if(k==='fx'){const a=W.acts[i],ev=isEvery(),m=String(a.msg||'');
+      openFormulaEditor(null,{db,here:null,page:null,type:'',names:AU_TOK.concat(ev?[]:AU_TOKR),value:m[0]==='='?m.slice(1):'',
+        prep:src=>src.replace(/\{([^{}]+)\}/g,(z,n)=>JSON.stringify(n)),
+        set:v=>{if(v)a.msg=v;else if(m[0]==='=')a.msg='';if(ov.isConnected)draw()},redraw:()=>{}})}
+    else if(k==='opt'){const a=W.acts[i],key=x.dataset.k,d=key==='fval'?ROOT.dbs[a.db]:tdbOf(a),q=d&&d.props.find(p=>p.id===x.dataset.pid);if(!q)return;
+      popup(x,{width:'260px',cls:'aupop',build:()=>`<div class="aulst">${auOptList(q,'o',a[key])}</div>`,
+        click:(c,el)=>{if(c!=='o')return;a[key]=el.dataset.id;closePop();draw()}})}
     else if(k==='unto'){const a=W.acts[i];a.to=a.to.filter(v=>v!==x.dataset.v);draw()}
     else if(k==='actdel'){W.acts.splice(i,1);draw()}
     else if(k==='newtrig')trigMenu(x,null);
@@ -4342,7 +4385,7 @@ function openAutoEditor(db,orig){
     const t=e.target,f=t.dataset&&t.dataset.af;if(!f||t.tagName==='SELECT'||t.type==='checkbox')return;
     const o=A(t);if(o){o[f]=t.value;const b=ov.querySelector('[data-ax="save"]');if(b){const ok=W.trigs.length&&W.acts.length&&W.acts.every(auActOk);b.disabled=!ok}}});
   ov.addEventListener('change',e=>{
-    const t=e.target,f=t.dataset&&t.dataset.af;if(!f)return;
+    const t=e.target,f=t.dataset&&t.dataset.af;if(!f||t.tagName==='TEXTAREA')return;
     if(t.dataset.i==='m'){W.mode=t.value;return}
     const x=A(t);if(!x)return;
     if(t.type==='checkbox'){x[f]=t.checked;return}
