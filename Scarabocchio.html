@@ -3809,7 +3809,7 @@ function pbApply(db,r,q,a){
   else if(t==='number'){const n=parseFloat(a.val);v=op==='clear'?null:op==='set'?(isNaN(n)?cur:n):op==='inc'?(+cur||0)+(isNaN(n)?1:n):(+cur||0)-(isNaN(n)?1:n)}
   else if(t==='select'||t==='status')v=op==='clear'?null:(a.val||cur);
   else if(t==='multi'){const arr=Array.isArray(cur)?cur.slice():[];v=op==='clear'?[]:op==='add'?(a.val&&!arr.includes(a.val)?arr.concat(a.val):arr):op==='rm'?arr.filter(x=>x!==a.val):(a.val?[a.val]:arr)}
-  else if(t==='date'){if(op==='clear')v=null;else if(op==='today')v=dxIso(new Date());else if(op==='plus'){const d=new Date();d.setDate(d.getDate()+(parseInt(a.val,10)||0));v=dxIso(d)}else v=/^\d{4}-\d\d-\d\d/.test(a.val||'')?String(a.val).slice(0,10):cur}
+  else if(t==='date'){if(op==='clear')v=null;else if(op==='today')v=dxIso(new Date());else if(DT_ACTR.includes(op))v=fromDn(dtRef(op,null,todayDn()));else if(op==='plus'){const d=new Date();d.setDate(d.getDate()+(parseInt(a.val,10)||0));v=dxIso(d)}else v=/^\d{4}-\d\d-\d\d/.test(a.val||'')?String(a.val).slice(0,10):cur}
   else if(t==='person')v=op==='clear'?[]:op==='me'?[acctId()]:(a.val?[a.val]:cur);
   else if(t==='relation'){relSet(db,r,q,relOpApply(cur,relIdsOf(a.val),op));v=r.v[q.id]}
   else v=op==='clear'?'':btnInterp(db,r,a.val,false);
@@ -3874,6 +3874,9 @@ function dtRef(ref,date,t){
   return t;
 }
 const dtRefLabel=(ref,date)=>ref==='custom'?(dnOk(date)?dLab(dn(date),{day:'numeric',month:'short',year:'numeric'}):'(data)'):((DT_REFS.find(x=>x[0]===ref)||['','Oggi'])[1]).toLowerCase();
+/* azioni «data»: le stesse date di riferimento dei filtri (Oggi, Domani, Ieri, Una settimana fa, …) + le tre azioni classiche */
+const DT_ACTR=DT_REFS.filter(x=>x[0]!=='custom').map(x=>x[0]);
+const DT_ACTS=DT_REFS.filter(x=>x[0]!=='custom').concat([['plus','Oggi + giorni'],['set','Data fissa'],['clear','Svuota']]);
 /* intervallo [da, a] in giorni: Passato/Prossimo = gli ultimi/prossimi 1, 7, 30, 365 giorni; Corrente = giorno, settimana (da lunedì), mese o anno di oggi */
 function dtRange(c,t){
   const u=c.unit||'week',dir=c.dir||'this',len={day:1,week:7,month:30,year:365}[u]||7;
@@ -4145,7 +4148,7 @@ function auActText(db,x){
   else if(op==='clear')s='svuota «'+q.name+'»';
   else if(q.type==='number')s=(op==='inc'?'aumenta':op==='dec'?'diminuisci':'imposta')+' «'+q.name+'» '+(op==='inc'||op==='dec'?'di ':'a ')+v;
   else if(q.type==='multi')s=(op==='add'?'aggiungi «'+v+'» a':op==='rm'?'rimuovi «'+v+'» da':'imposta solo «'+v+'» in')+' «'+q.name+'»';
-  else if(q.type==='date')s='imposta «'+q.name+'» '+(op==='today'?'a oggi':op==='plus'?'a oggi + '+v+' giorni':'al '+v);
+  else if(q.type==='date')s='imposta «'+q.name+'» '+(op==='today'?'a oggi':DT_ACTR.includes(op)?'a «'+dtRefLabel(op)+'»':op==='plus'?'a oggi + '+v+' giorni':'al '+v);
   else if(q.type==='person')s='imposta «'+q.name+'»';
   else s='imposta «'+q.name+'» su «'+v+'»';
   return pre+s;
@@ -4225,7 +4228,7 @@ function openAutoEditor(db,orig){
     if(t==='number')return fld('Azione',sel(ok,i,[['set','Imposta a'],['inc','Aumenta di'],['dec','Diminuisci di'],['clear','Svuota']],op))+(op==='clear'?'':fld('Valore',inp(vk,i,x[vk],'0','number')));
     if(t==='select'||t==='status')return fld('Azione',sel(ok,i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
     if(t==='multi')return fld('Azione',sel(ok,i,[['add','Aggiungi'],['rm','Rimuovi'],['set','Imposta solo'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
-    if(t==='date')return fld('Azione',sel(ok,i,[['today','Imposta a oggi'],['plus','Oggi + giorni'],['set','Data fissa'],['clear','Svuota']],op))+(op==='plus'?fld('Giorni',inp(vk,i,x[vk],'es. 7','number')):op==='set'?fld('Data',inp(vk,i,x[vk],'','date')):'');
+    if(t==='date')return fld('Azione',sel(ok,i,DT_ACTS,op))+(op==='plus'?fld('Giorni',inp(vk,i,x[vk],'es. 7','number')):op==='set'?fld('Data',inp(vk,i,x[vk],'','date')):'');
     if(t==='relation'){const rt=relDb(q),ids=relIdsOf(x[vk]);return fld('Azione',sel(ok,i,REL_OPS,op==='clear'?'set':op))+fld('Pagine',`<button type="button" class="tin rvb" data-ax="rel" data-i="${i}">${rt&&ids.length?relChipsFor(rt,ids):'<span class="muted">Scegli pagine…</span>'}</button>`)}
     if(t==='person')return fld('Azione',sel(ok,i,[['me','Chi ha fatto la modifica'],['set','Una persona…'],['clear','Svuota']],op))+(op==='set'?fld('Persona',sel(vk,i,[['','Scegli…']].concat(allPeople().map(z=>[z.id,personName(z)||'Senza nome'])),x[vk])):'');
     return fld('Azione',sel(ok,i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Testo',inp(vk,i,x[vk],'Testo; puoi usare {Nome proprietà}')));
@@ -4460,7 +4463,7 @@ function openBtnEditor(pid){
     if(t==='number')return fld('Azione',sel('op',i,[['set','Imposta a'],['inc','Aumenta di'],['dec','Diminuisci di'],['clear','Svuota']],op))+(op==='clear'?'':fld('Valore',inp('val',i,a.val,'0','number')));
     if(t==='select'||t==='status')return fld('Azione',sel('op',i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
     if(t==='multi')return fld('Azione',sel('op',i,[['add','Aggiungi'],['rm','Rimuovi'],['set','Imposta solo'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
-    if(t==='date')return fld('Azione',sel('op',i,[['today','Imposta a oggi'],['plus','Oggi + giorni'],['set','Data fissa'],['clear','Svuota']],op))+(op==='plus'?fld('Giorni',inp('val',i,a.val,'es. 7 (anche negativo)','number')):op==='set'?fld('Data',inp('val',i,a.val,'','date')):'');
+    if(t==='date')return fld('Azione',sel('op',i,DT_ACTS,op))+(op==='plus'?fld('Giorni',inp('val',i,a.val,'es. 7 (anche negativo)','number')):op==='set'?fld('Data',inp('val',i,a.val,'','date')):'');
     if(t==='relation'){const rt=relDb(q),ids=relIdsOf(a.val);return fld('Azione',sel('op',i,REL_OPS,op==='clear'?'set':op))+fld('Pagine',`<button type="button" class="tin rvb" data-bx="rel" data-i="${i}">${rt&&ids.length?relChipsFor(rt,ids):'<span class="muted">Scegli pagine…</span>'}</button>`)}
     if(t==='person')return fld('Azione',sel('op',i,[['me','Chi preme il pulsante'],['set','Una persona…'],['clear','Svuota']],op))+(op==='set'?fld('Persona',sel('val',i,[['','Scegli…']].concat(allPeople().map(x=>[x.id,personName(x)||'Senza nome'])),a.val)):'');
     return fld('Azione',sel('op',i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Testo',inp('val',i,a.val,'Testo; puoi usare {Nome proprietà}')));
