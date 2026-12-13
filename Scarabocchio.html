@@ -3385,27 +3385,58 @@ const personAv=(p,px)=>p.main?avatarHTML(px,px<30?.5:.4):`<span class="av" style
 const personVals=v=>(Array.isArray(v)?v:[]).map(personById).filter(Boolean);
 const personChip=p=>`<span class="pchip">${personAv(p,20)}<span>${esc(personName(p))}</span></span>`;
 const personOptsHTML=sel=>allPeople().map(p=>`<option value="${esc(p.id)}" ${sel===p.id?'selected':''}>${esc(personName(p))}</option>`).join('');
+/* proprietà della pagina collegata mostrate accanto al nome (per ogni proprietà relazione) */
+const relShowIds=(p,t)=>{const ok=new Set(relPropsOf(t).map(q=>q.id));return (Array.isArray(p.rshow)?p.rshow:[]).filter(id=>ok.has(id))};
+const relPropsOf=t=>(t.props||[]).filter((q,i)=>i>0&&!['button','password'].includes(q.type));
+function relPv(t,x,q){const s0=S;let h='';S=t;try{h=compact0(x,q)}catch(e){h=''}finally{S=s0}return h}
 function relPop(anchor,rid,pid){
   const p=prop(pid),r=rowById(rid),t=p&&relDb(p);let qs='';
   if(!p||!r)return;
   if(!t){toast('Il database collegato non esiste più');return}
   const db=S,one=p.rlim===1;
-  const list=()=>{const cur=Array.isArray(r.v[pid])?r.v[pid]:[],q=qs.trim().toLowerCase();
-    const rs=t.rows.filter(x=>x!==r&&acctRowOk(t,x)&&(!q||relTitleOf(t,x).toLowerCase().includes(q)));
-    return rs.slice(0,150).map(x=>`<button class="it ${cur.includes(x.id)?'on':''}" data-p="ropt" data-n="${esc(x.id)}"><span class="vi">${ICONS[x.icon]?icoC(x.icon,x.iconColor):ico('document')}</span><span class="pml">${esc(relTitleOf(t,x))}</span>${cur.includes(x.id)?CKS:''}</button>`).join('')
-      +(!rs.length?`<div class="empty" style="padding:8px">${t.rows.length>1?'Nessun risultato.':'Nessuna pagina in «'+esc(dbLabel(t))+'».'}</div>`:'')
-      +(cur.length?'<button class="it" data-p="rclear">Rimuovi tutti</button>':'')};
-  const d=popup(anchor,{width:'280px',
-    build:()=>`<div class="mlab">${esc(dbLabel(t))}${one?' · max 1 pagina':''}</div><input class="psearch" data-pi="q" placeholder="Cerca una pagina…" aria-label="Cerca una pagina" autocomplete="off"><div class="plist">${list()}</div>`,
-    input:(a,el,d)=>{qs=el.value;d.querySelector('.plist').innerHTML=list()},
-    click:(a,el,d)=>{
-      const cur=Array.isArray(r.v[pid])?r.v[pid]:[];
-      if(a==='ropt'){const n=el.dataset.n;relSet(db,r,p,cur.includes(n)?cur.filter(x=>x!==n):(one?[n]:[...cur,n]))}
-      else if(a==='rclear')relSet(db,r,p,[]);
+  const shown=()=>relShowIds(p,t).map(id=>t.props.find(q=>q.id===id)).filter(Boolean);
+  const hay=(x,ps)=>(relTitleOf(t,x)+' '+ps.map(q=>plainV(t,q,x.v[q.id])).join(' ')).toLowerCase();
+  const rowH=(x,on,ps)=>`<div class="rrw${on?' on':''}" data-p="rname" data-n="${esc(x.id)}" title="${on?'Apri la pagina':'Collega la pagina'}"><span class="vi">${ICONS[x.icon]?icoC(x.icon,x.iconColor):ico('document')}</span><span class="rnm">${esc(relTitleOf(t,x))}</span>${ps.map(q=>{const h=relPv(t,x,q);return h?`<span class="rpv">${h}</span>`:''}).join('')}<button type="button" class="rbt" data-p="rtog" data-n="${esc(x.id)}" aria-label="${on?'Scollega':'Collega'}" title="${on?'Scollega':'Collega'}">${on?'<span class="rminus"></span>':ico('add')}</button></div>`;
+  const list=()=>{const cur=Array.isArray(r.v[pid])?r.v[pid]:[],q=qs.trim().toLowerCase(),ps=shown();
+    const all=t.rows.filter(x=>x!==r&&!x.tpl&&acctRowOk(t,x)&&(!q||hay(x,ps).includes(q)));
+    const sel=cur.map(id=>all.find(x=>x.id===id)).filter(Boolean),oth=all.filter(x=>!cur.includes(x.id));
+    const mre=`<button type="button" class="rmore" data-p="rcfg" aria-label="Proprietà mostrate" title="Proprietà mostrate">${ico('more')}</button>`;
+    let h='';
+    if(sel.length)h+=`<div class="rsec"><span>${sel.length} ${sel.length===1?'selezionata':'selezionate'}</span>${mre}</div>`+sel.map(x=>rowH(x,true,ps)).join('');
+    if(oth.length)h+=`<div class="rsec"><span>${sel.length?'Seleziona altre':'Seleziona una pagina'}</span>${sel.length?'':mre}</div>`+oth.slice(0,150).map(x=>rowH(x,false,ps)).join('');
+    if(!sel.length&&!oth.length)h+=`<div class="empty" style="padding:8px">${t.rows.length>1?'Nessun risultato.':'Nessuna pagina in «'+esc(dbLabel(t))+'».'}</div>`;
+    const qq=qs.trim();if(qq&&!t.rows.some(x=>relTitleOf(t,x).toLowerCase()===qq.toLowerCase()))h+=`<button type="button" class="it" data-p="rnew">${ico('add')}<span class="pml">Crea «${esc(qq)}»</span></button>`;
+    return h};
+  const after=(d)=>{markRow(r,db);save();refreshAll();if(p.rdb!==rootOf(db))renderInstances(p.rdb);else if(p.rback)renderInstances(p.rdb);d.querySelector('.plist').innerHTML=list()};
+  const cfg=(el)=>{
+    const d2=popup(el,{width:'260px',
+      build:()=>{const sh=shown(),ids=new Set(sh.map(q=>q.id)),hid=relPropsOf(t).filter(q=>!ids.has(q.id));
+        const rw=(q,on)=>`<div class="rpr" draggable="true" data-id="${q.id}"><span class="pvg" aria-hidden="true">${ico('grip-six')}</span><span class="vi">${propIco(q)}</span><span class="rpn">${esc(q.name)}</span><button type="button" class="tbi" data-p="reye" data-n="${q.id}" aria-label="${on?'Nascondi':'Mostra'}">${ico(on?'view':'view-off')}</button></div>`;
+        return `<div class="mlab">Mostrate nella relazione</div>`+(sh.length?sh.map(q=>rw(q,true)).join(''):'<div class="empty" style="padding:6px 8px">Nessuna proprietà mostrata.</div>')+(hid.length?`<div class="mlab">Nascoste nella relazione</div>`+hid.map(q=>rw(q,false)).join(''):'')},
+      click:(a,e2,dd)=>{if(a!=='reye')return;const id=e2.dataset.n,cur=relShowIds(p,t);p.rshow=cur.includes(id)?cur.filter(x=>x!==id):[...cur,id];save();dd.refresh();if(popMain)popMain.querySelector('.plist').innerHTML=list()}});
+    if(!d2)return;
+    let drag=null;
+    d2.addEventListener('dragstart',e=>{const r2=e.target.closest('.rpr');if(!r2)return;drag=r2.dataset.id;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',drag)}catch(_){}});
+    d2.addEventListener('dragover',e=>{if(!drag)return;const r2=e.target.closest('.rpr');if(!r2)return;e.preventDefault();d2.querySelectorAll('.rpr').forEach(x=>x.classList.remove('drop-before','drop-after'));const b=r2.getBoundingClientRect();r2.classList.add(e.clientY<b.top+b.height/2?'drop-before':'drop-after')});
+    d2.addEventListener('drop',e=>{if(!drag)return;const r2=e.target.closest('.rpr');if(!r2){return}e.preventDefault();const after2=r2.classList.contains('drop-after'),tid=r2.dataset.id;let cur=relShowIds(p,t).filter(x=>x!==drag);
+      if(tid===drag){drag=null;d2.refresh();return}
+      const ti=cur.indexOf(tid);if(ti<0)cur=cur;else cur.splice(ti+(after2?1:0),0,drag);p.rshow=cur;save();drag=null;d2.refresh();if(popMain)popMain.querySelector('.plist').innerHTML=list()});
+    d2.addEventListener('dragend',()=>{drag=null;d2.querySelectorAll('.rpr').forEach(x=>x.classList.remove('drop-before','drop-after'))});
+  };
+  let popMain=null;
+  const d=popup(anchor,{width:'min(500px,92vw)',cls:'relpop',
+    build:()=>`<div class="rhead"><input class="psearch" data-pi="q" placeholder="Cerca o crea una pagina…" aria-label="Cerca o crea una pagina" autocomplete="off" value="${esc(qs)}"><span class="rin">In ${ICONS[t.icon]?icoC(t.icon,t.iconColor):ico('database')}<b>${esc(dbLabel(t))}</b>${one?' · max 1':''}</span></div><div class="plist">${list()}</div>`,
+    input:(a,el,dd)=>{qs=el.value;dd.querySelector('.plist').innerHTML=list()},
+    click:(a,el,dd)=>{
+      const cur=Array.isArray(r.v[pid])?r.v[pid]:[],n=el.dataset.n;
+      if(a==='rcfg'){cfg(el);return}
+      if(a==='rname'&&cur.includes(n)){closePop();navOpenRow(n);return}
+      if(a==='rname'||a==='rtog'){relSet(db,r,p,cur.includes(n)?cur.filter(x=>x!==n):(one?[n]:[...cur,n]))}
+      else if(a==='rnew'){const title=qs.trim();if(!title)return;if(t.src)return;auNewRow(t,title,null,null,false);const nr=t.rows[t.rows.length-1];relSet(db,r,p,one?[nr.id]:[...cur,nr.id]);qs='';const sp=dd.querySelector('.psearch');if(sp)sp.value=''}
       else return;
-      markRow(r,db);save();refreshAll();if(p.rdb!==rootOf(db))renderInstances(p.rdb);else if(p.rback)renderInstances(p.rdb);
-      if(one&&a==='ropt'){closePop();return}
-      d.querySelector('.plist').innerHTML=list()}});
+      after(dd);
+      if(one&&(a==='rname'||a==='rtog')&&Array.isArray(r.v[pid])&&r.v[pid].length){closePop()}}});
+  popMain=d;
   if(d)d.querySelector('.psearch').focus();
 }
 function personPop(anchor,rid,pid){
@@ -11713,7 +11744,8 @@ function hotUpdate(){
     const dx=x<r.left-pad?r.left-pad-x:x>r.right?x-r.right:0,dy=y<r.top?r.top-y:y>r.bottom?y-r.bottom:0,d=Math.hypot(dx,dy),a=r.width*r.height;
     if(d<bd-.5||(Math.abs(d-bd)<=.5&&a<ba)){best=b;bd=d;ba=a}
   });
-  if(best&&best.matches('.blk.callout>.bc>.cbody>.ckids>.blk:first-child'))best=best.closest('.blk.callout')||best;
+  if(best&&best.classList.contains('colblk')){const up=best.parentElement&&best.parentElement.closest('.blk');if(up)best=up}
+  if(best&&best.matches('.blk.callout>.bc>.cbody>.ckids>.blk:first-child'))best=(best.parentElement&&best.parentElement.closest('.blk.callout'))||best;
   hotSet(best&&bd<=36?best:null);
 }
 document.addEventListener('pointermove',e=>{
@@ -17962,6 +17994,25 @@ tr.rsl>td{background:color-mix(in srgb,var(--accent) 12%,var(--bg))}
 .cfma .pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 /* lavagna trasparente: si vede lo sfondo della pagina */
 .bdbox .bdprev{background:transparent}
+
+/* selettore relazione */
+.pop.relpop{padding:0;max-width:92vw}
+.relpop .rhead{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.relpop .rhead .psearch{flex:1;min-width:0;border:0;background:transparent;padding:4px 2px;outline:0}
+.relpop .rin{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:.9em;white-space:nowrap}.relpop .rin b{color:var(--fg)}
+.relpop .plist{max-height:min(420px,60vh);overflow:auto;padding:4px 6px 8px}
+.relpop .rsec{display:flex;align-items:center;justify-content:space-between;padding:8px 6px 4px;font-size:.85em;color:var(--muted)}
+.relpop .rmore{border:0;background:transparent;border-radius:6px;padding:2px 6px;cursor:pointer;color:var(--muted)}.relpop .rmore:hover{background:var(--hover)}
+.rrw{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:6px;cursor:pointer;min-width:0}
+.rrw:hover{background:var(--hover)}
+.rrw .vi{flex:none;display:inline-flex}
+.rrw .rnm{font-weight:500;border-bottom:1px solid var(--line);white-space:nowrap;flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis}
+.rrw .rpv{display:inline-flex;align-items:center;gap:4px;min-width:0;white-space:nowrap;font-size:.92em;color:var(--muted);overflow:hidden}
+.rrw .rbt{margin-left:auto;flex:none;width:24px;height:24px;border:1px solid var(--line);border-radius:6px;background:var(--bg);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;padding:0;color:var(--fg)}
+.rrw:hover .rbt,.rrw.on .rbt,.rrw .rbt:focus-visible{opacity:1}
+.rrw .rminus{display:block;width:10px;height:2px;border-radius:1px;background:currentColor}
+.rpr{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:6px}.rpr:hover{background:var(--hover)}.rpr .rpn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rpr .pvg{cursor:grab;color:var(--muted);display:inline-flex}
+.rpr.drop-before{box-shadow:0 -2px 0 var(--accent)}.rpr.drop-after{box-shadow:0 2px 0 var(--accent)}
 </style>
 
 <script>
