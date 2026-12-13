@@ -1783,16 +1783,16 @@ body:has(#gs) .pop{z-index:120}
 .tgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 4px;padding:4px 2px}.tgrid .it{min-width:0}.tgrid .it .tn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tgrid .sep{grid-column:1/-1}
 .nump{position:relative}.nump .numv{position:absolute;left:8px;right:8px;top:0;bottom:0;display:flex;align-items:center;pointer-events:none}.nump:not(:focus-within) .in{color:transparent!important;caret-color:transparent}.nump:focus-within .numv{display:none}.rolv{gap:6px}.rolv .rtx{color:var(--fg)}
 .rolv .rnum{color:var(--fg);font-variant-numeric:tabular-nums}
-.rbar{display:inline-block;width:64px;height:6px;border-radius:99px;background:var(--line);overflow:hidden;vertical-align:middle}
+.rbar{display:inline-block;width:64px;height:var(--bh,6px);border-radius:99px;background:var(--line);overflow:hidden;vertical-align:middle}
 .rbar i{display:block;height:100%;background:var(--rcol,var(--accent));border-radius:99px}.rone{display:inline-flex;align-items:center;gap:6px;margin-right:8px}
-.rring{display:inline-block;width:16px;height:16px;border-radius:50%;background:conic-gradient(var(--rcol,var(--accent)) calc(var(--v)*1%),var(--line) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 3px));vertical-align:middle}
+.rring{display:inline-block;width:16px;height:16px;border-radius:50%;background:conic-gradient(var(--rcol,var(--accent)) calc(var(--v)*1%),var(--line) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(var(--rh,10px)/2),#000 calc(var(--rh,10px)/2));mask:radial-gradient(farthest-side,transparent calc(var(--rh,10px)/2),#000 calc(var(--rh,10px)/2));vertical-align:middle}
 .rsh{padding:6px 8px 4px}.rsl{font-size:var(--fs);color:var(--muted);margin-bottom:6px}
 .rtl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .rt{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 4px;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);font-size:var(--fs);color:var(--muted)}
 .rt .rtv{height:20px;display:flex;align-items:center;color:var(--fg)}
 .rt:hover{background:var(--hover)}
 .rt.on{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.rext{margin:8px 0 2px;padding:4px;border-radius:var(--radius);background:var(--hover)}.rext .it{width:100%}.rdv{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;gap:8px}.rdv input{width:96px;text-align:right;padding:5px 8px;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);font:inherit;color:var(--fg)}
+.rext{margin:8px 0 2px;padding:4px;border-radius:var(--radius);background:var(--hover)}.rext .it{width:100%}.rdv{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;gap:8px}.rdu{display:flex;align-items:center;gap:6px;color:var(--muted)}.rdu input{width:72px!important}.rdv input{width:96px;text-align:right;padding:5px 8px;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);font:inherit;color:var(--fg)}
 .rnote{font-size:calc(var(--fs)*.9);color:var(--muted);padding:8px 0 2px}
 
 /* mobile: maniglia ⋮⋮ dei blocchi sempre raggiungibile (si mostra sul blocco toccato): trascina per spostare, tocco per le opzioni */
@@ -2898,8 +2898,9 @@ function numParse(x){
 }
 const RNUM_CALCS=new Set(['count_all','count_values','count_unique','count_empty','count_nempty','pct_empty','pct_nempty','sum','avg','median','min','max','range']);
 const RDATE_CALCS=new Set(['date_latest','date_earliest']);
-const RFMT=[['number','Numero'],['sep','Numero con separatori'],['percent','Percentuale'],['usd','Dollaro USA (USD)'],['eur','Euro (EUR)'],['gbp','Sterlina (GBP)'],['jpy','Yen (JPY)'],['chf','Franco (CHF)']];
-const RCUR={usd:'USD',eur:'EUR',gbp:'GBP',jpy:'JPY',chf:'CHF'};
+const RFMT=[['number','Numero'],['sep','Numero con separatori'],['percent','Percentuale'],['usd','Dollaro USA (USD)'],['aud','Dollaro australiano (AUD)'],['cad','Dollaro canadese (CAD)'],['sgd','Dollaro di Singapore (SGD)'],['eur','Euro (EUR)'],['gbp','Sterlina (GBP)'],['jpy','Yen (JPY)'],['rub','Rublo (RUB)'],['inr','Rupia (INR)'],['krw','Won (KRW)'],['cny','Yuan (CNY)'],['brl','Real (BRL)'],['try','Lira (TRY)'],['idr','Rupia indonesiana (IDR)'],['chf','Franco (CHF)'],['hkd','Dollaro di Hong Kong (HKD)'],['nzd','Dollaro neozelandese (NZD)'],['sek','Corona svedese (SEK)'],['nok','Corona norvegese (NOK)'],['mxn','Peso messicano (MXN)'],['zar','Rand (ZAR)'],['twd','Nuovo dollaro taiwanese (TWD)'],['dkk','Corona danese (DKK)'],['pln','Złoty (PLN)'],['thb','Baht (THB)'],['huf','Fiorino (HUF)'],['czk','Corona ceca (CZK)'],['ils','Shekel (ILS)'],['clp','Peso cileno (CLP)'],['php','Peso filippino (PHP)'],['aed','Dirham (AED)'],['cop','Peso colombiano (COP)'],['sar','Riyal (SAR)'],['myr','Ringgit (MYR)'],['ron','Leu (RON)'],['ars','Peso argentino (ARS)'],['uyu','Peso uruguaiano (UYU)'],['pen','Sol peruviano (PEN)'],['vnd','Dong vietnamita (VND)'],['pkr','Rupia pakistana (PKR)'],['ngn','Naira (NGN)'],['btc','Bitcoin (BTC)']];
+const RCUR=Object.fromEntries(RFMT.filter(x=>x[0].length===3&&!['sep'].includes(x[0])).map(x=>[x[0],x[0].toUpperCase()]));
+const RCUR0=new Set(['jpy','krw','clp','vnd']);
 const rollIsNum=p=>RNUM_CALCS.has(p.calc||'');
 const rollResultType=(p,db=S)=>RDATE_CALCS.has(p.calc)?'date':p.calc==='date_range'?'text':rollIsNum(p)?'number':(rollParts(db||S,p).tp||{}).type||'text';
 const ET=(p,db=S)=>p.type==='rollup'?rollResultType(p,db):p.type==='formula'?(p.fk||'text'):p.type;
@@ -3009,16 +3010,20 @@ function syncRollups(db){
 function rollFmt(p,n){
   const dec=p.dec==null||p.dec==='def'?null:+p.dec,pct=p.calc==='pct_empty'||p.calc==='pct_nempty',f=p.nfmt||(pct?'percent':'number');
   const nf=(g,d,o)=>new Intl.NumberFormat('it-IT',Object.assign({useGrouping:g,minimumFractionDigits:d==null?0:d,maximumFractionDigits:d==null?6:d},o||{})).format(n);
-  if(RCUR[f])return nf(true,dec==null?(f==='jpy'?0:2):dec,{style:'currency',currency:RCUR[f]});
+  if(f==='btc'&&dec==null)return nf(true,2,{style:'currency',currency:'BTC',minimumFractionDigits:2,maximumFractionDigits:8});
+  if(RCUR[f])return nf(true,dec==null?(RCUR0.has(f)?0:2):dec,{style:'currency',currency:RCUR[f]});
   if(f==='percent')return nf(false,dec)+'%';
   return nf(f==='sep',dec);
 }
 const RCOLS=['accent',...ICOL_SLOTS],rcolOf=p=>RCOLS.includes(p.bcol)?p.bcol:'green',rcolVar=c=>c==='accent'?'var(--accent)':`var(--h-${c})`,rcolLab=c=>c==='accent'?'Colore principale':colLabel(c);
 const numFmtOn=p=>!!(p.nfmt||p.dec!=null||(p.show&&p.show!=='number'));
+const RBH=[2,20,6],RRH=[0,14,10];
+const rClamp=(v,r)=>{v=Math.round(+v);return isFinite(v)?Math.max(r[0],Math.min(r[1],v)):r[2]};
+const rbarH=p=>p.bh==null?RBH[2]:rClamp(p.bh,RBH),rringH=p=>p.rh==null?RRH[2]:rClamp(p.rh,RRH);
 function rollOne(p,n){
-  const t=rollFmt(p,n),show=p.show,div=+p.div>0?+p.div:100,x=Math.max(0,Math.min(100,n/div*100)),col=rcolOf(p),st=`style="--rcol:${rcolVar(col)}"`,num=p.shownum===false?'':`<span class="rnum">${esc(t)}</span>`;
+  const t=rollFmt(p,n),show=p.show,div=+p.div>0?+p.div:100,x=Math.max(0,Math.min(100,n/div*100)),col=rcolOf(p),st=`style="--rcol:${rcolVar(col)};--bh:${rbarH(p)}px"`,num=p.shownum===false?'':`<span class="rnum">${esc(t)}</span>`;
   if(show==='bar')return `<span class="rone"><span class="rbar" ${st}><i style="width:${x}%"></i></span>${num}</span>`;
-  if(show==='ring')return `<span class="rone"><span class="rring" style="--v:${x}; --rcol:${rcolVar(col)}"></span>${num}</span>`;
+  if(show==='ring')return `<span class="rone"><span class="rring" style="--v:${x}; --rcol:${rcolVar(col)}; --rh:${rringH(p)}px"></span>${num}</span>`;
   return `<span class="rnum">${esc(t)}</span>`;
 }
 function rollCell(db,p,v){
@@ -7970,7 +7975,7 @@ function propMenu(anchor,pid,startMode){
       const cur=p.nfmt||(calc.startsWith('pct')?'percent':'number'),show=p.show||'number';
       return back('Modifica proprietà')+(p.type==='number'?'':rr('rl_rel','arrow-northeast','Relazione',rel?rel.name:'Nessuna')+rr('rl_tgt','arrows-swap-horizontally','Proprietà di destinazione',tpp?tpp.name:'Scegli',!rt)+rr('rl_calc','calculator','Calcola',RCALC[calc]))
         +(isn?rr('rl_fmt','123','Formato numero',(RFMT.find(x=>x[0]===cur)||[])[1])+rr('rl_dec','123','Posizioni decimali',p.dec==null||p.dec==='def'?'Predefinito':String(p.dec))
-          +`<div class="rsh"><div class="rsl">Mostra come</div><div class="rtl">`+[['number','Numero','<b>42</b>'],['bar','Barra','<span class="rbar"><i style="width:55%"></i></span>'],['ring','Anello','<span class="rring" style="--v:60"></span>']].map(([k,l,pv])=>`<button type="button" class="rt${show===k?' on':''}" data-p="rls_${k}"><span class="rtv">${pv}</span><span>${l}</span></button>`).join('')+`</div>${show!=='number'?`<div class="rext"><button type="button" class="it" data-p="rl_col"><span class="pml">Colore</span><span class="msc"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;background:${rcolVar(rcolOf(p))}"></span>${rcolLab(rcolOf(p))}</span><span class="pms">${ico('chevron-right')}</span></button><div class="rdv"><label for="rdiv">Dividi per</label><input id="rdiv" type="number" min="1" step="any" data-pi="rdiv" value="${+p.div>0?+p.div:100}" aria-label="Dividi per"></div><button type="button" class="it" data-p="rlnum"><span class="pml">Mostra numero</span><span class="sw2 ${p.shownum===false?'':'on'}" aria-hidden="true"></span></button></div>`:''}<div class="rnote">Le modifiche si applicano a tutte le viste che mostrano questa proprietà.</div></div>`:'');
+          +`<div class="rsh"><div class="rsl">Mostra come</div><div class="rtl">`+[['number','Numero','<b>42</b>'],['bar','Barra','<span class="rbar"><i style="width:55%"></i></span>'],['ring','Anello','<span class="rring" style="--v:60"></span>']].map(([k,l,pv])=>`<button type="button" class="rt${show===k?' on':''}" data-p="rls_${k}"><span class="rtv">${pv}</span><span>${l}</span></button>`).join('')+`</div>${show!=='number'?`<div class="rext"><button type="button" class="it" data-p="rl_col"><span class="pml">Colore</span><span class="msc"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;background:${rcolVar(rcolOf(p))}"></span>${rcolLab(rcolOf(p))}</span><span class="pms">${ico('chevron-right')}</span></button><div class="rdv"><label for="rdiv">Dividi per</label><input id="rdiv" type="number" min="1" step="any" data-pi="rdiv" value="${+p.div>0?+p.div:100}" aria-label="Dividi per"></div><button type="button" class="it" data-p="rlnum"><span class="pml">Mostra numero</span><span class="sw2 ${p.shownum===false?'':'on'}" aria-hidden="true"></span></button>${show==='bar'?`<div class="rdv"><label for="rbh">Altezza barra</label><span class="rdu"><input id="rbh" type="number" min="${RBH[0]}" max="${RBH[1]}" step="1" data-pi="rbh" value="${rbarH(p)}" aria-label="Altezza barra in pixel">px</span></div>`:`<div class="rdv"><label for="rrh">Diametro interno</label><span class="rdu"><input id="rrh" type="number" min="${RRH[0]}" max="${RRH[1]}" step="1" data-pi="rrh" value="${rringH(p)}" aria-label="Diametro interno dell’anello in pixel">px</span></div>`}</div>`:''}<div class="rnote">Le modifiche si applicano a tutte le viste che mostrano questa proprietà.</div></div>`:'');
     }
     if(mode==='rlimit')return back('Limite')+row('rl1','','1 pagina',{on:p.rlim===1})+row('rl0','','Nessun limite',{on:p.rlim!==1});
     if(mode==='edit'&&p.type==='relation'){const t=relDb(p),tn=!t?'Database eliminato':p.rdb===rootOf(S)?'Questo database':dbLabel(t);
@@ -7997,7 +8002,7 @@ function propMenu(anchor,pid,startMode){
     if(mode==='calc'){const ck=(v.calc||{})[pid]||'none';return back('Calcola')+calcList(p).map(([k,l])=>row('c_'+k,'',l,{on:ck===k})).join('')+(tableV?'':'<div class="empty" style="padding:6px 8px">Il risultato appare nel piè di pagina della vista tabella.</div>')}
     const frozen=v.freeze===pid,wrapped=(v.wrap||[]).includes(pid),hidden=v.hidden.includes(pid),canWrap=p.type==='text'||p.type==='title';
     return head()+
-      (p.type==='button'?row('btnedit','pencil','Modifica pulsante'):['checkbox','phone','email','password','place','cby','eby'].includes(p.type)?'':row('m_edit','sliders-horizontal','Modifica proprietà',{sub:1}))+
+      (p.type==='button'?row('btnedit','pencil','Modifica pulsante'):['text','checkbox','phone','email','password','place','cby','eby'].includes(p.type)?'':row('m_edit','sliders-horizontal','Modifica proprietà',{sub:1}))+
       row('m_access','lock','Accesso alla proprietà',{sub:1,dis:first||isCollab(),title:isCollab()?'Solo l’amministratore può cambiare l’accesso':'Non disponibile per il titolo'})+
       row('m_type','repeat','Cambia tipo',{sub:1,dis:first||p.type==='relation'||p.type==='rollup',title:first?'Il titolo non cambia tipo':'Le relazioni e i rollup non cambiano tipo'})+
       '<div class="sep"></div>'+
@@ -8016,6 +8021,7 @@ function propMenu(anchor,pid,startMode){
   const dm=popup(anchor,{width:'290px',build,
     input:(a,el,d)=>{
       if(a==='rdiv'){const n=+el.value;if(n>0){p.div=n;save();render()}return}
+      if(a==='rbh'||a==='rrh'){if(el.value==='')return;const bar=a==='rbh',v=rClamp(el.value,bar?RBH:RRH);if(bar)p.bh=v;else p.rh=v;save();render();return}
       if(a==='idpre'||a==='idsuf'){const pi=d.querySelector('[data-pi="idpre"]'),si=d.querySelector('[data-pi="idsuf"]'),val=cleanPrefix(pi?pi.value:''),sv=cleanSuffix(si?si.value:''),h=d.querySelector('[data-pi="idhint"]'),b=d.querySelector('[data-p="idsave"]'),x=idBtn(val,p.prefix||'',sv,p.suffix||'');
         if(h)h.textContent=seqEx(p,val,sv);if(b){b.disabled=x.dis;b.innerHTML=x.html}return}
       if(a==='pname'){const n=el.value.trim(),bad=!!n&&propNameTaken(S,n,p.id);pnErr(d,el,bad);if(n&&!bad){renameFormulaPropertyRefs(p.name,n,S.id);p.name=n;save();refreshAll()}}
