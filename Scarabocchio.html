@@ -3,6 +3,7 @@
 
 
 
+
 <style id="rec-css">
 .blk.recblk{margin:6px 0;padding:14px 16px;border-radius:calc(var(--radius)*1.3)}
 .blk.recblk[data-bg],.blk.recblk:not([data-bg]){border-radius:calc(var(--radius)*1.3)}
@@ -223,6 +224,10 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .open{position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:12px;border:1px solid var(--line);background:var(--bg);opacity:0;padding:1px 8px}
 tr:hover .open,.open:focus-visible{opacity:1}
 .urlc{display:flex;align-items:center}
+.urlc.urls{position:relative}
+.urlc.urls:not(:focus-within) .in{color:transparent}
+.urlc.urls .urlsh{position:absolute;left:8px;right:34px;top:50%;transform:translateY(-50%);pointer-events:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--fg)}
+.urlc.urls:focus-within .urlsh{display:none}
 .pop.dpop{max-height:min(calc(90vh/var(--zm,1)),660px)}
 .dpf{display:flex;gap:6px;margin:2px 2px 8px}
 .dpin{flex:1;min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--fg);font:inherit}
@@ -3444,6 +3449,8 @@ const personAv=(p,px)=>p.main?avatarHTML(px,px<30?.5:.4):`<span class="av" style
 const personVals=v=>(Array.isArray(v)?v:[]).map(personById).filter(Boolean);
 /* proprietà Persona con limite: p.plim===1 → al massimo 1 persona (altrimenti nessun limite) */
 const personOne=p=>!!p&&p.type==='person'&&p.plim===1;
+/* proprietà URL: p.urlfull=1 → mostra l'indirizzo completo; altrimenti solo il dominio (es. «esempio.it») */
+const urlShort=v=>{v=String(v==null?'':v).trim();if(!v||/^(mailto|tel):/i.test(v))return v;try{const u=new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(v)?v:'https://'+v);return (u.hostname||v).replace(/^www\./i,'')}catch(e){return v.replace(/^https?:\/\//i,'').split(/[\/?#]/)[0]}};
 const personChip=p=>`<span class="pchip">${personAv(p,20)}<span>${esc(personName(p))}</span></span>`;
 const personOptsHTML=sel=>allPeople().map(p=>`<option value="${esc(p.id)}" ${sel===p.id?'selected':''}>${esc(personName(p))}</option>`).join('');
 /* valore di una relazione nei pulsanti: id separati da virgola + operazione */
@@ -4226,11 +4233,14 @@ function openAutoEditor(db,orig){
   const defVal=q=>q&&isSel(q.type)?(((q.options||[])[0])||{}).name||'':undefined;
   const isEvery=()=>W.trigs.some(x=>x.kind==='every');
   const o2=(v,l,cur)=>`<option value="${esc(v)}"${String(cur)===String(v)?' selected':''}>${esc(l)}</option>`;
-  const fld=(l,h)=>`<label class="bfl"><span>${l}</span>${h}</label>`;
-  const sel=(k,i,opts,cur)=>`<select class="tin" data-af="${k}" data-i="${i}">${opts.map(o=>o2(o[0],o[1],cur)).join('')}</select>`;
-  const inp=(k,i,cur,ph,type)=>`<input class="tin" type="${type||'text'}" data-af="${k}" data-i="${i}" value="${esc(cur==null?'':cur)}" placeholder="${esc(ph||'')}" autocomplete="off">`;
+  const fld=(l,h)=>`<span class="bl">${l}</span>${h}`;
+  const sel=(k,i,opts,cur,ic)=>{const o=opts.find(x=>String(x[0])===String(cur))||opts[0]||['',''];return `<button type="button" class="bsel wide bdd" data-ax="dd" data-k="${k}" data-i="${i}" data-o="${esc(JSON.stringify(opts))}" aria-haspopup="listbox">${ic?(o[2]||''):''}<span>${esc(o[1])}</span>${ico('chevron-down')}</button>`};
+  const selI=(k,i,opts,cur)=>sel(k,i,opts,cur,true);
+  const pOpts=ps=>ps.map(q=>[q.id,q.name,`<span class="bai">${propIco(q)}</span>`]);
+  const dbOpt=d=>[d.id,dbLabel(d),`<span class="bai">${d.icon&&ICONS[d.icon]?icoC(d.icon,d.iconColor):ico('database')}</span>`];
+  const inp=(k,i,cur,ph,type)=>`<input class="bin" type="${type||'text'}" data-af="${k}" data-i="${i}" value="${esc(cur==null?'':cur)}" placeholder="${esc(ph||'')}" autocomplete="off">`;
   const tdbOf=x=>x.t==='rel'?(()=>{const rp=db.props.find(p=>p.id===x.rel);return rp&&relDb(rp)})():x.t==='editin'?ROOT.dbs[x.db]:db;
-  const optBtn=(q,k,i,cur)=>`<button type="button" class="tin auopt" data-ax="opt" data-k="${k}" data-i="${i}" data-pid="${esc(q.id)}">${cur?chip(q,cur):'<span class="muted">Scegli…</span>'}${ico('chevron-down')}</button>`;
+  const optBtn=(q,k,i,cur)=>`<button type="button" class="bsel wide bdd auopt" data-ax="opt" data-k="${k}" data-i="${i}" data-pid="${esc(q.id)}">${cur?chip(q,cur):'<span class="muted">Scegli…</span>'}${ico('chevron-down')}</button>`;
   const valHTML=(x,i,pk,ok,vk)=>{
     const d=tdbOf(x),q=d&&d.props.find(p=>p.id===x[pk]);if(!q)return '';const t=q.type,op=x[ok]||defOp(q);
     const vo=()=>optBtn(q,vk,i,x[vk]);
@@ -4239,7 +4249,7 @@ function openAutoEditor(db,orig){
     if(t==='select'||t==='status')return fld('Azione',sel(ok,i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
     if(t==='multi')return fld('Azione',sel(ok,i,[['add','Aggiungi'],['rm','Rimuovi'],['set','Imposta solo'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
     if(t==='date')return fld('Azione',sel(ok,i,DT_ACTS,op))+(op==='plus'?fld('Giorni',inp(vk,i,x[vk],'es. 7','number')):op==='set'?fld('Data',inp(vk,i,x[vk],'','date')):'');
-    if(t==='relation'){const rt=relDb(q),ids=relIdsOf(x[vk]);return fld('Azione',sel(ok,i,REL_OPS,op==='clear'?'set':op))+fld('Pagine',`<button type="button" class="tin rvb" data-ax="rel" data-i="${i}">${rt&&ids.length?relChipsFor(rt,ids):'<span class="muted">Scegli pagine…</span>'}</button>`)}
+    if(t==='relation'){const rt=relDb(q),ids=relIdsOf(x[vk]);return fld('Azione',sel(ok,i,REL_OPS,op==='clear'?'set':op))+fld('Pagine',`<button type="button" class="bsel wide bdd rvb" data-ax="rel" data-i="${i}">${rt&&ids.length?relChipsFor(rt,ids):'<span class="muted">Scegli pagine…</span>'}${ico('chevron-down')}</button>`)}
     if(t==='person')return fld('Azione',sel(ok,i,[['me','Chi ha fatto la modifica'],['set','Una persona…'],['clear','Svuota']],op))+(op==='set'?fld('Persona',sel(vk,i,[['','Scegli…']].concat(allPeople().map(z=>[z.id,personName(z)||'Senza nome'])),x[vk])):'');
     return fld('Azione',sel(ok,i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Testo',inp(vk,i,x[vk],'Testo; puoi usare {Nome proprietà}')));
   };
@@ -4250,36 +4260,36 @@ function openAutoEditor(db,orig){
         +(to.includes('@fx')?fld('Formula personalizzata (deve restituire i nomi)',inp('fx',i,x.fx,'es. prop("Responsabile")')):'')
         +`<div class="bfl"><span>Messaggio</span><div class="aunbox"><textarea class="tin aunmsg" data-af="msg" data-i="${i}" rows="3" aria-label="Messaggio" placeholder="Scrivi il messaggio">${esc(x.msg||'')}</textarea><div class="aunbar"><button type="button" class="tbi" data-ax="at" data-i="${i}" aria-label="Menziona" title="Menziona una persona, pagina o data">@</button><button type="button" class="tbi" data-ax="fx" data-i="${i}" aria-label="Formula" title="Formula">${ico('formula')}</button></div></div><div class="aunprev" data-prev="${i}">${esc(auPrev(db,x.msg,isEvery()))}</div></div>`}
     if(x.t==='add'){const t=ROOT.dbs[x.db],can=t&&t.props.some(q=>q.type==='relation'&&q.rdb===db.id);
-      return fld('Database',sel('db',i,rootDbs().map(d=>[d.id,dbLabel(d)]),x.db))+fld('Titolo della nuova pagina',inp('title',i,x.title,'Nuova pagina; puoi usare {Nome}'))+(can&&!isEvery()?`<label class="bchk"><input type="checkbox" data-af="link" data-i="${i}"${x.link!==false?' checked':''}> Collega alla pagina corrente</label>`:'')}
+      return fld('Database',selI('db',i,rootDbs().map(dbOpt),x.db))+fld('Titolo della nuova pagina',inp('title',i,x.title,'Nuova pagina; puoi usare {Nome}'))+(can&&!isEvery()?`<label class="bchk"><input type="checkbox" data-af="link" data-i="${i}"${x.link!==false?' checked':''}> Collega alla pagina corrente</label>`:'')}
     if(x.t==='rel'){const rps=db.props.filter(q=>q.type==='relation'&&relDb(q));
       if(!rps.length)return '<div class="empty">Questo database non ha proprietà di tipo relazione.</div>';
-      const rt=tdbOf(x);return fld('Relazione',sel('rel',i,rps.map(q=>[q.id,q.name]),x.rel))+(rt?fld('Proprietà di «'+esc(dbLabel(rt))+'»',sel('prop',i,setProps(rt).map(q=>[q.id,q.name]),x.prop))+valHTML(x,i,'prop','op','val'):'')}
+      const rt=tdbOf(x);return fld('Relazione',selI('rel',i,rps.map(q=>[q.id,q.name,`<span class="bai">${propIco(q)}</span>`]),x.rel))+(rt?fld('Proprietà di «'+esc(dbLabel(rt))+'»',selI('prop',i,pOpts(setProps(rt)),x.prop))+valHTML(x,i,'prop','op','val'):'')}
     if(x.t==='editin'){const t=ROOT.dbs[x.db];if(!t)return '';
       const fq=t.props.filter(q=>AU_TYPES.includes(q.type)),fp=t.props.find(q=>q.id===x.fprop);
-      let h=fld('Database',sel('db',i,rootDbs().map(d=>[d.id,dbLabel(d)]),x.db))+fld('Solo le pagine dove',sel('fprop',i,[['','Tutte le pagine']].concat(fq.map(q=>[q.id,q.name])),x.fprop||''));
+      let h=fld('Database',selI('db',i,rootDbs().map(dbOpt),x.db))+fld('Solo le pagine dove',selI('fprop',i,[['','Tutte le pagine',`<span class="bai">${ico('filter')}</span>`]].concat(pOpts(fq)),x.fprop||''));
       if(fp){h+=fld('Condizione',sel('fop',i,AU_OPS(fp.type).filter(o=>o[0]!=='any').map(o=>[o[0],o[1].replace('…','')]),x.fop));
         if(['is','isnot','has','hasnot'].includes(x.fop))h+=`<div class="bfl"><span>Valore</span>${optBtn(fp,'fval',i,x.fval)}</div>`;else if(['eq','gt','lt'].includes(x.fop))h+=fld('Numero',inp('fval',i,x.fval,'0','number'))}
-      return h+fld('Proprietà da modificare',sel('prop',i,setProps(t).map(q=>[q.id,q.name]),x.prop))+valHTML(x,i,'prop','op','val')}
-    return fld('Proprietà',sel('prop',i,setProps(db).map(q=>[q.id,q.name]),x.prop))+valHTML(x,i,'prop','op','val');
+      return h+fld('Proprietà da modificare',selI('prop',i,pOpts(setProps(t)),x.prop))+valHTML(x,i,'prop','op','val')}
+    return fld('Proprietà',selI('prop',i,pOpts(setProps(db)),x.prop))+valHTML(x,i,'prop','op','val');
   };
   const trigTx=tr=>{let h=esc(auTrigText(db,tr).replace(/^./,c=>c.toUpperCase()));
     const q=tr.kind==='prop'&&db.props.find(p=>p.id===tr.prop);
     if(q&&isSel(q.type)&&AU_NEEDV.includes(tr.op)&&tr.val)h=h.replace('«'+esc(tr.val)+'»',()=>chip(q,tr.val));
     return h};
-  const trigRow=(tr,i)=>`<div class="autr" data-ax="trigedit" data-i="${i}" role="button" tabindex="0"><span class="vi">${ico(auTrigIcon(db,tr))}</span><span class="autx">${trigTx(tr)}</span><button type="button" data-ax="trigdel" data-i="${i}" aria-label="Rimuovi trigger">${ico('close')}</button></div>`;
-  const actCard=(x,i)=>`<div class="bact"><div class="bah"><span class="vi">${ico(auActIcon(x))}</span><b>${actLabel[x.t||'set']}</b><span class="sp"></span><button type="button" data-ax="actdel" data-i="${i}" aria-label="Rimuovi azione">${ico('close')}</button></div><div class="bab">${actBody(x,i)}</div></div>`;
+  const trigRow=(tr,i)=>`<div class="autr bcard" data-ax="trigedit" data-i="${i}" role="button" tabindex="0"><span class="vi">${ico(auTrigIcon(db,tr))}</span><span class="autx">${trigTx(tr)}</span><button type="button" data-ax="trigdel" data-i="${i}" aria-label="Rimuovi trigger">${ico('close')}</button></div>`;
+  const actCard=(x,i)=>`<div class="bcard bact"><div class="bah"><span class="bai">${ico(auActIcon(x))}</span><b>${actLabel[x.t||'set']}</b><span class="bsp"></span><button type="button" class="tbi" data-ax="actmore" data-i="${i}" aria-label="Opzioni azione" title="Opzioni azione">${ico('more')}</button></div><div class="bab">${actBody(x,i)}</div></div>`;
   const draw=()=>{
     const ok=W.trigs.length&&W.acts.length&&W.acts.every(auActOk);
-    ov.innerHTML=`<div class="btnbox btned auedit"><div class="bth"><input class="autitle" data-af="name" data-i="n" value="${esc(W.name||'')}" placeholder="Automazione di ${esc(personName(mainPerson())||'questo database')}" maxlength="60" autocomplete="off" aria-label="Nome"><button type="button" class="tbi" data-ax="cancel" aria-label="Chiudi" title="Chiudi">${ico('close')}</button></div>
+    ov.innerHTML=`<div class="btnbox btned auedit btned2"><div class="bth"><input class="autitle" data-af="name" data-i="n" value="${esc(W.name||'')}" placeholder="Automazione di ${esc(personName(mainPerson())||'questo database')}" maxlength="60" autocomplete="off" aria-label="Nome"><button type="button" class="tbi" data-ax="cancel" aria-label="Chiudi" title="Chiudi">${ico('close')}</button></div>
       <div class="ausub">Per tutte le pagine in <b>${esc(dbLabel(db))}</b></div>
-      <div class="btb"><div class="auh2">Quando</div>
+      <div class="btb"><div class="bpanel"><div class="bsec">Quando</div>
         ${W.trigs.map(trigRow).join('')}
-        ${W.trigs.length>1&&!isEvery()?`<label class="bfl aumode"><span>Deve scattare</span>${sel('mode','m',[['any','Uno qualsiasi dei trigger'],['all','Tutti i trigger insieme']],W.mode)}</label>`:''}
-        ${isEvery()?'':'<button type="button" class="aunew" data-ax="newtrig">+ Nuovo trigger</button>'}
-        <div class="auh2">Fai</div>
+        ${W.trigs.length>1&&!isEvery()?`<span class="bl">Deve scattare</span>${sel('mode','m',[['any','Uno qualsiasi dei trigger'],['all','Tutti i trigger insieme']],W.mode)}`:''}
+        ${isEvery()?'':`<button type="button" class="bcard badd" data-ax="newtrig"><span class="bai">${ico('add')}</span><span>${W.trigs.length?'Aggiungi trigger':'Nuovo trigger'}</span></button>`}
+        <div class="bflow" aria-hidden="true"><i></i></div><div class="bsec">Fai</div>
         ${W.acts.map(actCard).join('')}
-        <button type="button" class="aunew" data-ax="newact">+ Nuova azione</button>
-      </div><div class="btf"><button type="button" class="sbtn" data-ax="cancel">Annulla</button><span class="sp"></span><button type="button" class="pri" data-ax="save"${ok?'':' disabled'}>${isNew?'Abilita':'Salva'}</button></div></div>`;
+        <button type="button" class="bcard badd" data-ax="newact"><span class="bai">${ico('add')}</span><span>${W.acts.length?'Aggiungi azione':'Nuova azione'}</span></button>
+      </div></div><div class="btf"><button type="button" class="sbtn" data-ax="cancel">Annulla</button><span class="sp"></span><button type="button" class="pri" data-ax="save"${ok?'':' disabled'}>${isNew?'Abilita':'Salva'}</button></div></div>`;
   };
   const close=()=>{document.removeEventListener('keydown',kd,true);ov.remove()};
   const kd=e=>{if(e.key==='Escape'&&!popEl&&!document.getElementById('fmov')){e.preventDefault();e.stopPropagation();close()}};
@@ -4406,7 +4416,7 @@ function openAutoEditor(db,orig){
     else if(k==='trigdel'){e.stopPropagation();W.trigs.splice(i,1);draw()}
     else if(k==='trigedit')trigMenu(x,i);
     else if(k==='rel'){const a=W.acts[i];if(!a)return;const d=tdbOf(a),q=d&&d.props.find(y=>y.id===a.prop),rt=q&&relDb(q);if(!rt)return;
-      relPickPop(x,rt,relIdsOf(a.val),q.rlim===1,ids=>{a.val=ids.join(',');x.innerHTML=ids.length?relChipsFor(rt,ids):'<span class="muted">Scegli pagine…</span>'})}
+      relPickPop(x,rt,relIdsOf(a.val),q.rlim===1,ids=>{a.val=ids.join(',');x.innerHTML=(ids.length?relChipsFor(rt,ids):'<span class="muted">Scegli pagine…</span>')+ico('chevron-down')})}
     else if(k==='topick')toMenu(x,i);
     else if(k==='at'){const a=W.acts[i],ta=x.closest('.aunbox').querySelector('textarea'),from=ta.selectionStart,to=ta.selectionEnd,ev=isEvery();
       const tok=AU_TOK.concat(ev?[]:AU_TOKR).map(n=>['{'+n+'}',n,/Oggi|Data|Ora/.test(n)?'calendar':'user']);
@@ -4421,6 +4431,11 @@ function openAutoEditor(db,orig){
       popup(x,{width:'260px',cls:'aupop',build:()=>`<div class="aulst">${auOptList(q,'o',a[key])}</div>`,
         click:(c,el)=>{if(c!=='o')return;a[key]=el.dataset.id;closePop();draw()}})}
     else if(k==='unto'){const a=W.acts[i];a.to=a.to.filter(v=>v!==x.dataset.v);draw()}
+    else if(k==='dd'){let O=[];try{O=JSON.parse(x.dataset.o)}catch(_){}const key=x.dataset.k,ix=x.dataset.i,cur=ix==='m'?W.mode:(W.acts[+ix]||{})[key];
+      popup(x,{width:Math.max(220,x.offsetWidth)+'px',build:()=>O.map(o=>`<button type="button" class="it" data-p="${esc(o[0]===''?'__e':o[0])}">${o[2]||''}<span class="pml">${esc(o[1])}</span>${String(cur==null?'':cur)===String(o[0])?CKS:''}</button>`).join(''),
+        click:v=>{closePop();applyAF(ix,key,v==='__e'?'':v)}})}
+    else if(k==='actmore'){popup(x,{width:'200px',build:()=>`<button type="button" class="it" data-p="up"${i?'':' disabled'}>${ico('arrow-up-basic')}<span class="pml">Sposta su</span></button><button type="button" class="it" data-p="down"${i<W.acts.length-1?'':' disabled'}>${ico('arrow-down-basic')}<span class="pml">Sposta giù</span></button><button type="button" class="it" data-p="del">${ico('delete')}<span class="pml">Elimina azione</span></button>`,
+        click:v=>{closePop();if(v==='del')W.acts.splice(i,1);else if(v==='up'&&i>0)[W.acts[i-1],W.acts[i]]=[W.acts[i],W.acts[i-1]];else if(v==='down'&&i<W.acts.length-1)[W.acts[i+1],W.acts[i]]=[W.acts[i],W.acts[i+1]];draw()}})}
     else if(k==='actdel'){W.acts.splice(i,1);draw()}
     else if(k==='newtrig')trigMenu(x,null);
     else if(k==='newact')actMenu(x)});
@@ -4428,6 +4443,15 @@ function openAutoEditor(db,orig){
   ov.addEventListener('input',e=>{
     const t=e.target,f=t.dataset&&t.dataset.af;if(!f||t.tagName==='SELECT'||t.type==='checkbox')return;
     const o=A(t);if(o){o[f]=t.value;if(f==='msg'){const pv=ov.querySelector('[data-prev="'+t.dataset.i+'"]');if(pv)pv.textContent=auPrev(db,t.value,isEvery())}const b=ov.querySelector('[data-ax="save"]');if(b){const ok=W.trigs.length&&W.acts.length&&W.acts.every(auActOk);b.disabled=!ok}}});
+  const applyAF=(i,f,val)=>{if(i==='m'){W.mode=val;draw();return}const x=W.acts[+i];if(!x)return;x[f]=val;
+    const d=tdbOf(x);
+    if(f==='db'){
+      if(x.t==='editin'){const tt=ROOT.dbs[x.db],q=tt&&setProps(tt)[0];x.fprop='';x.prop=q?q.id:'';x.op=defOp(q);x.val=defVal(q)}}
+    else if(f==='rel'){const rt=tdbOf(x),q=rt&&setProps(rt)[0];x.prop=q?q.id:'';x.op=defOp(q);x.val=defVal(q)}
+    else if(f==='prop'){const q=d&&d.props.find(p=>p.id===x.prop);x.op=defOp(q);x.val=defVal(q)}
+    else if(f==='op'){const q=d&&d.props.find(p=>p.id===x.prop);if(!q||!(isSel(q.type)||q.type==='relation'))x.val=undefined;else if(!x.val)x.val=defVal(q)}
+    else if(f==='fprop'){const fp=d&&d.props.find(p=>p.id===x.fprop);if(fp){const o=AU_OPS(fp.type).find(z=>z[0]!=='any');x.fop=fp.type==='select'||fp.type==='status'?'is':fp.type==='multi'?'has':fp.type==='checkbox'?'on':(o?o[0]:'notempty');x.fval=defVal(fp)}else{delete x.fop;delete x.fval}}
+    draw()};
   ov.addEventListener('change',e=>{
     const t=e.target,f=t.dataset&&t.dataset.af;if(!f||t.tagName==='TEXTAREA')return;
     if(t.dataset.i==='m'){W.mode=t.value;return}
@@ -4462,10 +4486,13 @@ function openBtnEditor(pid){
     if(t==='url')return{t,url:''};
     if(t==='confirm')return{t,msg:'Vuoi davvero eseguire questa azione?'};
     return{t}};
-  const opt=(v,l,cur)=>`<option value="${esc(v)}"${String(cur)===String(v)?' selected':''}>${esc(l)}</option>`;
-  const fld=(l,h)=>`<label class="bfl"><span>${l}</span>${h}</label>`;
-  const sel=(k,i,opts,cur)=>`<select class="tin" data-bf="${k}" data-i="${i}">${opts.map(o=>opt(o[0],o[1],cur)).join('')}</select>`;
-  const inp=(k,i,cur,ph,type)=>`<input class="tin" type="${type||'text'}" data-bf="${k}" data-i="${i}" value="${esc(cur==null?'':cur)}" placeholder="${esc(ph||'')}" autocomplete="off">`;
+  const fld=(l,h)=>`<span class="bl">${l}</span>${h}`;
+  const ddb=(k,i,opts,cur,ic)=>{const o=opts.find(x=>String(x[0])===String(cur))||opts[0]||['',''];
+    return `<button type="button" class="bsel wide bdd" data-bx="dd" data-k="${k}" data-i="${i}" data-o="${esc(JSON.stringify(opts))}" aria-haspopup="listbox">${ic?(o[2]||''):''}<span>${esc(o[1])}</span>${ico('chevron-down')}</button>`};
+  const sel=(k,i,opts,cur)=>ddb(k,i,opts,cur,false);
+  const selI=(k,i,opts,cur)=>ddb(k,i,opts,cur,true);
+  const inp=(k,i,cur,ph,type)=>`<input class="bin" type="${type||'text'}" data-bf="${k}" data-i="${i}" value="${esc(cur==null?'':cur)}" placeholder="${esc(ph||'')}" autocomplete="off">`;
+  const pOpts=ps=>ps.map(q=>[q.id,q.name,`<span class="bai">${propIco(q)}</span>`]);
   const valHTML=(d,a,i)=>{
     const q=d.props.find(x=>x.id===a.prop);if(!q)return '';const t=q.type,op=a.op||defOp(q);
     const vo=()=>sel('val',i,(q.options||[]).map(o=>[o.name,o.name]),a.val);
@@ -4474,31 +4501,30 @@ function openBtnEditor(pid){
     if(t==='select'||t==='status')return fld('Azione',sel('op',i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
     if(t==='multi')return fld('Azione',sel('op',i,[['add','Aggiungi'],['rm','Rimuovi'],['set','Imposta solo'],['clear','Svuota']],op))+(op==='clear'?'':fld('Opzione',vo()));
     if(t==='date')return fld('Azione',sel('op',i,DT_ACTS,op))+(op==='plus'?fld('Giorni',inp('val',i,a.val,'es. 7 (anche negativo)','number')):op==='set'?fld('Data',inp('val',i,a.val,'','date')):'');
-    if(t==='relation'){const rt=relDb(q),ids=relIdsOf(a.val);return fld('Azione',sel('op',i,REL_OPS,op==='clear'?'set':op))+fld('Pagine',`<button type="button" class="tin rvb" data-bx="rel" data-i="${i}">${rt&&ids.length?relChipsFor(rt,ids):'<span class="muted">Scegli pagine…</span>'}</button>`)}
+    if(t==='relation'){const rt=relDb(q),ids=relIdsOf(a.val);return fld('Azione',sel('op',i,REL_OPS,op==='clear'?'set':op))+fld('Pagine',`<button type="button" class="bsel wide bdd rvb" data-bx="rel" data-i="${i}">${rt&&ids.length?relChipsFor(rt,ids):'<span class="muted">Scegli pagine…</span>'}${ico('chevron-down')}</button>`)}
     if(t==='person')return fld('Azione',sel('op',i,[['me','Chi preme il pulsante'],['set','Una persona…'],['clear','Svuota']],op))+(op==='set'?fld('Persona',sel('val',i,[['','Scegli…']].concat(allPeople().map(x=>[x.id,personName(x)||'Senza nome'])),a.val)):'');
     return fld('Azione',sel('op',i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Testo',inp('val',i,a.val,'Testo; puoi usare {Nome proprietà}')));
   };
+  const dbOpt=d=>[d.id,dbLabel(d),`<span class="bai">${d.icon&&ICONS[d.icon]?icoC(d.icon,d.iconColor):ico('database')}</span>`];
   const actHTML=(a,i)=>{
     const m=BTN_ACTS.find(x=>x[0]===a.t)||BTN_ACTS[0];let body='';
-    if(a.t==='set'){body=fld('Proprietà',sel('prop',i,setProps(db).map(q=>[q.id,q.name]),a.prop))+valHTML(db,a,i)}
+    if(a.t==='set'){body=fld('Proprietà',selI('prop',i,pOpts(setProps(db)),a.prop))+valHTML(db,a,i)}
     else if(a.t==='add'){const t=ROOT.dbs[a.db],can=t&&t.props.some(q=>q.type==='relation'&&q.rdb===db.id);
-      body=fld('Database',sel('db',i,rootDbs().map(d=>[d.id,dbLabel(d)]),a.db))+fld('Titolo della nuova pagina',inp('title',i,a.title,'Nuova pagina; puoi usare {Nome}'))
+      body=fld('Database',selI('db',i,rootDbs().map(dbOpt),a.db))+fld('Titolo della nuova pagina',inp('title',i,a.title,'Nuova pagina; puoi usare {Nome}'))
         +(can?`<label class="bchk"><input type="checkbox" data-bf="link" data-i="${i}"${a.link!==false?' checked':''}> Collega alla pagina corrente</label>`:'')}
     else if(a.t==='rel'){const rps=relProps();
-      if(!rps.length)body='<div class="empty">Questo database non ha proprietà di tipo relazione.</div>';
-      else{const rp=db.props.find(x=>x.id===a.rel),rt=rp&&relDb(rp);body=fld('Relazione',sel('rel',i,rps.map(q=>[q.id,q.name]),a.rel))+(rt?fld('Proprietà di «'+esc(dbLabel(rt))+'»',sel('prop',i,setProps(rt).map(q=>[q.id,q.name]),a.prop))+valHTML(rt,a,i):'')}}
+      if(!rps.length)body='<p class="bnote">Questo database non ha proprietà di tipo relazione.</p>';
+      else{const rp=db.props.find(x=>x.id===a.rel),rt=rp&&relDb(rp);body=fld('Relazione',selI('rel',i,rps.map(q=>[q.id,q.name,`<span class="bai">${propIco(q)}</span>`]),a.rel))+(rt?fld('Proprietà di «'+esc(dbLabel(rt))+'»',selI('prop',i,pOpts(setProps(rt)),a.prop))+valHTML(rt,a,i):'')}}
     else if(a.t==='url')body=fld('Indirizzo',inp('url',i,a.url,'https://…  usa {Nome} per inserire un valore'));
     else if(a.t==='confirm')body=fld('Messaggio',inp('msg',i,a.msg,'Vuoi davvero…?'));
-    else if(a.t==='open')body='<div class="empty">Apre la pagina della riga su cui hai premuto il pulsante.</div>';
-    return `<div class="bact"><div class="bah"><span class="vi">${ico(m[2])}</span><b>${m[1]}</b><span class="sp"></span><button type="button" data-bx="up" data-i="${i}" aria-label="Sposta su"${i?'':' disabled'}>${ico('arrow-up-basic')}</button><button type="button" data-bx="down" data-i="${i}" aria-label="Sposta giù"${i<b.acts.length-1?'':' disabled'}>${ico('arrow-down-basic')}</button><button type="button" data-bx="del" data-i="${i}" aria-label="Rimuovi azione">${ico('close')}</button></div><div class="bag">${body}</div></div>`};
+    else if(a.t==='open')body='<p class="bnote">Apre la pagina della riga su cui hai premuto il pulsante.</p>';
+    return `<div class="bcard bact" data-i="${i}"><div class="bah"><span class="bai">${ico(m[2])}</span><b>${m[1]}</b><span class="bsp"></span><button type="button" class="tbi" data-bx="more" data-i="${i}" aria-label="Opzioni azione" title="Opzioni azione">${ico('more')}</button></div><div class="bab">${body}</div></div>`};
   const draw=()=>{
-    ov.innerHTML=`<div class="btnbox btned"><div class="bth"><h3>Modifica pulsante</h3><button type="button" class="tbi" data-bx="close" aria-label="Chiudi" title="Chiudi">${ico('close')}</button></div>
-      <div class="btb">${fld('Etichetta',`<input class="tin" data-bf="label" value="${esc(b.label)}" maxlength="40" placeholder="Pulsante" autocomplete="off">`)}
-        <div class="bfl"><span>Colore</span><div class="swrow" role="group" aria-label="Colore del pulsante">${ICOL_SLOTS.concat(['gray']).map((s,i)=>`<button type="button" class="swb" data-bx="color" data-v="${s}" style="--c:${btnCol(s)}" aria-pressed="${b.color===s}" aria-label="${esc(colLabel(s))}" title="${esc(colLabel(s))}"></button>`).join('')}</div></div>
-        <div class="bacts-h"><b>Azioni</b><small>Si eseguono in ordine, dall’alto in basso.</small></div>
-        ${b.acts.map(actHTML).join('')||'<div class="empty" style="padding:6px 2px">Nessuna azione: aggiungine una qui sotto.</div>'}
-        <select class="tin" data-bx="addact" aria-label="Aggiungi azione"><option value="">+ Aggiungi azione…</option>${BTN_ACTS.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('')}</select>
-      </div><div class="btf"><span class="muted">Anteprima</span><span class="pbtn" id="bprev" style="--c:${btnCol(b.color)}">${esc(b.label||'Pulsante')}</span><span class="sp"></span><button type="button" class="pri" data-bx="close">Fatto</button></div></div>`;
+    ov.innerHTML=`<div class="btnbox btned btned2"><div class="btb"><div class="bpanel" role="group" aria-label="Impostazioni del pulsante"><div class="bph"><input type="text" class="bname" data-bf="label" value="${esc(b.label)}" maxlength="40" placeholder="Nuovo pulsante" aria-label="Nome del pulsante" autocomplete="off"><button type="button" class="tbi" data-bx="close" aria-label="Chiudi" title="Chiudi">${ico('close')}</button></div>
+      <div class="bsec">Colore</div><div class="swrow" role="group" aria-label="Colore del pulsante">${ICOL_SLOTS.concat(['gray']).map((s,i)=>`<button type="button" class="swb" data-bx="color" data-v="${s}" style="--c:${btnCol(s)}" aria-pressed="${b.color===s}" aria-label="${esc(colLabel(s))}" title="${esc(colLabel(s))}"></button>`).join('')}</div>
+      <div class="bsec">Quando</div><div class="bcard bwhen"><span class="bai">${ico('cursor-click')}</span><span><b>Il pulsante</b> viene cliccato</span></div><div class="bflow" aria-hidden="true"><i></i></div>
+      <div class="bsec">Fai</div>${b.acts.map(actHTML).join('')}<button type="button" class="bcard badd" data-bx="addact"><span class="bai">${ico('add')}</span><span>${b.acts.length?'Aggiungi azione':'Nuova azione'}</span></button></div></div>
+      <div class="btf"><span class="muted">Anteprima</span><span class="pbtn" id="bprev" style="--c:${btnCol(b.color)}">${esc(b.label||'Pulsante')}</span><span class="sp"></span><button type="button" class="bdone" data-bx="close">Fine</button></div></div>`;
   };
   const pv=()=>{const e=ov.querySelector('#bprev');if(e){e.textContent=b.label||'Pulsante';e.style.setProperty('--c',btnCol(b.color))}};
   const close=()=>{document.removeEventListener('keydown',kd,true);ov.remove();save();S=db;refreshAll()};
@@ -4510,7 +4536,14 @@ function openBtnEditor(pid){
     const k=x.dataset.bx,i=+x.dataset.i;
     if(k==='close')close();
     else if(k==='rel'){const a=A(i);if(!a)return;const d=a.t==='rel'?relDb(db.props.find(y=>y.id===a.rel)):db,q=d&&d.props.find(y=>y.id===a.prop),rt=q&&relDb(q);if(!rt)return;
-      relPickPop(x,rt,relIdsOf(a.val),q.rlim===1,ids=>{a.val=ids.join(',');save();x.innerHTML=ids.length?relChipsFor(rt,ids):'<span class="muted">Scegli pagine…</span>'})}
+      relPickPop(x,rt,relIdsOf(a.val),q.rlim===1,ids=>{a.val=ids.join(',');save();x.innerHTML=(ids.length?relChipsFor(rt,ids):'<span class="muted">Scegli pagine…</span>')+ico('chevron-down')})}
+    else if(k==='dd'){let O=[];try{O=JSON.parse(x.dataset.o)}catch(_){}const cur=(A(i)||{})[x.dataset.k];
+      popup(x,{width:Math.max(220,x.offsetWidth)+'px',build:()=>O.map(o=>`<button type="button" class="it" data-p="${esc(o[0]===''?'__e':o[0])}">${o[2]||''}<span class="pml">${esc(o[1])}</span>${String(cur==null?'':cur)===String(o[0])?CKS:''}</button>`).join(''),
+        click:v=>{closePop();applyField(i,x.dataset.k,v==='__e'?'':v)}})}
+    else if(k==='addact'){popup(x,{width:Math.max(260,x.offsetWidth)+'px',build:()=>BTN_ACTS.map(o=>`<button type="button" class="it" data-p="${o[0]}"><span class="bai">${ico(o[2])}</span><span class="pml">${o[1]}</span></button>`).join(''),
+        click:v=>{closePop();b.acts.push(newAct(v));save();draw()}})}
+    else if(k==='more'){popup(x,{width:'200px',build:()=>`<button type="button" class="it" data-p="up"${i?'':' disabled'}>${ico('arrow-up-basic')}<span class="pml">Sposta su</span></button><button type="button" class="it" data-p="down"${i<b.acts.length-1?'':' disabled'}>${ico('arrow-down-basic')}<span class="pml">Sposta giù</span></button><button type="button" class="it" data-p="del">${ico('delete')}<span class="pml">Elimina azione</span></button>`,
+        click:v=>{closePop();if(v==='del')b.acts.splice(i,1);else if(v==='up'&&i>0)[b.acts[i-1],b.acts[i]]=[b.acts[i],b.acts[i-1]];else if(v==='down'&&i<b.acts.length-1)[b.acts[i+1],b.acts[i]]=[b.acts[i],b.acts[i+1]];save();draw()}})}
     else if(k==='color'){b.color=x.dataset.v;save();draw()}
     else if(k==='del'){b.acts.splice(i,1);save();draw()}
     else if(k==='up'&&i>0){[b.acts[i-1],b.acts[i]]=[b.acts[i],b.acts[i-1]];save();draw()}
@@ -4519,9 +4552,13 @@ function openBtnEditor(pid){
     const t=e.target,f=t.dataset&&t.dataset.bf;if(!f||t.tagName==='SELECT'||t.type==='checkbox')return;
     if(f==='label'){b.label=t.value;save();pv();return}
     const a=A(+t.dataset.i);if(a){a[f]=t.value;save()}});
+  const applyField=(i,f,val)=>{const a=A(i);if(!a)return;a[f]=val;
+    if(a.t==='rel'&&f==='rel'){const rp=db.props.find(x=>x.id===a.rel),rt=rp&&relDb(rp),q=rt&&setProps(rt)[0];a.prop=q?q.id:'';a.op=defOp(q);a.val=defVal(q)}
+    else if(f==='prop'){const d=a.t==='rel'?relDb(db.props.find(x=>x.id===a.rel)):db,q=d&&d.props.find(x=>x.id===a.prop);a.op=defOp(q);a.val=defVal(q)}
+    else if(f==='op'){const d=a.t==='rel'?relDb(db.props.find(x=>x.id===a.rel)):db,q=d&&d.props.find(x=>x.id===a.prop);if(!q||!(isSel(q.type)||q.type==='relation'))a.val=undefined;else if(!a.val)a.val=defVal(q)}
+    save();draw()};
   ov.addEventListener('change',e=>{
     const t=e.target;
-    if(t.dataset.bx==='addact'){if(t.value){b.acts.push(newAct(t.value));save();draw()}return}
     const f=t.dataset&&t.dataset.bf;if(!f||f==='label')return;
     const a=A(+t.dataset.i);if(!a)return;
     if(t.type==='checkbox'){a[f]=t.checked;save();return}
@@ -4549,8 +4586,8 @@ function cell(r,p){
       return `<div class="nump">${inp}<div class="numv" aria-hidden="true">${rollOne(p,Number(v))}</div></div>`}
     case 'date':{const dt=dateText(p,r);return `<button class="pick" data-act="pick" data-row="${r.id}" data-prop="${p.id}"${lk} aria-label="${esc(p.name)}">${dt?dateSpan(p,r):'<span class="ph">&nbsp;</span>'}</button>`}
     case 'checkbox':return `<input class="chk" type="checkbox" ${a} ${v?'checked':''} aria-label="${esc(p.name)}">`;
-    case 'url':{const href=v?(/^https?:\/\//i.test(v)?v:'https://'+v):'';
-      return `<div class="urlc"><input class="in" ${a} value="${esc(v||'')}" aria-label="${esc(p.name)}">${href?`<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" aria-label="Apri link">${ico('arrow-northeast')}</a>`:''}</div>`}
+    case 'url':{const href=v?(/^https?:\/\//i.test(v)?v:'https://'+v):'',sh=!!v&&!p.urlfull;
+      return `<div class="urlc${sh?' urls':''}"><input class="in" ${a} value="${esc(v||'')}" aria-label="${esc(p.name)}">${sh?`<span class="urlsh" aria-hidden="true">${esc(urlShort(v))}</span>`:''}${href?`<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" aria-label="Apri link">${ico('arrow-northeast')}</a>`:''}</div>`}
     case 'place':{const href=v?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(v):'';
       return `<div class="urlc"><input class="in" ${a} data-pl="1" autocomplete="off" value="${esc(v||'')}" aria-label="${esc(p.name)}">${href?`<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" aria-label="Apri nella mappa">${ico('map-pin')}</a>`:''}</div>`}
     case 'relation':return `<button class="pick" data-act="pick" data-row="${r.id}" data-prop="${p.id}"${lk}>${relTitles(p,v).length?relChips(p,v):'<span class="ph">&nbsp;</span>'}</button>`;
@@ -4602,7 +4639,7 @@ function compact0(r,p){
   if(isNumT(p.type))return `<span>${esc(v)}</span>`;
   if(p.type==='date')return dateSpan(p,r);
   if(p.type==='place')return `<span>${ico('map-pin')} ${esc(String(v).slice(0,60))}</span>`;
-  if(p.type==='url')return `<span>${ico('arrow-northeast')} ${esc(String(v).replace(/^https?:\/\//,''))}</span>`;
+  if(p.type==='url')return `<span>${ico('arrow-northeast')} ${esc(p.urlfull?String(v).replace(/^https?:\/\//,''):urlShort(v))}</span>`;
   return `<span>${esc(String(v).slice(0,60))}</span>`;
 }
 function fmtDate(d){const x=new Date(d+'T00:00:00');return isNaN(x)?d:x.toLocaleDateString('it-IT',{day:'numeric',month:'short',year:'numeric'})}
@@ -8010,7 +8047,7 @@ function propMenu(anchor,pid,startMode){
     if(mode==='calc'){const ck=(v.calc||{})[pid]||'none';return back('Calcola')+calcList(p).map(([k,l])=>row('c_'+k,'',l,{on:ck===k})).join('')+(tableV?'':'<div class="empty" style="padding:6px 8px">Il risultato appare nel piè di pagina della vista tabella.</div>')}
     const frozen=v.freeze===pid,wrapped=(v.wrap||[]).includes(pid),hidden=v.hidden.includes(pid),canWrap=p.type==='text'||p.type==='title';
     return head()+
-      (p.type==='button'?row('btnedit','pencil','Modifica pulsante'):['text','checkbox','phone','email','password','place','cby','eby'].includes(p.type)?'':row('m_edit','sliders-horizontal','Modifica proprietà',{sub:1}))+
+      (p.type==='button'?row('btnedit','pencil','Modifica pulsante'):p.type==='url'?`<button type="button" class="it" data-p="urlfull" role="switch" aria-checked="${!!p.urlfull}"><span class="vi">${ico('arrows-horizontal')}</span><span class="pml">Mostra URL completo</span><span class="sw2 ${p.urlfull?'on':''}" aria-hidden="true"></span></button>`:['text','checkbox','phone','email','password','place','cby','eby'].includes(p.type)?'':row('m_edit','sliders-horizontal','Modifica proprietà',{sub:1}))+
       row('m_access','lock','Accesso alla proprietà',{sub:1,dis:first||isCollab(),title:isCollab()?'Solo l’amministratore può cambiare l’accesso':'Non disponibile per il titolo'})+
       row('m_type','repeat','Cambia tipo',{sub:1,dis:first||p.type==='relation'||p.type==='rollup',title:first?'Il titolo non cambia tipo':'Le relazioni e i rollup non cambiano tipo'})+
       '<div class="sep"></div>'+
@@ -8099,6 +8136,7 @@ function propMenu(anchor,pid,startMode){
           if(p.def===n)p.def=null;stNorm(p);sidx=-1;save();go('edit');renderBody();return}
       }
       if(a==='rlimit'){go('rlimit');return}
+      if(a==='urlfull'&&p.type==='url'){if(p.urlfull)delete p.urlfull;else p.urlfull=1;save();render();d.refresh();return}
       if(a==='plimit'&&p.type==='person'){go('plimit');return}
       if((a==='pl1'||a==='pl0')&&p.type==='person'){p.plim=a==='pl1'?1:0;
         if(p.plim===1)S.rows.forEach(r=>{const x=r.v&&r.v[p.id];if(Array.isArray(x)&&x.length>1){r.v[p.id]=x.slice(0,1);markRow(r,S)}});
@@ -18414,6 +18452,11 @@ tr.rsl>td{background:color-mix(in srgb,var(--accent) 12%,var(--bg))}
 .bprow .rvw{flex:1 1 0;min-width:0;width:auto}.bprow .rvw .rvb{flex:1 1 0;width:0;min-width:0;overflow:hidden}.rvb .rchip{min-width:0;max-width:100%}.rvb .rchip>span{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rpkbox{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 28px 6px 6px;margin:0 8px 6px;border-radius:8px;background:var(--hover);position:relative}.rpkbox .rchip{background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:1px 4px;margin:0}.rpx,.rpclr{border:0;background:transparent;cursor:pointer;color:var(--muted);padding:0 2px;font-size:14px;line-height:1}.rpclr{position:absolute;right:6px;top:8px;width:16px;height:16px;border-radius:50%;background:var(--line)}
 body:has(.btnov) .pop{z-index:130}
+.btned2 .btb{padding:12px}.btned2 .bpanel{margin:0;max-width:none;border:0;padding:0}.btned2 .bcard.bact{border:1px solid var(--line);border-radius:10px;overflow:hidden}.btned2 .bah{background:none;padding:8px 10px;gap:8px;border-bottom:1px solid var(--line)}.btned2 .bab{display:flex;flex-direction:column;gap:6px;padding:10px}.btned2 .badd{border:1px solid var(--line)}.btned2 .btf{border-top:1px solid var(--line)}.btned2 .btf .bdone{margin:0;padding:6px 16px}.btned2 .rvb{height:auto;min-height:34px;flex-wrap:wrap}.btned2 .rvb>.ic{margin-left:auto}.btned2 .bdd .bai{display:inline-flex}.btned2 .bsec+.swrow{margin-bottom:2px}
+.btned2 .bdd,.btned2 .bdd span{text-align:left}
+.auedit.btned2 .autr{display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;border:1px solid var(--line);border-radius:10px}.auedit.btned2 .autr+.autr{margin-top:6px}.auedit.btned2 .bpanel{display:flex;flex-direction:column;gap:6px}.auedit.btned2 .bflow{margin:2px 0}
+.auedit.btned2 .bdd>span:not(.bai){flex:1;text-align:left;justify-content:flex-start}.auedit.btned2 .bflow{height:14px;margin:0}.auedit.btned2 .bflow i{height:100%}
+.auedit.btned2 .bdd>.bai{flex:none}
 </style>
 
 <script>
@@ -18435,6 +18478,7 @@ body:has(.btnov) .pop{z-index:130}
   upd();
 })();
 </script>
+
 
 
 
