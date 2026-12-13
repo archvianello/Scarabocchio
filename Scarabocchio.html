@@ -291,8 +291,9 @@ tr:hover .open,.open:focus-visible{opacity:1}
 .foot td{color:var(--muted);font-size:12px;padding:6px 8px;font-variant-numeric:tabular-nums;border-bottom:0}
 .addrow{color:var(--muted);display:flex;width:fit-content;align-items:center;gap:11px;text-align:left;padding:6px 14px 6px 7px;margin:2px 0 0;border-radius:var(--radius)}
 /* chips */
-.chip{display:inline-flex;align-items:center;gap:5px;padding:0 7px;border-radius:4px;line-height:20px;font-size:13px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:color-mix(in srgb,var(--c) 20%,var(--bg));color:color-mix(in srgb,var(--c) 62%,var(--fg))}
+.chip{display:inline-block;vertical-align:middle;box-sizing:border-box;min-width:0;padding:0 7px;border-radius:4px;line-height:20px;font-size:13px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:color-mix(in srgb,var(--c) 20%,var(--bg));color:color-mix(in srgb,var(--c) 62%,var(--fg))}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+.chip>.dot{display:inline-block;vertical-align:middle;margin:-1px 5px 0 0}
 .c-gray{--c:var(--h-gray)}.c-blue{--c:var(--h-blue)}.c-green{--c:var(--h-green)}.c-yellow{--c:var(--h-yellow)}.c-orange{--c:var(--h-orange)}.c-red{--c:var(--h-red)}.c-purple{--c:var(--h-purple)}.c-pink{--c:var(--h-pink)}.c-brown{--c:var(--h-brown)}
 /* board */
 .board{display:flex;gap:12px;overflow-x:auto;padding:12px 0;align-items:flex-start}
@@ -1140,7 +1141,7 @@ input.fv:disabled{background:var(--hover);opacity:.7}
 .sth .tbi{width:24px;height:24px}
 .str{display:flex;align-items:center;gap:8px;padding:3px 6px;border-radius:var(--radius)}
 .str:hover{background:var(--hover)}
-.str .chip{flex:none}
+.str .chip{flex:0 1 auto;min-width:0}
 .str .tbi{width:24px;height:24px}
 .stsp{flex:1}
 .stdef{font-size:10px;letter-spacing:.05em;color:var(--muted);white-space:nowrap}
@@ -1149,7 +1150,7 @@ input.fv:disabled{background:var(--hover);opacity:.7}
 .str.drop-after,.sth.drop-after{box-shadow:0 2px 0 var(--accent)}
 .opr{display:flex;align-items:center;gap:8px;padding:3px 6px;border-radius:var(--radius);cursor:pointer}
 .opr:hover{background:var(--hover)}
-.opr .chip{flex:none}
+.opr .chip{flex:0 1 auto;min-width:0}
 .opr .pvg{display:inline-flex;color:var(--muted);cursor:grab}
 .opr .pms{display:inline-flex;color:var(--muted);opacity:0}
 .opr:hover .pms{opacity:1}
@@ -7034,7 +7035,8 @@ function propsPop(anchor,startAdd){
       if(a==='add'&&el.dataset.t==='relation'){RF={db:here(),name:'',limit:0,two:false,backName:'',limOpen:false};relMode='form';dd.refresh();const i=dd.querySelector('[data-pi="rfname"]');if(i)i.focus();return}
       if(a==='add'){const t=el.dataset.t,p={id:'p_'+uid(),name:TYPES[t],type:t};
         if(t==='button')p.btn=btnDefault();
-        if(isSel(t))p.options=[{name:'Opzione 1',color:'blue'},{name:'Opzione 2',color:'green'}];
+        if(t==='select'||t==='multi')p.options=[];
+        else if(isSel(t))p.options=[{name:'Opzione 1',color:'blue'},{name:'Opzione 2',color:'green'}];
         p.name=uniqPropName(S,p.name);
         S.props.push(p);S.rows.forEach(r=>{r.v[p.id]=t==='multi'||t==='person'?[]:t==='checkbox'?false:null});
         if(isAuto(t))S.rows.forEach(r=>autoSync(S,r));
@@ -7975,7 +7977,7 @@ function propMenu(anchor,pid,startMode){
       const cur=p.nfmt||(calc.startsWith('pct')?'percent':'number'),show=p.show||'number';
       return back('Modifica proprietà')+(p.type==='number'?'':rr('rl_rel','arrow-northeast','Relazione',rel?rel.name:'Nessuna')+rr('rl_tgt','arrows-swap-horizontally','Proprietà di destinazione',tpp?tpp.name:'Scegli',!rt)+rr('rl_calc','calculator','Calcola',RCALC[calc]))
         +(isn?rr('rl_fmt','123','Formato numero',(RFMT.find(x=>x[0]===cur)||[])[1])+rr('rl_dec','123','Posizioni decimali',p.dec==null||p.dec==='def'?'Predefinito':String(p.dec))
-          +`<div class="rsh"><div class="rsl">Mostra come</div><div class="rtl">`+[['number','Numero','<b>42</b>'],['bar','Barra','<span class="rbar"><i style="width:55%"></i></span>'],['ring','Anello','<span class="rring" style="--v:60"></span>']].map(([k,l,pv])=>`<button type="button" class="rt${show===k?' on':''}" data-p="rls_${k}"><span class="rtv">${pv}</span><span>${l}</span></button>`).join('')+`</div>${show!=='number'?`<div class="rext"><button type="button" class="it" data-p="rl_col"><span class="pml">Colore</span><span class="msc"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;background:${rcolVar(rcolOf(p))}"></span>${rcolLab(rcolOf(p))}</span><span class="pms">${ico('chevron-right')}</span></button><div class="rdv"><label for="rdiv">Dividi per</label><input id="rdiv" type="number" min="1" step="any" data-pi="rdiv" value="${+p.div>0?+p.div:100}" aria-label="Dividi per"></div><button type="button" class="it" data-p="rlnum"><span class="pml">Mostra numero</span><span class="sw2 ${p.shownum===false?'':'on'}" aria-hidden="true"></span></button>${show==='bar'?`<div class="rdv"><label for="rbh">Altezza barra</label><span class="rdu"><input id="rbh" type="number" min="${RBH[0]}" max="${RBH[1]}" step="1" data-pi="rbh" value="${rbarH(p)}" aria-label="Altezza barra in pixel">px</span></div>`:`<div class="rdv"><label for="rrh">Diametro interno</label><span class="rdu"><input id="rrh" type="number" min="${RRH[0]}" max="${RRH[1]}" step="1" data-pi="rrh" value="${rringH(p)}" aria-label="Diametro interno dell’anello in pixel">px</span></div>`}</div>`:''}<div class="rnote">Le modifiche si applicano a tutte le viste che mostrano questa proprietà.</div></div>`:'');
+          +`<div class="rsh"><div class="rsl">Mostra come</div><div class="rtl">`+[['number','Numero','<b>42</b>'],['bar','Barra','<span class="rbar"><i style="width:55%"></i></span>'],['ring','Anello','<span class="rring" style="--v:60"></span>']].map(([k,l,pv])=>`<button type="button" class="rt${show===k?' on':''}" data-p="rls_${k}"><span class="rtv">${pv}</span><span>${l}</span></button>`).join('')+`</div>${show!=='number'?`<div class="rext"><button type="button" class="it" data-p="rl_col"><span class="pml">Colore</span><span class="msc"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;background:${rcolVar(rcolOf(p))}"></span>${rcolLab(rcolOf(p))}</span><span class="pms">${ico('chevron-right')}</span></button><div class="rdv"><label for="rdiv">Dividi per</label><input id="rdiv" type="number" min="1" step="any" data-pi="rdiv" value="${+p.div>0?+p.div:100}" aria-label="Dividi per"></div><button type="button" class="it" data-p="rlnum"><span class="pml">Mostra numero</span><span class="sw2 ${p.shownum===false?'':'on'}" aria-hidden="true"></span></button></div>`:''}<div class="rnote">Le modifiche si applicano a tutte le viste che mostrano questa proprietà.</div></div>`:'');
     }
     if(mode==='rlimit')return back('Limite')+row('rl1','','1 pagina',{on:p.rlim===1})+row('rl0','','Nessun limite',{on:p.rlim!==1});
     if(mode==='edit'&&p.type==='relation'){const t=relDb(p),tn=!t?'Database eliminato':p.rdb===rootOf(S)?'Questo database':dbLabel(t);
