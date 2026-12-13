@@ -1441,6 +1441,8 @@ th.fz{z-index:3}
 .aunpick{flex:1;background:transparent;color:var(--muted);text-align:left}
 .tin.aunmsg{max-width:none;resize:vertical;font:inherit;color:var(--fg)}
 .aunok{margin-left:auto}
+.aunprev{font-size:12px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.aunprev:empty{display:none}
 .aunbox{position:relative}
 .aunbox .aunmsg{display:block;width:100%;box-sizing:border-box;padding-bottom:30px}
 .aunbar{position:absolute;right:6px;bottom:4px;display:flex;gap:2px;color:var(--muted)}
@@ -4014,11 +4016,32 @@ function auText(db,r,msg){
   let s=String(msg||'');const F=s[0]==='=',n=bNow(),tp=db.props[0];
   const map={'Chi ha attivato':personName(personById(acctId()))||'Tu','Data attivazione':n.day,'Oggi':n.day,'Ora attivazione':n.day+' '+n.hm};
   if(r){map['Questa pagina']=String(r.v[tp.id]||'').trim()||'Senza titolo';map['Creatore della pagina']=personName(personById(r.by||MAINID))}
-  s=s.replace(/\{([^{}]+)\}/g,(m,k)=>{const nm=k.replace(/^Questa pagina\./,'').trim(),has=r&&db.props.some(q=>String(q.name).trim().toLowerCase()===nm.toLowerCase());
-    const v=k in map?map[k]:has?btnInterp(db,r,'{'+nm+'}',false):null;return v==null?m:F?JSON.stringify(String(v)):v});
-  if(!F)return s;
-  const t0=BTX;try{BTX=r?{db,row:r}:null;return String(FMX.txt(FMX.run(s.slice(1),r||{id:'',v:{}},0,db)))}catch(e){console.warn('Formula del messaggio non valida',e);return ''}finally{BTX=t0}
+  const val=k=>{const nm=k.replace(/^Questa pagina\./,'').trim(),has=r&&db.props.some(q=>String(q.name).trim().toLowerCase()===nm.toLowerCase());
+    return k in map?map[k]:has?btnInterp(db,r,'{'+nm+'}',false):null};
+  if(!F)return s.replace(/\{([^{}]+)\}/g,(m,k)=>{const v=val(k);return v==null?m:String(v)});
+  const t0=BTX;try{BTX=r?{db,row:r}:null;return String(FMX.txt(FMX.run(auJoin(s.slice(1),val),r||{id:'',v:{}},0,db)))}catch(e){return 'Errore nella formula: '+e.message}finally{BTX=t0}
 }
+/* nella formula una menzione scritta accanto a un testo, senza «+», viene unita con uno spazio */
+function auJoin(src,val){
+  let out='',q='';const ops='+-*/%^(,?:=<>!&|',SP=' + " " + ';
+  for(let i=0;i<src.length;i++){
+    const c=src[i],m=c==='{'?/^\{([^{}]+)\}/.exec(src.slice(i)):null,v=m?val(m[1]):null;
+    if(v!=null){
+      const lit=JSON.stringify(String(v));i+=m[0].length-1;
+      if(q){out+=lit.slice(1,-1);continue}
+      const prev=out.trim().slice(-1),next=src.slice(i+1).trim()[0];
+      if(prev&&!ops.includes(prev))out+=SP;
+      out+=lit;
+      if(next&&next!=='{'&&!(ops+').').includes(next))out+=SP;
+      continue}
+    out+=c;
+    if(q){if(c==='\\'&&i+1<src.length)out+=src[++i];else if(c===q)q=''}
+    else if(c==='"'||c==="'")q=c;
+  }
+  return out;
+}
+/* anteprima del messaggio sulla prima pagina del database */
+const auPrev=(db,msg,every)=>/^=|\{/.test(String(msg||''))?'Anteprima: '+auText(db,every?null:(db.rows||[]).find(r=>!r.tpl),msg):'';
 function auNotify(db,r,x,a){
   const to=auWho(db,r,x);if(!to.length)return;
   const o=(ROOT.inbox&&typeof ROOT.inbox==='object')?ROOT.inbox:(ROOT.inbox={}),m=o.msgs||(o.msgs=[]);
@@ -4209,7 +4232,7 @@ function openAutoEditor(db,orig){
     if(x.t==='notify'){const to=x.to||(x.to=[]);
       return `<div class="bfl"><span>Persone</span><div class="aunto">${to.map(v=>`<button type="button" class="aunchip" data-ax="unto" data-i="${i}" data-v="${esc(v)}" title="Rimuovi">${esc(auToName(v).replace(/^./,c=>c.toUpperCase()))} ${ico('close')}</button>`).join('')}<button type="button" class="aunpick" data-ax="topick" data-i="${i}">${to.length?'Aggiungi…':'Seleziona fino a 20 persone…'}</button></div></div>`
         +(to.includes('@fx')?fld('Formula personalizzata (deve restituire i nomi)',inp('fx',i,x.fx,'es. prop("Responsabile")')):'')
-        +`<div class="bfl"><span>Messaggio</span><div class="aunbox"><textarea class="tin aunmsg" data-af="msg" data-i="${i}" rows="3" aria-label="Messaggio" placeholder="Scrivi il messaggio">${esc(x.msg||'')}</textarea><div class="aunbar"><button type="button" class="tbi" data-ax="at" data-i="${i}" aria-label="Menziona" title="Menziona una persona, pagina o data">@</button><button type="button" class="tbi" data-ax="fx" data-i="${i}" aria-label="Formula" title="Formula">${ico('formula')}</button></div></div></div>`}
+        +`<div class="bfl"><span>Messaggio</span><div class="aunbox"><textarea class="tin aunmsg" data-af="msg" data-i="${i}" rows="3" aria-label="Messaggio" placeholder="Scrivi il messaggio">${esc(x.msg||'')}</textarea><div class="aunbar"><button type="button" class="tbi" data-ax="at" data-i="${i}" aria-label="Menziona" title="Menziona una persona, pagina o data">@</button><button type="button" class="tbi" data-ax="fx" data-i="${i}" aria-label="Formula" title="Formula">${ico('formula')}</button></div></div><div class="aunprev" data-prev="${i}">${esc(auPrev(db,x.msg,isEvery()))}</div></div>`}
     if(x.t==='add'){const t=ROOT.dbs[x.db],can=t&&t.props.some(q=>q.type==='relation'&&q.rdb===db.id);
       return fld('Database',sel('db',i,rootDbs().map(d=>[d.id,dbLabel(d)]),x.db))+fld('Titolo della nuova pagina',inp('title',i,x.title,'Nuova pagina; puoi usare {Nome}'))+(can&&!isEvery()?`<label class="bchk"><input type="checkbox" data-af="link" data-i="${i}"${x.link!==false?' checked':''}> Collega alla pagina corrente</label>`:'')}
     if(x.t==='rel'){const rps=db.props.filter(q=>q.type==='relation'&&relDb(q));
@@ -4373,7 +4396,7 @@ function openAutoEditor(db,orig){
       const tok=AU_TOK.concat(ev?[]:AU_TOKR).map(n=>['{'+n+'}',n,/Oggi|Data|Ora/.test(n)?'calendar':'user']);
       const pr=ev?[]:db.props.filter(q=>q.type!=='button').map(q=>['{Questa pagina.'+q.name+'}','Questa pagina · '+q.name,TI[q.type]||'document']);
       bPick(x,[...tok,...allPeople().map(p=>[personName(p),personName(p),'user']),...ROOT.pages.filter(inScope).map(p=>[pTitle(p),pTitle(p),'document']),...pr],v=>{
-        ta.value=ta.value.slice(0,from)+v+ta.value.slice(to);a.msg=ta.value;ta.focus();ta.setSelectionRange(from+v.length,from+v.length)})}
+        ta.value=ta.value.slice(0,from)+v+ta.value.slice(to);a.msg=ta.value;ta.dispatchEvent(new Event('input',{bubbles:true}));ta.focus();ta.setSelectionRange(from+v.length,from+v.length)})}
     else if(k==='fx'){const a=W.acts[i],ev=isEvery(),m=String(a.msg||'');
       openFormulaEditor(null,{db,here:null,page:null,type:'',names:[],who:'Chi ha attivato',noPage:ev,value:m[0]==='='?m.slice(1):'',
         prep:src=>src.replace(/\{([^{}]+)\}/g,(z,n)=>JSON.stringify(n)),
@@ -4388,7 +4411,7 @@ function openAutoEditor(db,orig){
   ov.addEventListener('keydown',e=>{const x=e.target.closest&&e.target.closest('.autr');if(x&&(e.key==='Enter'||e.key===' ')&&e.target===x){e.preventDefault();trigMenu(x,+x.dataset.i)}});
   ov.addEventListener('input',e=>{
     const t=e.target,f=t.dataset&&t.dataset.af;if(!f||t.tagName==='SELECT'||t.type==='checkbox')return;
-    const o=A(t);if(o){o[f]=t.value;const b=ov.querySelector('[data-ax="save"]');if(b){const ok=W.trigs.length&&W.acts.length&&W.acts.every(auActOk);b.disabled=!ok}}});
+    const o=A(t);if(o){o[f]=t.value;if(f==='msg'){const pv=ov.querySelector('[data-prev="'+t.dataset.i+'"]');if(pv)pv.textContent=auPrev(db,t.value,isEvery())}const b=ov.querySelector('[data-ax="save"]');if(b){const ok=W.trigs.length&&W.acts.length&&W.acts.every(auActOk);b.disabled=!ok}}});
   ov.addEventListener('change',e=>{
     const t=e.target,f=t.dataset&&t.dataset.af;if(!f||t.tagName==='TEXTAREA')return;
     if(t.dataset.i==='m'){W.mode=t.value;return}
