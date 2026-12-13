@@ -855,6 +855,7 @@ a.sbhome{text-decoration:none}
 .day.today .dh b{background:var(--accent);color:var(--accent-fg)}
 .dadd{opacity:0;padding:0 7px;color:var(--muted)}
 .day:hover .dadd,.dadd:focus-visible{opacity:1}
+#calview .day[data-cal="day"]{cursor:pointer}
 .ev{background:var(--bg);border:1px solid var(--line);border-radius:calc(var(--radius)*.7);padding:2px 6px;font-size:.93em;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}
 .ev:hover{background:var(--hover)}
 .ev,.tlbar,.tll{position:relative}.tlbar{position:absolute}.tll{position:sticky}
@@ -12263,7 +12264,7 @@ function renderCalPage(){
     let g='';
     for(let i=0;i<weeks*7;i++){const n=start+i,k=fromDn(n),inM=n>=first&&n<first+dim;
       const mine=myD.filter(e=>e.d===k).sort((a,b)=>a.s-b.s).map(e=>`<div class="ev${n<t||(n===t&&e.e<=calNow().m)?' past':''}" data-cal="ev" data-id="${esc(e.id)}" style="--cc:var(--h-${e.col})">${calTm(e.s)} ${esc(e.t)||'<span class="ph">Senza titolo</span>'}</div>`).join('');
-      g+=`<div class="day${inM?'':' out'}${n===t?' today':''}" data-d="${k}"><div class="dh"><b data-cal="goday" data-n="${n}">${new Date(n*864e5).getUTCDate()}</b></div>${dbEv.filter(x=>x.d===k).map(evH).join('')}${mine}</div>`}
+      g+=`<div class="day${inM?'':' out'}${n===t?' today':''}" data-cal="day" data-d="${k}"><div class="dh"><b data-cal="goday" data-n="${n}">${new Date(n*864e5).getUTCDate()}</b></div>${dbEv.filter(x=>x.d===k).map(evH).join('')}${mine}</div>`}
     body=`<div class="tscroll"><div class="cal">${dayN.map(x=>`<div class="wh">${x}</div>`).join('')}${g}</div></div>`;
   }else{
     const days=v==='day'?Array.from({length:P.nd},(_,i)=>CALS.d+i):Array.from({length:P.we?7:5},(_,i)=>CALS.d-wd(CALS.d)+i);
@@ -12405,6 +12406,11 @@ document.addEventListener('click',e=>{
   else if(a==='today'){CALS.d=calNow().dn;CALS.first=true;renderCalPage()}
   else if(a==='goday'){CALS.d=+el.dataset.n;calPg().view='day';save();CALS.first=true;renderCalPage()}
   else if(a==='ev'){const ev0=calPg().events.find(x=>x.id===el.dataset.id),ev=ev0&&calEff(ev0);if(ev){const r=el.getBoundingClientRect();calEditor({x:Math.min(r.right+6,innerWidth-300),y:r.top},ev)}}
+  else if(a==='day'){
+    if(e.target.closest('.ev,.cev,b[data-cal],button,input,select'))return;
+    const m0=el.dataset.d===fromDn(calNow().dn)?Math.min(1380,Math.ceil((calNow().m+1)/30)*30):540;
+    calEditor({x:Math.min(e.clientX+8,innerWidth-300),y:Math.max(8,e.clientY-20)},null,el.dataset.d,m0);
+  }
   else if(a==='col'){
     if(e.target.closest('.cev'))return;
     const r=el.getBoundingClientRect(),m=Math.max(0,Math.min(1410,Math.floor(((e.clientY-r.top)/r.height*1440)/30)*30));
