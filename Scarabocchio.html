@@ -4370,7 +4370,7 @@ function openAutoEditor(db,orig){
       bPick(x,[...tok,...allPeople().map(p=>[personName(p),personName(p),'user']),...ROOT.pages.filter(inScope).map(p=>[pTitle(p),pTitle(p),'document']),...pr],v=>{
         ta.value=ta.value.slice(0,from)+v+ta.value.slice(to);a.msg=ta.value;ta.focus();ta.setSelectionRange(from+v.length,from+v.length)})}
     else if(k==='fx'){const a=W.acts[i],ev=isEvery(),m=String(a.msg||'');
-      openFormulaEditor(null,{db,here:null,page:null,type:'',names:AU_TOK.concat(ev?[]:AU_TOKR),value:m[0]==='='?m.slice(1):'',
+      openFormulaEditor(null,{db,here:null,page:null,type:'',names:[],who:'Chi ha attivato',noPage:ev,value:m[0]==='='?m.slice(1):'',
         prep:src=>src.replace(/\{([^{}]+)\}/g,(z,n)=>JSON.stringify(n)),
         set:v=>{if(v)a.msg=v;else if(m[0]==='=')a.msg='';if(ov.isConnected)draw()},redraw:()=>{}})}
     else if(k==='opt'){const a=W.acts[i],key=x.dataset.k,d=key==='fval'?ROOT.dbs[a.db]:tdbOf(a),q=d&&d.props.find(p=>p.id===x.dataset.pid);if(!q)return;
@@ -7329,6 +7329,8 @@ function fmListHTML(){
   return FM.props.map(p=>`<button type="button" class="fmli${p.id===FM.sel?' on':''}" role="option" tabindex="-1" aria-selected="${p.id===FM.sel}" data-fm="pick" data-pid="${p.id}"><span class="fmic">${propIco(p)}</span><span class="fmn">${esc(p.name)}</span><span class="fment" data-fm="ins" data-pid="${p.id}" title="Inserisci nella formula" aria-label="Inserisci nella formula">↵</span></button>`).join('')||'<div class="empty" style="padding:8px">Nessuna altra proprietà</div>';
 }
 function fmDetail0(){
+  const c=fmCtxProps().find(x=>x.k===FM.sel);
+  if(c){FM.ex=[c.code];return `<div class="fmdh"><span class="fmic">${ico(c.ic)}</span><b>${esc(c.n)}</b></div><div class="fmds">${esc(c.d)}</div><div class="fmex"><button type="button" class="fmcode" data-fm="ex" data-i="0" title="Inserisci nella formula">${fmHL(c.code)}</button><button type="button" class="tbi fmcp" data-fm="copy" data-i="0" title="Copia" aria-label="Copia">${ico('copy')}</button></div>`}
   const p=FM.props.find(x=>x.id===FM.sel);if(!p)return '<div class="fmds">Seleziona una proprietà per vedere come usarla.</div>';
   FM.ex=fmExamples(p);
   return `<div class="fmdh"><span class="fmic">${propIco(p)}</span><b>${esc(p.name)}</b></div><div class="fmds">Proprietà ${esc(TYPES[p.type]||p.type)}.</div>`
@@ -7427,12 +7429,13 @@ function openFormulaEditor(pid,ext){
   const db=ext?(ext.db||{rows:[{id:'_r',v:{}}],props:[{id:'_t',name:'Nome',type:'title'}]}):S,p=ext?{id:'_btn',name:'Pulsante',type:'formula',f:ext.value}:db&&db.props.find(x=>x.id===pid);if(!p||p.type!=='formula')return;
   closePop();
   const props=ext&&!ext.db?[]:db.props.filter(x=>x.id!==pid);
-  FM={db,p,pid,props,sel:(props[0]||{}).id||null,row:(db.rows[0]||{}).id||null,debug:false,ret:document.activeElement,t:0,ex:[],ext};
+  FM={db,p,pid,props,sel:ext?'c:who':(props[0]||{}).id||null,row:(db.rows[0]||{}).id||null,debug:false,ret:document.activeElement,t:0,ex:[],ext};
   const ov=document.createElement('div');ov.id='fmov';ov.innerHTML=fmHTML();document.body.appendChild(ov);document.body.classList.add('fmopen');
   FM.ov=ov;FM.ta=ov.querySelector('#fmta');FM.pre=ov.querySelector('.fmhl');
   FM.ta.value=p.f||'';FM.ta.readOnly=!!(p.locked||($('app')&&$('app').classList.contains('locked')));
   const list=ov.querySelector('.fmlist');list.innerHTML=fmListHTML();
-  if(ext&&ext.names.length){const c=document.createElement('div');c.className='bfl2';c.innerHTML=ext.names.map(n=>`<button type="button" class="bpadd" data-n="${esc(n)}">${esc(n)}</button>`).join('');FM.ta.closest('.fmed').before(c);c.addEventListener('click',e=>{const x=e.target.closest('[data-n]');if(x)fmInsert(`{${x.dataset.n}}`)})}
+  const vars=ext?ext.names.filter(n=>!BTOK.includes(n)&&!AU_TOK.includes(n)&&!AU_TOKR.includes(n)):[];
+  if(vars.length){const c=document.createElement('div');c.className='bfl2';c.innerHTML=vars.map(n=>`<button type="button" class="bpadd" data-n="${esc(n)}">${esc(n)}</button>`).join('');FM.ta.closest('.fmed').before(c);c.addEventListener('click',e=>{const x=e.target.closest('[data-n]');if(x)fmInsert(`{${x.dataset.n}}`)})}
   if(!FM.sel&&FM.keys&&FM.keys.length)FM.sel=FM.keys[0];
   fmDetail();fmRowBtn();fmSync();
   if(ext&&!ext.db)ov.querySelector('.fmpr').style.display='none';
@@ -7584,10 +7587,18 @@ FNT.split('\n').forEach(l=>{
 });
 {const u={};FNS.forEach(s=>s.f.forEach(f=>{u[f.n]=f}));Object.keys(u).forEach(n=>FNA.push(u[n]))}
 const fmFN=f=>f.b?f.n:f.n+'()';
+/* valori del momento, disponibili nelle formule di pulsanti e automazioni con context("…") */
+function fmCtxProps(){
+  const x=FM&&FM.ext;if(!x)return [];
+  const L=[['c:who',x.who||'Chi clicca','user','La persona che ha fatto scattare l’azione.'],['c:time','Ora attivazione','clock','Data e ora in cui l’azione viene eseguita.'],['c:date','Data attivazione','calendar','Il giorno in cui l’azione viene eseguita.']];
+  if(!x.noPage)L.push(['c:page','Questa pagina','arrow-northeast','La pagina su cui agisce. Con .prop("Nome") ne leggi le proprietà.'],['c:by','Creatore della pagina','user','La persona che ha creato la pagina.']);
+  return L.map(([k,n,ic,d])=>({k,n,ic,d,code:'context('+JSON.stringify(n)+')'}));
+}
 /* elenco a sinistra: proprietà + sezioni di funzioni */
 function fmListHTML(){
   const k=[],btn=(id,ic,lb)=>{k.push(id);return `<button type="button" class="fmli${id===FM.sel?' on':''}" role="option" tabindex="-1" aria-selected="${id===FM.sel}" data-fm="pick" data-pid="${id}"><span class="fmic">${ic}</span><span class="fmn">${esc(lb)}</span><span class="fment" data-fm="ins" data-pid="${id}" title="Inserisci nella formula" aria-label="Inserisci nella formula">↵</span></button>`};
-  let h='<div class="fmsh">Proprietà</div>'+(FM.props.map(p=>btn(p.id,propIco(p),p.name)).join('')||'<div class="empty" style="padding:8px">Nessuna altra proprietà</div>');
+  const cx=fmCtxProps();
+  let h='<div class="fmsh">Proprietà</div>'+cx.map(c=>btn(c.k,ico(c.ic),c.n)).join('')+(FM.props.map(p=>btn(p.id,propIco(p),p.name)).join('')||(cx.length?'':'<div class="empty" style="padding:8px">Nessuna altra proprietà</div>'));
   FNS.forEach(s=>{h+=`<div class="fmsh">${esc(s.t)}</div>`+s.f.map(f=>btn(f.k,ico(FNI[f.i]),fmFN(f))).join('')});
   FM.keys=k;return h;
 }
@@ -7599,6 +7610,7 @@ function fmDetailHTML(){
 function fmInsertProp(pid){
   const f=FNM[pid];
   if(f){fmInsert(fmFN(f));if(!f.b&&f.a){const p=FM.ta.selectionEnd-1;FM.ta.setSelectionRange(p,p)}return}
+  const c=fmCtxProps().find(x=>x.k===pid);if(c){fmInsert(c.code);return}
   const p=FM.props.find(x=>x.id===pid);if(p)fmInsert(`prop(${fmQ(p.name)})`);
 }
 /* autocompletamento mentre si scrive */
@@ -7633,6 +7645,7 @@ function fmAcKey(e){
   else if(k==='Enter'||k==='Tab'){e.preventDefault();fmAcPick(FM.aci)}
 }
 /* ---------- Formula: motore di calcolo ---------- */
+const fmPerson=id=>{const p=personById(id);return {pn:1,id,name:p?personName(p):((id===MAINID&&(UI.name||'').trim())||'Tu'),email:(p&&p.email)||''}};
 const FMX=(()=>{
 const AST=new Map(),er=m=>{throw new Error(m)};
 const T=v=>v==null?'sconosciuto':typeof v==='number'?'numero':typeof v==='boolean'?'booleano':typeof v==='string'?'testo':Array.isArray(v)?'elenco':(v instanceof Date||v.rg)?'data':v.pn?'persona':'testo';
@@ -7807,6 +7820,10 @@ function call(n,E){
        const bx=(typeof BTX!=='undefined'&&BTX)||null,row=bx?bx.row:E.r,db=bx?bx.db:E.db;if(!row||!db)er('context: nessuna pagina corrente');
        const tp=db.props&&db.props[0],name=tp&&row.v?String(row.v[tp.id]||'').trim():'';
        return {$page:1,db:db,row:row,name:name||'Senza titolo'}}
+     if(k==='chiclicca'||k==='chihaattivato'||k==='whoeverclicked')return fmPerson(acctId());
+     if(k==='oraattivazione'||k==='timetriggered'){const d=new Date();d.setSeconds(0,0);return d}
+     if(k==='dataattivazione'||k==='datetriggered'){const d=new Date();d.setHours(0,0,0,0);return d}
+     if(k==='creatoredellapagina'||k==='pagecreator'){const bx=(typeof BTX!=='undefined'&&BTX)||null,row=bx?bx.row:E.r;return fmPerson((row&&(row.by||(bx&&bx.page&&bx.page.by)))||MAINID)}
      er('context: valore sconosciuto «'+(a[0]?X(ev(a[0],E)):'')+'». Prova context("This page")')}
    case 'sort':{const l=ev(a[0],E);return a[1]?srt(l,(c,x)=>N(ev(a[1],w({current:c,next:x})))):srt(l)}
   }
