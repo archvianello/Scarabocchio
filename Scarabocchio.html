@@ -6973,6 +6973,22 @@ document.addEventListener('dblclick',e=>{
   delete th.dataset.nat;
   v.cw[pr.id]=Math.min(CW_MAX,colMin(th,pr).nat);save();renderBody();
 });
+/* maniglie e caselle stanno sullo sfondo della pagina: scorrendo di lato la tabella si taglia al bordo del contenuto */
+function gutClip(sc){
+  const r=sc.getBoundingClientRect(),z=sc.offsetWidth?r.width/sc.offsetWidth||1:1,edge=r.left+(parseFloat(getComputedStyle(sc).paddingLeft)||0)*z;
+  const L=[...sc.querySelectorAll('th,td')].map(c=>{if(sc.scrollLeft<=0||c.classList.contains('fz'))return [c,''];const b=c.getBoundingClientRect(),o=(edge-b.left)/z;return [c,o>.5?`inset(-2px -2px -2px ${Math.min(o,b.width/z+2)}px)`:'']});
+  L.forEach(([c,v])=>{if(c.style.clipPath!==v)c.style.clipPath=v});
+  /* i bordi uniti delle celle si tagliano solo sull'intera tabella; restano i riquadri di maniglie e caselle della colonna bloccata */
+  sc.querySelectorAll('table').forEach(t=>{
+    let v='';
+    if(sc.scrollLeft>0){const b=t.getBoundingClientRect(),x=Math.max(0,(edge-b.left)/z),n=p=>Math.round(p*10)/10;
+      if(x>.5){let d=`M${n(x)} -4H${n(b.width/z+4)}V${n(b.height/z+4)}H${n(x)}Z`;
+        t.querySelectorAll('.fz .rgrip,.fz .rsel').forEach(h=>{const q=h.getBoundingClientRect(),l=(q.left-b.left)/z,w=q.width/z;if(l+w<=x+.5)d+=`M${n(l)} ${n((q.top-b.top)/z)}h${n(w)}v${n(q.height/z)}h${n(-w)}Z`});
+        v=`path("${d}")`}}
+    if(t.style.clipPath!==v)t.style.clipPath=v;
+  });
+}
+document.addEventListener('scroll',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('tgut'))gutClip(t)},true);
 function freezeAfter(host,v){
   const t=host.querySelector('table');if(!t)return;
   const hr=t.querySelector('thead tr');if(!hr)return;
