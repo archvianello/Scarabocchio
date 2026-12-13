@@ -4647,6 +4647,8 @@ function tbPanel(tb){
    +`<p class="tbn">I giorni non selezionati in nessuna fascia vengono saltati nel calendario e nella timeline.</p></div>`;
 }
 const setDX=(r,p,x)=>{const c={};Object.keys(x||{}).forEach(k=>{if(x[k]!==''&&x[k]!=null)c[k]=x[k]});if(Object.keys(c).length)r.v[p.id+'~x']=c;else delete r.v[p.id+'~x']};
+/* «Includi ora» vale per tutta la proprietà: aggiorna tutte le righe con una data e ricorda la scelta (p.tinc) per i nuovi valori */
+function setPropTime(p,on,db){(((db||S).rows)||[]).forEach(r=>{if(!r.v||!dnOk(r.v[p.id]))return;const x=Object.assign({},DX(r,p));if(on){if(!x.t){x.t='09:00';if(x.e)x.et='09:00'}}else{delete x.t;delete x.et;delete x.tz}setDX(r,p,x)});if(on)p.tinc=1;else delete p.tinc}
 function dFmt(p,v){
   if(!dnOk(v))return v||'';
   const k=(p&&p.dfmt)||'short',[y,m,d]=v.split('-'),dt=new Date(v+'T00:00:00');
@@ -4785,7 +4787,7 @@ function dateCellPop(anchor,rid,pid){
         const r=tbApply(tbEff(x,p).b,a);if(r.err){toast(r.err);return}
         x.tb=r.list;p.tbd=r.list.map(z=>Object.assign({},z));apply(v||tdy(),x,d);return}
       if(a==='dtend'){const b=v||tdy();if(x.e){delete x.e;delete x.et;delete x.tb}else{x.e=b;if(x.t)x.et=x.t;sel='e'}apply(b,x,d);return}
-      if(a==='dtime'){const b=v||tdy();if(x.t){delete x.t;delete x.et;delete x.tz}else{x.t='09:00';if(x.e)x.et='09:00'}apply(b,x,d);return}
+      if(a==='dtime'){const b=v||tdy(),on=!x.t;setPropTime(p,on,S);const x2=X();if(on){if(!x2.t){x2.t='09:00';if(x2.e)x2.et='09:00'}}else{delete x2.t;delete x2.et;delete x2.tz}apply(b,x2,d);return}
       if(a==='dclear'){apply('',{},null);closePop();return}
       if(a==='dfmt'||a==='dtfmt'||a==='dtz'){go({dfmt:'fmt',dtfmt:'tfmt',dtz:'tz'}[a]);return}
       if(a.startsWith('pf_')){p.dfmt=a.slice(3);save();refreshAll();go('main');return}
