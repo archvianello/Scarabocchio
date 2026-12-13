@@ -9306,7 +9306,7 @@ async function btnRun0(ed,b){
       L.splice(a.pos==='above'?i:i+1,0,...nb);renderEditor(ed,null);
     }else if(a.type==='open'){
       if(isAdRef(a.page)){const A=a.page==='@added'?C.added:C.by[a.page.slice(7)];
-        if(A){later.push(()=>{if(A.page)goPage(A.page);else{const rid=A.row.id,m=a.mode||'center';goRow(rid,true);setTimeout(()=>{if(panelId===rid&&OPEN_IN[m])pmodeSet(m,true)},140)}});continue}}
+        if(A){later.push(()=>{if(A.page)goPage(A.page);else{const rid=A.row.id,m=a.mode||'center';const f=findRowAny(rid);if(f){S=f.db;openPanel(rid);if(OPEN_IN[m]&&PMODE!==m)pmodeSet(m,true)}}});continue}}
       const pg=a.page&&pageById(a.page);
       if(pg)later.push(()=>goPage(pg.id));
       else if(a.url&&a.url.trim()){let u=a.url.trim();if(!/^[a-z][a-z0-9+.-]*:/i.test(u))u='https://'+u;if(/^(https?|mailto|tel):/i.test(u))window.open(u,'_blank','noopener');else toast('Link non valido')}
@@ -16289,9 +16289,8 @@ let PBGC=null;
 function navOk(k){return typeof k==='string'&&k.startsWith('mail:')?mailPg().enabled&&mailPg().mails.some(x=>x.id===k.slice(5)):k==='mail'?mailPg().enabled:k==='cal'?calPg().enabled:k==='graph'?graphPg().enabled:k==='home'||(typeof k==='string'&&k.startsWith('row:')?!!findRowAny(k.slice(4)):!!pageById(k))}
 function navOpenRow(rid){
   const f=findRowAny(rid);if(!f)return;
-  const pg=ROOT.pages.find(p=>JSON.stringify([p.blocks||[],p.wiki||0]).includes('"db":"'+f.db.id+'"'));
-  if(pg&&ROOT.cur!==pg.id)goPage(pg.id);
-  setTimeout(()=>{S=f.db;openPanel(rid);if(PMODE!=='full')pmodeSet('full',true)},40);
+  /* la riga si apre subito a pagina intera: disegnare prima la wiki o il database la faceva vedere per qualche istante */
+  S=f.db;openPanel(rid);if(PMODE!=='full')pmodeSet('full',true);
 }
 function navOpenMail(id){
   const m=mailPg().mails.find(x=>x.id===id);if(!m)return;
