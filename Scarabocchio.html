@@ -4078,13 +4078,15 @@ function auPanelList(db){
    :`<p class="hint2" style="padding:6px 2px">${(db.autos||[]).length?'Nessun risultato.':'Nessuna automazione. Creane una con il pulsante qui sotto.'}</p>`;
 }
 function auPanel(){
-  const db=S;if(!db)return;
-  if(db.src){toast('Le automazioni si gestiscono nel database originale');return}
+  if(!S)return;
+  /* database collegato: le automazioni sono quelle del database originale (condivise da tutte le sue viste collegate) */
+  const lk=!!S.src,db=lk&&ROOT.dbs[S.src]&&!ROOT.dbs[S.src].src?ROOT.dbs[S.src]:S;
+  if(db.src)return;
   if(document.getElementById('aupanel')){auPanelClose();return}
   closePop();AUQ='';
   const el=document.createElement('aside');el.id='aupanel';el.className='aup';el.setAttribute('aria-label','Automazioni');
   el.innerHTML=`<div class="auph"><h3>Automazioni <button type="button" class="auq" data-aup="help" aria-label="Come funzionano" title="Come funzionano">?</button></h3><button type="button" class="tbi" data-aup="close" aria-label="Chiudi" title="Chiudi">${ico('close')}</button></div>
-    <input class="aus" type="search" data-aq="1" placeholder="Cerca automazioni…" aria-label="Cerca automazioni" autocomplete="off"><div class="aulist" id="aulist">${auPanelList(db)}</div>
+    ${lk?`<div class="hint2" style="padding:0 2px 8px">Automazioni del database originale «${esc(dbLabel(db))}»: valgono per tutte le sue viste.</div>`:''}<input class="aus" type="search" data-aq="1" placeholder="Cerca automazioni…" aria-label="Cerca automazioni" autocomplete="off"><div class="aulist" id="aulist">${auPanelList(db)}</div>
     <button type="button" class="aunewb" data-aup="new">+ Nuova automazione</button>`;
   document.body.appendChild(el);
   const redraw=()=>{const l=el.querySelector('#aulist');if(l)l.innerHTML=auPanelList(db)};
@@ -5025,7 +5027,7 @@ function sortPop(anchor,startPick){
   fpFit(d,W());
   if(mode==='pick'){const i=d.querySelector('.fq');if(i)i.focus({preventScroll:true})}
 }
-function renderToolbar(){if(!CTX)return;const _ap=document.getElementById('aupanel');if(_ap&&_ap._db&&_ap._db!==S)_ap.remove();
+function renderToolbar(){if(!CTX)return;const _ap=document.getElementById('aupanel');if(_ap&&_ap._db&&_ap._db!==((S.src&&ROOT.dbs[S.src])||S))_ap.remove();
   const v=view(),b=BAR[v.id]||{},so=SRCHO.has(S.id)||!!QS[S.id];
   const tb=CTX.querySelector('.toolbar');tb.classList.toggle('min',!!S.tbMin);
   if(S.tbMin){tb.innerHTML=tbi('tmin',ico('chevrons-left'),'Mostra strumenti','tbmin');
@@ -5092,7 +5094,7 @@ function settingsPop(anchor){
       <div class="sep"></div><div class="mlab">Impostazioni origine dati</div>
       ${it(TIC.src,'Origine',dbLabel(ROOT.dbs[S.src||S.id]||S),null,true)}
       ${it(TIC.list,'Modifica proprietà')}
-      ${it(TIC.auto,'Automazioni')}
+      ${it(TIC.auto,'Automazioni','','vauto')}
       ${it(TIC.turn,'Trasforma in')}
       ${it(TIC.more,'Altre impostazioni')}
       <div class="sep"></div>
@@ -5112,6 +5114,7 @@ function settingsPop(anchor){
       if(a==='vfilter'){closePop();filterPop(fpAnchor('f')||btn);return}
       if(a==='vsort'){closePop();sortPop(fpAnchor('s')||btn);return}
       if(a==='vgroup'){closePop();groupPop(btn);return}
+      if(a==='vauto'){closePop();auPanel();return}
       if(a==='vcond'){closePop();condPop(btn);return}
       toast('Funzione in arrivo');
     }});
