@@ -3045,6 +3045,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 /* ---------- relazioni tra database ---------- */
 const rootOf=db=>db&&(db.src||db.id);
 const dbLabel=db=>(db&&db.name)||'Database senza titolo';
+/* icona scelta per il database (quella accanto al titolo); se manca, l'icona generica */
+const dbIco=d=>d&&ICONS[d.icon]?icoC(d.icon,d.iconColor):ico('database');
 const relDb=p=>ROOT.dbs[p.rdb]&&!ROOT.dbs[p.rdb].src?ROOT.dbs[p.rdb]:null;
 const relRow=(p,id)=>{const t=relDb(p);return t?(t.rows||[]).find(x=>x.id===id):null};
 const relTitleOf=(t,r)=>String((r.v||{})[t.props[0].id]||'').trim()||'Senza titolo';
@@ -3079,7 +3081,7 @@ function relDbList(q,cur,here){
   const t=(q||'').trim().toLowerCase();
   return Object.values(ROOT.dbs).filter(d=>!d.src&&(!t||dbLabel(d).toLowerCase().includes(t))).map(d=>{
     const pg=ROOT.pages.find(p=>JSON.stringify([p.blocks||[],p.wiki||0]).includes('"db":"'+d.id+'"'));
-    return `<button type="button" class="it" data-p="rtpick" data-id="${esc(d.id)}"><span class="vi">${ico('database')}</span><span class="pn">${esc(dbLabel(d))}<small>${d.id===here?'Questo database':(pg?esc(pTitle(pg)):'Database')}</small></span>${d.id===cur?CKS:''}</button>`}).join('')||'<div class="empty" style="padding:8px">Nessun database trovato.</div>'}
+    return `<button type="button" class="it" data-p="rtpick" data-id="${esc(d.id)}"><span class="vi">${dbIco(d)}</span><span class="pn">${esc(dbLabel(d))}<small>${d.id===here?'Questo database':(pg?esc(pTitle(pg)):'Database')}</small></span>${d.id===cur?CKS:''}</button>`}).join('')||'<div class="empty" style="padding:8px">Nessun database trovato.</div>'}
 const isEmpty=v=>v==null||v===''||v===false||(Array.isArray(v)&&!v.length);
 
 function seed(){
@@ -6435,7 +6437,7 @@ function renderPanel(){
   const tp=S.props[0],isT=!!r.tpl;
   $('panelHost').innerHTML=`<div class="scrim" data-act="closepanel"></div><aside id="panel" class="${(r.locked||r.lkBody)&&!isT?'plocked':''}" data-mode="${PMODE}" role="dialog" aria-label="${isT?'Modifica template':'Dettaglio riga'}">
    <div class="pbar"><div class="ptools"><button type="button" class="tbi" data-act="closepanel" aria-label="Chiudi la pagina" title="Chiudi la pagina">${ico('chev-double-right')}</button><button type="button" class="tbi" data-act="pexpand" aria-label="${PMODE==='full'?'Riduci':'Apri a schermo intero'}" title="${PMODE==='full'?'Riduci':'Apri a schermo intero'}">${ico(PMODE==='full'?'condense':'expand')}</button><span class="psepv"></span><button type="button" class="tbi" data-act="pmode" aria-label="Cambia visualizzazione" title="Cambia visualizzazione">${ico(PMODE==='side'?'window':PMODE==='center'?'square':'page-full')}</button><span class="psepv"></span><button type="button" class="tbi" data-act="pprev" aria-label="Pagina precedente" title="Pagina precedente"${pnav(r,-1)?'':' disabled'}>${ico('arrow-up-basic')}</button><button type="button" class="tbi" data-act="pnext" aria-label="Pagina successiva" title="Pagina successiva"${pnav(r,1)?'':' disabled'}>${ico('arrow-down-basic')}</button></div>${isT?`<button class="danger" data-act="delrow" data-row="${r.id}">Elimina</button>`:rowTbrHTML(r)}</div>
-   ${isT?`<div class="tplbar">Stai modificando un template in <span class="tpldb">${ico('database')} ${esc(S.name||'Database')}</span></div>`:''}
+   ${isT?`<div class="tplbar">Stai modificando un template in <span class="tpldb">${dbIco(S)} ${esc(S.name||'Database')}</span></div>`:''}
    ${lyPage(r,isT,`<div class="pcw" id="rCover">${coverHTML(r)}</div>
    <div class="ptrow"><button type="button" class="ricon big${ICONS[r.icon]?'':' none'}" data-act="rowicon" data-row="${r.id}" aria-label="Cambia icona della pagina" title="Cambia icona">${ICONS[r.icon]?icoC(r.icon,r.iconColor):ico('document')}</button><input class="title-in" data-act="set" data-row="${r.id}" data-prop="${tp.id}" id="pt" ${(r.locked&&!isT)||(!isT&&lkLocked(r,tp.id))?'readonly':''} value="${esc(r.v[tp.id]||'')}" placeholder="${isT?'Nuova pagina':'Senza titolo'}" aria-label="Titolo"></div>`)}</aside>`;
   fixEditable($('panelHost'));mountDbs($('panelHost'));renderTbr();plmMount($('panelHost'));try{renderCrumbs()}catch(e){}
@@ -7997,7 +7999,7 @@ function viewMenu(anchor){
       const row=(k,ic,l,o)=>{o=o||{};const dis=o.dis||(lk&&o.edit);return `<button type="button" class="it mit${o.danger?' danger':''}" data-p="${k}"${dis?' disabled':''}><span class="mic">${ico(ic)}</span><span class="mtx">${l}</span>${o.val?`<span class="msc">${esc(o.val)}</span>`:''}${o.sub?`<span class="mar">${ico('chevron-right')}</span>`:''}</button>`};
       if(mode==='main')return row('vren','pencil','Rinomina',{edit:1})+row('mas','paint-brush','Mostra come',{edit:1,sub:1})+row('vedit','sliders-horizontal','Modifica vista',{edit:1})+row('vsrc','network','Origine',{sub:1,edit:1,val:srcLabel()})+'<div class="sep"></div>'+row('vlink','link','Copia link alla vista')+row('vsb','list-indent','Aggiungi vista alla barra laterale',{edit:1})+row('vopen','arrow-northeast','Apri come pagina intera')+row('vtit','view','Mostra titoli origini dati')+'<div class="sep"></div>'+row('vdup','copy','Duplica vista',{edit:1})+(S.views.length>1?row('vdel','delete','Elimina vista',{edit:1,danger:1}):'');
       if(mode==='src'){const cur=S.src,ds=Object.values(ROOT.dbs).filter(x=>x&&!x.src);
-        return `<button type="button" class="it" data-p="vtomain">${ico('arrow-left-basic')} Indietro</button><h5>Origine di questa vista</h5>${ds.map(x=>`<button type="button" class="it ${x.id===cur?'on':''}" data-p="vsrcpick" data-n="${esc(x.id)}"><span class="vi">${ico('database')}</span>${esc(dbLabel(x))}${x.id===cur?CKS:''}</button>`).join('')||'<div class="empty" style="padding:8px">Nessun database trovato.</div>'}<div class="sep"></div><div class="empty" style="padding:4px 10px 8px;font-size:12px">Cambia solo questa vista: le altre viste restano collegate alla loro origine. Filtri, ordinamenti e proprietà mostrate vengono azzerati.</div>`}
+        return `<button type="button" class="it" data-p="vtomain">${ico('arrow-left-basic')} Indietro</button><h5>Origine di questa vista</h5>${ds.map(x=>`<button type="button" class="it ${x.id===cur?'on':''}" data-p="vsrcpick" data-n="${esc(x.id)}"><span class="vi">${dbIco(x)}</span>${esc(dbLabel(x))}${x.id===cur?CKS:''}</button>`).join('')||'<div class="empty" style="padding:8px">Nessun database trovato.</div>'}<div class="sep"></div><div class="empty" style="padding:4px 10px 8px;font-size:12px">Cambia solo questa vista: le altre viste restano collegate alla loro origine. Filtri, ordinamenti e proprietà mostrate vengono azzerati.</div>`}
       if(mode==='ren')return `<div class="vmhead"><button class="vmicon" data-p="viconopen" title="Cambia icona" aria-label="Cambia icona">${icoC(viewIcon(v),v.iconColor)}</button><input data-pi="vname" data-pc="vname" value="${esc(v.name)}" aria-label="Nome vista" autocomplete="off"></div>`;
       const si=v.showIcon!==false,sn=v.showName!==false,one=S.views.length===1;
       return `<button type="button" class="it" data-p="vtomain">${ico('arrow-left-basic')} Indietro</button><div class="vmhead"><button class="vmicon" data-p="viconopen" title="Cambia icona" aria-label="Cambia icona">${icoC(viewIcon(v),v.iconColor)}</button><input data-pi="vname" data-pc="vname" value="${esc(v.name)}" aria-label="Nome vista" autocomplete="off"></div>
@@ -9704,7 +9706,7 @@ function dbLinkPop(anchor,ed,bid){
   const list=()=>{const t=qs.trim().toLowerCase();
     return Object.values(ROOT.dbs).filter(d=>!d.src&&(!t||(d.name||'Database senza titolo').toLowerCase().includes(t))).map(d=>{
       const pg=ROOT.pages.find(p=>JSON.stringify([p.blocks||[],p.wiki||0]).includes('"db":"'+d.id+'"'));
-      return `<button type="button" class="it" data-p="dbl" data-n="${esc(d.id)}"><span class="mic">${ico('database')}</span><span class="pn">${esc(d.name||'Database senza titolo')}<small>${(d.rows||[]).length} elementi${pg?', '+esc(pTitle(pg)):''}</small></span></button>`}).join('')||'<div class="empty" style="padding:8px">Nessun database trovato.</div>'};
+      return `<button type="button" class="it" data-p="dbl" data-n="${esc(d.id)}"><span class="mic">${dbIco(d)}</span><span class="pn">${esc(d.name||'Database senza titolo')}<small>${(d.rows||[]).length} elementi${pg?', '+esc(pTitle(pg)):''}</small></span></button>`}).join('')||'<div class="empty" style="padding:8px">Nessun database trovato.</div>'};
   const d=popup(anchor,{width:'290px',
     build:()=>`<h5 style="padding:6px 10px 2px;margin:0">Collega a una fonte dati</h5><input class="psearch" data-pi="q" placeholder="Cerca un database da collegare…" aria-label="Cerca un database da collegare"><div class="plist">${list()}</div>`,
     input:(a,el,dd)=>{qs=el.value;dd.querySelector('.plist').innerHTML=list()},
@@ -11544,7 +11546,7 @@ function renderCrumbs(){
         if(own&&own.id!==ROOT.cur)items=pagePath(own);
         if(own&&own.id===db.pageId)skipDb=true;
       }
-      if(!skipDb)items.push({act:'dbcrumb',lv:i,icon:ico('database'),label:crumbDbName(db)});
+      if(!skipDb)items.push({act:'dbcrumb',lv:i,icon:dbIco(db),label:crumbDbName(db)});
       const tp=db.props&&db.props[0],t=String(tp&&row.v?row.v[tp.id]||'':'').trim();
       items.push({act:'rowcrumb',lv:i,id:row.id,icon:ICONS[row.icon]?icoC(row.icon,row.iconColor):ico('document'),
         label:row.tpl?(t?'Template: '+t:'Template'):(t||'Senza titolo')});
@@ -12655,7 +12657,7 @@ function homeDbsPop(anchor){
   popup(anchor,{width:'310px',
     build:()=>'<h5>Database nel calendario</h5>'+Object.values(ROOT.dbs).filter(d=>!d.src).map(db=>{
       const ds=db.props.filter(isDateP),xs=ROOT.home.src.filter(y=>y.db===db.id),nm=esc(db.name||'Database');
-      return `<button class="it ${xs.length?'on':''}" data-p="tog" data-id="${db.id}"${ds.length?'':' disabled'}><span class="ti">${ico('database')}</span>${nm}${ds.length?'':' <small>(nessuna data)</small>'}${xs.length?'<span class="ck">✓</span>':''}</button>`+
+      return `<button class="it ${xs.length?'on':''}" data-p="tog" data-id="${db.id}"${ds.length?'':' disabled'}><span class="ti">${dbIco(db)}</span>${nm}${ds.length?'':' <small>(nessuna data)</small>'}${xs.length?'<span class="ck">✓</span>':''}</button>`+
       xs.map(x=>`<div class="hsrc">`+
         `<div class="hsub"><input type="text" class="tin" data-pc="sname" data-sid="${esc(x.id)}" maxlength="60" placeholder="Nome nel calendario (predefinito: ${nm})" aria-label="Nome del calendario" value="${esc(x.name||'')}">`+(xs.length>1?`<button type="button" class="tbi" data-p="srm" data-sid="${esc(x.id)}" aria-label="Rimuovi questo calendario" title="Rimuovi questo calendario">${ico('close')}</button>`:'')+`</div>`+
         `<div class="hswr">${HCOL.map((c,i)=>`<button type="button" class="cevsw${(x.c||0)%HCOL.length===i?' on':''}" style="--cc:var(--h-${c})" data-p="dcol" data-sid="${esc(x.id)}" data-i="${i}" aria-label="Colore: ${esc(colName(c))}" title="${esc(colName(c))}"></button>`).join('')}</div>`+
@@ -16658,7 +16660,7 @@ function lyEdHTML(){
   const side=L.side.length?L.side.map(blk).join('<div style="height:10px"></div>')+plus('side',L.side.length):`<button type="button" class="lypill" data-ly="add" data-z="side" data-i="0">${ico('add')} Aggiungi al pannello</button>`;
   const hasC=lyAll(L).some(b=>b.t==='comm');
   const row=(k,l,on)=>`<button type="button" class="lyrow" data-ly="tg" data-k="${k}" role="switch" aria-checked="${on}"><span>${l}</span><span class="sw2${on?' on':''}"></span></button>`;
-  return `<div class="lay-top"><div class="lay-ttl">${ico('database')}<b>${esc(db.name||'Database')}</b></div><div class="lay-sub">Anteprima: <select data-ly="prevsel" aria-label="Pagina di anteprima">${db.rows.slice(0,100).map(x=>opt(x.id,(x.v[tp.id]||'').trim()||'Senza titolo',x.id===r.id)).join('')}</select></div><div class="lay-act"><button type="button" class="lbtn" data-ly="cancel">${ico('close')} Annulla</button><button type="button" class="lbtn pri" data-ly="apply">${ico('checkmark')} Applica a tutte le pagine</button></div></div>
+  return `<div class="lay-top"><div class="lay-ttl">${dbIco(db)}<b>${esc(db.name||'Database')}</b></div><div class="lay-sub">Anteprima: <select data-ly="prevsel" aria-label="Pagina di anteprima">${db.rows.slice(0,100).map(x=>opt(x.id,(x.v[tp.id]||'').trim()||'Senza titolo',x.id===r.id)).join('')}</select></div><div class="lay-act"><button type="button" class="lbtn" data-ly="cancel">${ico('close')} Annulla</button><button type="button" class="lbtn pri" data-ly="apply">${ico('checkmark')} Applica a tutte le pagine</button></div></div>
   <div class="lay-body"><div class="lay-canvas"${L.bg&&PGBG_L[L.bg]?` data-bg="${L.bg}"`:''}><div class="lay-main" data-zone="main">${main}</div><div class="lay-side" data-zone="side"><div class="lyclose">${ico('chev-double-right')}</div>${side}</div></div>
   <div class="lay-set"><h3>Impostazioni pagina</h3><h5>Struttura</h5><div class="lyst2"><button type="button" data-ly="st" data-k="simple" aria-pressed="${!lyTabs(L)}"><i></i><span>Semplice</span></button><button type="button" data-ly="st" data-k="tab" aria-pressed="${lyTabs(L)}"><i></i><span>A schede</span></button></div>
   <h5>Opzioni</h5>${row('pc','Discussioni pagina',hasC)}${row('pi','Icone delle proprietà',L.pi!==false)}${row('fw','Larghezza piena',!L.nw)}<button type="button" class="lyrow" data-ly="bg"><span>Sfondo</span><span class="msc">${PGBG_L[L.bg&&PGBG_L[L.bg]?L.bg:'']} ▾</span></button>${row('hx','Elenca proprietà nascoste',!!L.hx)}</div></div>`;
