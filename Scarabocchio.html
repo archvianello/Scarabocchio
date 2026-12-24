@@ -6197,7 +6197,7 @@ function renderBody(){
   const sib=[...document.querySelectorAll('.dbi')].filter(el=>{if(el===c0)return false;const d=ROOT.dbs[el.dataset.db];return d&&(d.src||d.id)===root});
   if(!sib.length)return;
   SYNCING=true;
-  try{sib.forEach(el=>{S=ROOT.dbs[el.dataset.db];CTX=el;renderBody0()})}finally{SYNCING=false;S=s0;CTX=c0}
+  try{sib.forEach(el=>{S=ROOT.dbs[el.dataset.db];CTX=el;renderBody0();const h=el.querySelector('.selhold');if(h)h.remove()/* una sola barra di selezione, nella vista in uso */})}finally{SYNCING=false;S=s0;CTX=c0}
 }
 function renderBody0(){if(!CTX)return;{const _h=CTX.querySelector('.dbbody'),_s=_h&&_h._mst;if(_s&&_s.m){try{_s.m.remove()}catch(e){}_s.m=null;_s.q++}}
   const v=view(),host=CTX.querySelector('.dbbody'),scroll=host.querySelector('.tscroll,.board'),sx=scroll?scroll.scrollLeft:0;
