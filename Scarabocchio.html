@@ -7119,7 +7119,7 @@ function tplPop(anchor){
       if(a==='rsave'){const t=T().find(x=>x.id===tid);if(!t)return;
         rec.every=Math.max(1,Math.min(999,parseInt(rec.every,10)||1));if(!dnOk(rec.start))rec.start=fromDn(msToWall(rec.tz,Date.now()).dn);
         if(rec.end.kind==='date'&&!dnOk(rec.end.date)){toast('Scegli la data di fine');sub='end';dd.refresh();return}
-        t.rec=Object.assign(recCore(rec),{k:0,runs:0});t.rec.k=recFirstK(t.rec,Date.now());
+        t.rec=Object.assign(recCore(rec),{k:0,runs:0});
         save();mode='list';sub=null;dd.refresh();toast('Ripetizione salvata');return}
       if(a==='rcancel'){const t=T().find(x=>x.id===tid);if(t)delete t.rec;save();mode='menu';sub=null;dd.refresh();toast('Ripetizione annullata');return}
       if(a==='tmenu'){mode='menu';tid=id;dd.refresh();return}
