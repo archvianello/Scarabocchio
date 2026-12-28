@@ -14036,7 +14036,7 @@ function renderSettings(){
      ${row('Pagina Home',`<label class="chkline"><input type="checkbox" role="switch" class="tgsw" id="homeEn" aria-label="Mostra la pagina Home" ${ROOT.home.enabled?'checked':''}></label>`)}
      ${row('Pagina Calendario',`<label class="chkline"><input type="checkbox" role="switch" class="tgsw" id="calEn" aria-label="Mostra la pagina Calendario" ${calPg().enabled?'checked':''}></label>`)}
      ${row('Pagina Grafo',`<label class="chkline"><input type="checkbox" role="switch" class="tgsw" id="graphEn" aria-label="Mostra la pagina Grafo" ${graphPg().enabled?'checked':''}></label>`)}
-     ${row('Pagina Email',`<label class="chkline"><input type="checkbox" role="switch" class="tgsw" id="mailEn" aria-label="Mostra la pagina Email" ${mailPg().enabled?'checked':''}></label>`)}`;
+     ${row('Pagina Email',`<label class="chkline"><input type="checkbox" role="switch" class="tgsw" id="mailEn" aria-label="Mostra la pagina Email" ${mailPg().enabled?'checked':''}></label>`)}${typeof rwSettings==='function'?rwSettings():''}`;
   }else if(sec==='aspetto'){
     content=preview()+
      `<h3 class="sh">Salva tema</h3>`+
@@ -19119,4 +19119,173 @@ body.tbdrag{user-select:none;-webkit-user-select:none;cursor:grabbing}
 
 
 
+<style>
+#rw{--cx:114px;--cy:88px;font-family:var(--font)}
+#rw [hidden]{display:none!important}
+#rw .c,#rw .n,#rw .e,#rw .x,#rw .bi{font:inherit;color:var(--icon);cursor:pointer;background:var(--bg);border:1px solid var(--line);padding:0;display:flex;align-items:center;justify-content:center}
+#rw .c,#rw .n,#rw .e{width:var(--s);height:var(--s);box-sizing:border-box;min-width:0;min-height:0;position:fixed;z-index:46;border-radius:50%;box-shadow:var(--shadow);right:calc(var(--cx) - var(--s)/2);bottom:calc(var(--cy) + env(safe-area-inset-bottom,0px) - var(--s)/2)}
+#rw .c{--s:46px}
+#rw .n{--s:46px;transform:translate(var(--x),var(--y))}
+#rw .n.on{box-shadow:0 0 0 3px var(--accent)}
+#rw .e{--s:46px;transform:translateY(54px)}
+#rw .c .ic,#rw .n .ic,#rw .bi .ic{width:1.15em;height:1.15em}
+#rw .box{position:fixed;z-index:45;right:16px;bottom:calc(var(--cy) + 50px + env(safe-area-inset-bottom,0px));width:max-content;min-width:0;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px}
+#rw .x,#rw .bi{width:30px;height:30px;border:0;border-radius:6px}
+#rw .head{display:flex;justify-content:space-between}
+#rw .box>.editor{min-height:0;height:auto;max-height:55vh;overflow:auto;margin:0;padding:0 8px 0 48px}
+#rw .box>.editor>.blk:first-child,#rw .box>.editor>.blk:first-child .blk-t{margin-top:0}
+#rw .box>.editor>.blk:last-child{margin-bottom:0}
+/* colonne e pulsanti: ogni colonna larga quanto il suo contenuto, senza andare a capo */
+#rw .cols{display:flex;flex-direction:row;align-items:flex-start;width:max-content;gap:0}
+#rw .ccol{flex:0 0 auto!important;width:auto!important}
+#rw .ccol .editor{min-height:0;padding:0;margin:0;overflow:visible}
+#rw .csp{flex:none;width:44px}
+#rw .bbtn{white-space:nowrap}
+#rw .bh,#rw .csp i,#rw .bgear{display:none!important}
+#rw .bi{display:flex;align-items:center;justify-content:center;cursor:default}
+#rw .box>.editor{padding:0 10px}
+#rw .csp{width:12px}
+#rwset .rwb{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--icon);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+#rwset .rwtabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+#rwset .rwtab{display:flex;align-items:center;gap:6px;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer}
+#rwset .rwtab[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+#rwset .rwtab[aria-pressed="true"] .ic{color:inherit!important}
+#rwset .rwtab.add{border-style:dashed;color:var(--muted)}
+#rwset .rwcard{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+#rwset .rwhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 8px 8px 14px;background:var(--surface);border-bottom:1px solid var(--line)}
+#rwset .rwhead span{display:flex;gap:6px}
+#rwset .rwhead .del{color:var(--danger)}
+#rwset .rwcard>.editor{min-height:120px;padding:12px 12px 24px 52px}
+#rw .bi{display:none!important}
+#rw .head{justify-content:flex-end}
+#rw .vuota{color:var(--muted);padding:4px 6px;user-select:none}
+#rw .box>.editor .blk,#rw .box>.editor .bc{min-width:0;width:auto}
+@media print{#rw{display:none}}
+</style>
+<div id="rw">
+  <div class="box" hidden><div class="editor" data-owner="rw" data-k="0"></div></div>
+  <div class="wheel" hidden></div>
+  <button class="c" aria-label="Apri la ruota" aria-expanded="false"></button>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('rw'),q=s=>root.querySelector(s);
+const box=q('.box'),ed=q('.editor'),wheel=q('.wheel'),main=q('.c');
+const DEF=['document','checklist','light-bulb','star','heart','bookmark'];
+let old={};try{old=JSON.parse(localStorage.getItem('scarabocchio-ruota'))||{}}catch(e){}
+/* i blocchi vivono nei dati del foglio, così li salva insieme al resto */
+const data=()=>ROOT.rw||(ROOT.rw={
+  main:{icon:ICONS[old.icon]?old.icon:'star',color:''},
+  p:DEF.map((n,i)=>({icon:old.i&&ICONS[old.i[i]]?old.i[i]:n,color:'',
+    blocks:old.t&&old.t[i]?old.t[i].split('\n').map(l=>newBlock('text',l)):[newBlock()]}))
+});
+const baseList=edList;
+edList=function(e){return e&&e.dataset.owner==='rw'?data().p[+e.dataset.k].blocks:baseList(e)};
+let cur=-1;
+/* riquadro centrato sul cerchio; se è troppo largo resta a 16px dal bordo destro */
+new ResizeObserver(()=>{
+  if(!box.offsetWidth)return;
+  const cx=parseFloat(getComputedStyle(root).getPropertyValue('--cx'));
+  box.style.right=Math.max(16,cx-box.offsetWidth/2)+'px';
+}).observe(box);
+/* nella ruota le righe di testo vuote non si vedono (a meno che ci stai scrivendo) */
+new MutationObserver(()=>ed.querySelectorAll('.blk[data-type="text"]').forEach(w=>{
+  const t=w.querySelector('.blk-t');
+  if(t&&!t.textContent.trim()&&!w.contains(document.activeElement))w.style.display='none';
+})).observe(ed,{childList:true,subtree:true});
+const nums=DEF.map((_,i)=>{
+  const b=document.createElement('button'),a=Math.PI*(1-i/5);
+  b.className='n';b.setAttribute('aria-label','Blocco '+(i+1));
+  b.style.setProperty('--x',Math.cos(a)*82+'px');b.style.setProperty('--y',-Math.sin(a)*82+'px');
+  b.onclick=()=>open(i);wheel.append(b);return b;
+});
+function paint(){
+  const d=data();
+  main.innerHTML=icoC(d.main.icon,d.main.color);
+  const tot=d.p.length;
+  nums.forEach((b,i)=>{
+    b.hidden=i>=tot;if(i>=tot)return;
+    const a=(90+(tot-1)*18-i*36)*Math.PI/180;
+    b.style.setProperty('--x',Math.cos(a)*82+'px');b.style.setProperty('--y',-Math.sin(a)*82+'px');
+    b.innerHTML=icoC(d.p[i].icon,d.p[i].color);b.classList.toggle('on',i===cur&&!box.hidden)});
+  
+}
+function setWheel(v){wheel.hidden=!v;main.setAttribute('aria-expanded',v);paint()}
+function open(i){
+  if(i>=data().p.length)return;
+  cur=i;box.hidden=false;ed.dataset.k=i;setWheel(false);
+  const L=data().p[i].blocks;if(!L.length)L.push(newBlock());
+  /* pagina vuota: solo un avviso, senza campo di scrittura */
+  if(L.every(b=>b.type==='text'&&!(b.text||'').trim())){
+    closeSlash();ed.innerHTML='<div class="vuota">Pagina vuota</div>';return;
+  }
+  renderEditor(ed,null);
+}
+/* stesso selettore di icone del resto del file */
+function pickIcon(anchor,get,def){
+  const o=get(),set=(icon,color)=>{o.icon=icon;o.color=color;save();paint()};
+  iconPicker(anchor,{icon:o.icon,color:o.color,removeLabel:'Predefinita',
+    onPick:set,onColor:c=>set(o.icon,c),onRemove:()=>set(def,'')});
+}
+/* con il riquadro aperto il cerchio lo richiude, altrimenti apre la ruota */
+main.onclick=()=>{
+  if(box.hidden){setWheel(wheel.hidden);return}
+  box.hidden=true;closeSlash();ed.innerHTML='';setWheel(false);
+};
+[main,...nums].forEach(b=>b.addEventListener('mousedown',e=>e.preventDefault()));
+document.addEventListener('pointerdown',e=>{if(!root.contains(e.target)&&!e.target.closest('.pop'))setWheel(false)},true);
+addEventListener('keydown',e=>{
+  if(wheel.hidden||e.ctrlKey||e.metaKey||e.altKey||e.target.closest&&e.target.closest('.pop'))return;
+  const n=/^[1-6]$/.test(e.key);
+  if(!n&&e.key!=='Escape')return;
+  e.preventDefault();e.stopImmediatePropagation();
+  n?open(+e.key-1):setWheel(false);
+},true);
+/* sezione Ruota nelle impostazioni: qui si modificano pagine e icone */
+let sel=0,ask=false;
+const shown=()=>data().on!==false;
+function apply(){root.style.display=shown()?'':'none'}
+function fillSet(focus){
+  const h=document.getElementById('rwset');if(!h)return;
+  const d=data();sel=Math.min(sel,d.p.length-1);
+  const btn=(k,o,l,on)=>'<button type="button" class="rwb" data-rw="'+k+'" title="'+l+'" aria-label="'+l+'" aria-pressed="'+on+'">'+icoC(o.icon,o.color)+'</button>';
+  const row=(t,hint,c)=>'<div class="srow"><div><b>'+t+'</b>'+(hint?'<div class="hint2">'+hint+'</div>':'')+'</div><div>'+c+'</div></div>';
+  h.innerHTML='<h3 class="sh">Ruota</h3>'+
+    row('Mostra la ruota','Il cerchio in basso a destra','<label class="chkline"><input type="checkbox" role="switch" class="tgsw" id="rwEn" aria-label="Mostra la ruota" '+(shown()?'checked':'')+'></label>')+
+    row('Icona del cerchio','Clicca l’icona per cambiarla',btn('main',d.main,'Cambia icona del cerchio',false))+
+    row('Pagine della ruota','Da 1 a 6. Scegli una pagina per modificarla.','<span class="hint2">'+d.p.length+' di 6</span>')+
+    '<div class="rwtabs">'+d.p.map((o,i)=>'<button type="button" class="rwtab" data-rw="'+i+'" aria-pressed="'+(i===sel)+'">'+icoC(o.icon,o.color)+'Pagina '+(i+1)+'</button>').join('')+
+    (d.p.length<6?'<button type="button" class="rwtab add" data-rw="add">+ Aggiungi</button>':'')+'</div>'+
+    '<div class="rwcard"><div class="rwhead"><b>Contenuto della pagina '+(sel+1)+'</b><span><button type="button" class="sbtn" data-rw="icon">Cambia icona</button>'+
+    (d.p.length>1?'<button type="button" class="sbtn del" data-rw="del">'+(ask?'Conferma eliminazione':'Elimina pagina')+'</button>':'')+'</span></div>'+
+    '<div class="editor" data-owner="rw" data-k="'+sel+'"></div></div>';
+  const L=d.p[sel].blocks;if(!L.length)L.push(newBlock());
+  renderEditor(h.querySelector('.editor'),focus?L[L.length-1].id:null,(L[L.length-1].text||'').length);
+}
+window.rwSettings=()=>{
+  box.hidden=true;ed.innerHTML='';setWheel(false);
+  queueMicrotask(()=>fillSet(false));
+  return '<div id="rwset"></div>';
+};
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('#rwset [data-rw]');if(!b)return;
+  e.stopPropagation();
+  const k=b.dataset.rw;
+  const P=data().p;
+  if(k==='add'){
+    if(P.length<6){P.push({icon:DEF.find(n=>!P.some(o=>o.icon===n))||'document',color:'',blocks:[newBlock()]});sel=P.length-1;ask=false;cur=-1;save();paint();fillSet(true)}
+  }else if(k==='del'){
+    const full=P[sel].blocks.some(x=>x.type!=='text'||(x.text||'').trim());
+    if(full&&!ask){ask=true;fillSet();return}
+    if(P.length>1){P.splice(sel,1);sel=Math.max(0,sel-1);ask=false;cur=-1;save();paint();fillSet()}
+  }else if(k==='main'||k==='icon'){
+    const o=k==='main'?data().main:data().p[sel],def=k==='main'?'star':DEF[sel];
+    const set=(icon,color)=>{o.icon=icon;o.color=color;save();paint();fillSet()};
+    iconPicker(b,{icon:o.icon,color:o.color,removeLabel:'Predefinita',onPick:set,onColor:c=>set(o.icon,c),onRemove:()=>set(def,'')});
+  }else{sel=+k;ask=false;fillSet(true)}
+},true);
+document.addEventListener('change',e=>{if(e.target.id==='rwEn'){data().on=e.target.checked;save();apply()}});
+apply();paint();
+})();
+</script>
 </body></html>
