@@ -19369,6 +19369,14 @@ addEventListener('keydown',e=>{
   e.preventDefault();e.stopImmediatePropagation();
   n?open(+e.key-1):setWheel(false);
 },true);
+/* R apre e chiude la ruota (come un clic sul cerchio), ma non mentre si scrive */
+addEventListener('keydown',e=>{
+  if(e.key.toLowerCase()!=='r'||e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.defaultPrevented||!shown())return;
+  const t=e.target;
+  if(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName||'')||document.querySelector('.pop')||(typeof BDE!=='undefined'&&BDE))return;
+  e.preventDefault();e.stopImmediatePropagation();
+  main.click();
+},true);
 /* sezione Ruota nelle impostazioni: qui si modificano pagine e icone */
 let sel=0,ask=false;
 const shown=()=>data().on!==false;
