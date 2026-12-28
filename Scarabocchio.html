@@ -11372,7 +11372,7 @@ document.addEventListener('keydown',e=>{
 },true);
 
 /* ---------- callout: icona e modifica a pagina bloccata ---------- */
-const lockedAt=el=>el.closest('#panel')?!!el.closest('#panel.plocked'):!!document.querySelector('.app.locked');
+const lockedAt=el=>el.closest('#rw .box')?true:el.closest('#panel')?!!el.closest('#panel.plocked'):!!document.querySelector('.app.locked');
 /* pagina bloccata: il testo dei blocchi non si modifica in nessun modo (mouse, tastiera, incolla, trascinamento); restano attive le checkbox dei To-do e i callout-zona */
 {const TXT='.blk-t,.tg-body,.col-t,.tbc';
 const frozen=e=>{const t=e.target;if(!t||!t.closest)return null;const el=t.closest(TXT);if(!el)return null;if(el.closest('.blk[data-type="calloutw"]'))return null;return lockedAt(el)?el:null};
@@ -17402,7 +17402,7 @@ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='l'&&!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)&&!e.target.isContentEditable){e.preventDefault();toast(copyText(location.href)?'Link copiato':'Copia non disponibile qui')}});
 /* pagina bloccata: niente modifiche a proprietà e struttura delle viste (le celle restano modificabili) */
 {const LK='tfilter,tsort,fchipf,fchips,fchipadd,tsettings,addview,newrow,prop,props,addprop,dateprop,adddateprop,addplaceprop,tpls'.split(',');
-const guard=e=>{const app=document.querySelector('.app'),inP=e.target.closest&&e.target.closest('#panel.plocked,#rw .dbi');if(!inP&&(!app||!app.classList.contains('locked')))return;
+const guard=e=>{const app=document.querySelector('.app'),inP=e.target.closest&&e.target.closest('#panel.plocked,#rw .box');if(!inP&&(!app||!app.classList.contains('locked')))return;
   const t=e.target.closest&&e.target.closest('[data-act]');if(!t)return;
   if(t.closest('#tbr,.pop'))return;
   if((t.dataset.act&&LK.includes(t.dataset.act))||(t.dataset.act==='tab'&&(e.type==='dblclick'||t.classList.contains('on')))){e.stopImmediatePropagation();e.preventDefault()}};
@@ -19288,6 +19288,11 @@ body.tbdrag{user-select:none;-webkit-user-select:none;cursor:grabbing}
 #rw .dbi .dbico,#rw .dbi .dbname{pointer-events:none}
 #rw .dbi .dbico:not(.has){display:none}
 #rw .dbi .empty{display:none}
+/* nel riquadro della ruota i testi si leggono soltanto */
+#rw .box .blk-t,#rw .box .col-t,#rw .box .tg-body,#rw .box .tbc{pointer-events:none;user-select:none;caret-color:transparent}
+#rw .box .blk-t a{pointer-events:auto}
+/* tranne nel callout modificabile, dove si scrive normalmente */
+#rw .box .blk[data-type="calloutw"] :is(.blk-t,.col-t,.tg-body,.tbc){pointer-events:auto;user-select:text;caret-color:auto}
 @media print{#rw{display:none}}
 </style>
 <div id="rw">
@@ -19319,7 +19324,7 @@ new ResizeObserver(()=>{
 /* nella ruota le righe di testo vuote non si vedono (a meno che ci stai scrivendo) */
 new MutationObserver(()=>ed.querySelectorAll('.blk[data-type="text"]').forEach(w=>{
   const t=w.querySelector('.blk-t');
-  if(t&&!t.textContent.trim()&&!w.contains(document.activeElement))w.style.display='none';
+  if(t&&!t.textContent.trim()&&!w.contains(document.activeElement)&&!w.parentElement.closest('.blk[data-type="calloutw"]'))w.style.display='none';
 })).observe(ed,{childList:true,subtree:true});
 const nums=DEF.map((_,i)=>{
   const b=document.createElement('button'),a=Math.PI*(1-i/5);
