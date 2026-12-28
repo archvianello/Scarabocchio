@@ -210,6 +210,16 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .tpr.drop-after{box-shadow:0 2px 0 var(--accent)}
 .tpg{display:inline-flex;width:16px;justify-content:center;color:var(--muted);opacity:.55;cursor:grab;flex:none}
 .tpn{flex:1;min-width:0}
+.tprec{display:inline-flex;align-items:center;color:var(--accent);padding:0 4px;flex:none}.tprec .ic{width:16px;height:16px}
+.tprsave{margin-left:auto;border:0;background:transparent;color:var(--accent);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:2px 8px;border-radius:6px}
+.tprsave:hover:not(:disabled){background:var(--hover)}.tprsave:disabled{color:var(--muted);opacity:.55;cursor:default}
+.rrow{display:flex;align-items:center;gap:8px;padding:4px 8px}.rrow>span{flex:1}
+.runb{display:inline-flex;align-items:center;justify-content:space-between;gap:6px;min-width:96px;padding:6px 9px;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}
+.runb .ic{width:14px;height:14px;color:var(--muted)}
+.rnext{padding:8px 10px 4px;color:var(--muted);font-size:12px;line-height:1.5}
+.rl{max-height:300px;overflow:auto}
+.tzr{display:flex;flex-wrap:wrap;align-items:center;text-align:left;height:auto;padding:5px 8px;line-height:1.3}
+.tzr .tzn{flex:1;min-width:0}.tzr .tzg{flex-basis:100%;font-size:11px;color:var(--muted)}.tzr.on{background:var(--hover)}
 .tpn .mtx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tpn .cnt{margin-left:auto}
 .tplbar{margin:0 0 12px;padding:8px 12px;border-radius:8px;text-align:center;font-size:13px;font-weight:600;background:color-mix(in srgb,var(--accent) 10%,var(--bg));color:color-mix(in srgb,var(--accent) 78%,var(--bg))}
@@ -6969,32 +6979,156 @@ function condPop(anchor){
   }
 }
 
+/* ---------- template ripetuti («Duplica ogni…») ----------
+   Le occorrenze maturate mentre l'app era chiusa vengono recuperate tutte alla riapertura.
+   La Data di creazione usa il timestamp previsto per ciascuna occorrenza, non quello del recupero. */
+const REC_U=[['day','giorno','giorni','Giorno'],['week','settimana','settimane','Settimana'],['month','mese','mesi','Mese'],['year','anno','anni','Anno']];
+const recUnitLab=r=>{const u=REC_U.find(x=>x[0]===r.unit)||REC_U[0];return r.every>1?r.every+' '+u[2]:u[3]};
+const recDesc=r=>{const u=REC_U.find(x=>x[0]===r.unit)||REC_U[0];return 'ogni '+(r.every>1?r.every+' '+u[2]:u[1])};
+const recCore=r=>({every:r.every,unit:r.unit,at:r.at,start:r.start,end:r.end,tz:r.tz});
+const recDefault=()=>{const tz=calBaseTz();return {every:1,unit:'day',at:0,start:fromDn(msToWall(tz,Date.now()).dn),end:{kind:'never',n:1,date:''},tz,k:0,runs:0}};
+function recOccDn(r,k){
+  const s0=dn(r.start),n=Math.max(1,+r.every||1)*k;
+  if(r.unit==='day')return s0+n;
+  if(r.unit==='week')return s0+7*n;
+  const d=new Date(s0*864e5),y=d.getUTCFullYear(),m=d.getUTCMonth(),dd=d.getUTCDate();
+  let ty=y,tm=m;
+  if(r.unit==='month'){const t=m+n;ty=y+Math.floor(t/12);tm=((t%12)+12)%12}else ty=y+n;
+  return Math.round(Date.UTC(ty,tm,Math.min(dd,new Date(Date.UTC(ty,tm+1,0)).getUTCDate()))/864e5);
+}
+const recOccMs=(r,k)=>wallToMs(r.tz||calBaseTz(),recOccDn(r,k),r.at||0);
+function recEnded(r,k){const e=r.end||{};
+  if(e.kind==='runs')return (r.runs||0)>=Math.max(1,+e.n||1);
+  if(e.kind==='date'&&dnOk(e.date))return recOccDn(r,k)>dn(e.date);
+  return false}
+/* indice della prima occorrenza successiva a «now» */
+function recFirstK(r,now){
+  if(!dnOk(r.start))return 0;
+  const st=Math.max(1,+r.every||1)*({day:1,week:7,month:31,year:366}[r.unit]||1);
+  let k=Math.max(0,Math.floor((Math.floor(now/864e5)-dn(r.start))/st)-2);
+  for(let i=0;i<5000&&recOccMs(r,k)<=now;i++)k++;
+  return k}
+function recCreate(db,t,scheduledMs){
+  const S0=S;
+  try{S=db;const r=rowFromTpl(t);
+    /* La ricorrenza rappresenta la data effettiva della pagina, anche se recuperata in ritardo. */
+    r.ct=scheduledMs;
+    db.props.forEach(q=>{if(q.type==='seq')r.v[q.id]=nextSeq(db,q)});
+    autoSync(db,r);db.rows.push(r);return r}
+  finally{S=S0}
+}
+function recTick(){
+  const now=Date.now();let ch=false;
+  try{Object.values(ROOT.dbs).forEach(db=>{
+    if(!db||db.src||!Array.isArray(db.templates))return;
+    db.templates.forEach(t=>{const r=t.rec;if(!r||!dnOk(r.start))return;
+      const k=Math.max(0,+r.k||0),e=r.end||{};
+      if(recEnded(r,k)||recOccMs(r,k)>now)return;
+      const nk=recFirstK(r,now);let k2=nk-1;
+      if(e.kind==='date'&&dnOk(e.date))while(k2>=k&&recOccDn(r,k2)>dn(e.date))k2--;
+      if(k2<k){r.k=nk;ch=true;return}
+      let count=k2-k+1;
+      if(e.kind==='runs')count=Math.min(count,Math.max(0,(+e.n||1)-(r.runs||0)));
+      for(let i=0;i<count;i++)recCreate(db,t,recOccMs(r,k+i));
+      r.runs=(r.runs||0)+count;r.k=k+count;ch=true;
+    })});
+  }catch(e){console.error('Ripetizioni template:',e)}
+  if(ch){save();try{if(CTX)renderBody()}catch(e){}}
+}
+setInterval(recTick,30000);setTimeout(recTick,2000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)recTick()});
+/* fusi orari */
+const TZ_FB=['UTC','Europe/Rome','Europe/London','Europe/Paris','Europe/Berlin','Europe/Madrid','America/New_York','America/Chicago','America/Los_Angeles','Asia/Tokyo','Asia/Shanghai','Asia/Kolkata','Australia/Sydney'];
+let TZ_ALL=null;
+const tzCity=z=>z.split('/').pop().replace(/_/g,' ');
+const tzList=()=>{if(!TZ_ALL){let l=[];try{l=Intl.supportedValuesOf('timeZone').slice()}catch(e){}
+  if(!l.length)l=TZ_FB.slice();if(!l.includes('UTC'))l.push('UTC');const b=calBaseTz();if(!l.includes(b))l.push(b);
+  TZ_ALL=l.filter(calTzOk).sort((a,b)=>tzCity(a).localeCompare(tzCity(b),'it'))}return TZ_ALL};
+function tzGmt(z,full){const o=calTzOff(z,Date.now()),a=Math.abs(o);if(!o)return 'GMT';return 'GMT'+(o<0?'-':'+')+Math.floor(a/60)+((a%60||full)?':'+String(a%60).padStart(2,'0'):'')}
+const recHm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const recDateLab=(d,y)=>new Date(d*864e5).toLocaleDateString('it-IT',{day:'numeric',month:'short',year:y?'numeric':undefined,timeZone:'UTC'}).replace(/\./g,'');
+function recNextText(r){
+  const rr=Object.assign({},r,{runs:0});if(!dnOk(rr.start))return '—';
+  const tz=rr.tz||calBaseTz(),now=Date.now(),k=recFirstK(rr,now);
+  if(recEnded(rr,k))return 'Nessuna: la ripetizione è terminata';
+  const w=msToWall(tz,recOccMs(rr,k)),diff=w.dn-msToWall(tz,now).dn;
+  const day=diff===0?'Oggi':diff===1?'Domani':new Date(w.dn*864e5).toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'short',year:new Date(w.dn*864e5).getUTCFullYear()!==new Date().getFullYear()?'numeric':undefined,timeZone:'UTC'}).replace(/\./g,'');
+  return day+' '+((rr.at||0)===0?'tra le 00:00 e le 03:00':'alle '+recHm(rr.at))}
+
 /* ---------- template ---------- */
 function tplPop(anchor){
-  const db=S;let mode='list',tid=null,dragT=null;
+  const db=S;let mode='list',tid=null,dragT=null,rec=null,recBase='',sub=null,tzq='';
   const T=()=>db.templates||(db.templates=[]);
   const nm=t=>(t.v[db.props[0].id]||'').trim()||'Senza titolo';
+  const dirty=()=>JSON.stringify(recCore(rec))!==recBase;
+  const tzItems=()=>{const q=tzq.trim().toLowerCase();
+    return tzList().filter(z=>z!==rec.tz&&(!q||(tzCity(z)+' '+z+' '+tzGmt(z,true)).toLowerCase().includes(q))).map(tzRow).join('')||'<div class="empty" style="padding:8px">Nessun risultato.</div>'};
+  const tzRow=z=>`<button type="button" class="it tzr${z===rec.tz?' on':''}" data-p="rtzset" data-v="${esc(z)}"><span class="tzn">${esc(tzCity(z))}</span>${z===rec.tz?CKS:''}<span class="tzg">${esc(tzGmt(z,true))}</span></button>`;
+  const recSync=dd=>{const n=dd.querySelector('.rnx');if(n)n.textContent=recNextText(rec);const b=dd.querySelector('.tprsave');if(b)b.disabled=!dirty()};
+  const recBuild=()=>{
+    const hd=(t,b,x)=>`<div class="vmhead"><button class="it" data-p="${b}" style="width:auto" aria-label="Indietro">${ico('arrow-left-basic')}</button><h5 style="margin:0;flex:1;text-transform:none;letter-spacing:0;font-size:13px">${t}</h5>${x||''}</div>`;
+    const nav=(a,l,v)=>`<button type="button" class="it mit" data-p="${a}"><span class="mtx">${l}</span><span class="msc">${esc(v)}</span>${MARS}</button>`;
+    const e=rec.end||(rec.end={kind:'never',n:1,date:''});
+    if(sub==='at'){const o=[[0,'Intorno a mezzanotte','00:00–03:00']];for(let m=195;m<1440;m+=15)o.push([m,recHm(m)]);
+      return hd('Alle','rback')+`<div class="rl">`+o.map(([m,l,x])=>`<button type="button" class="it mit${rec.at===m?' on':''}" data-p="rsetat" data-v="${m}"><span class="mtx">${l}${x?`<small style="display:block;color:var(--muted)">${x}</small>`:''}</span>${rec.at===m?CKS:''}</button>`).join('')+`</div>`}
+    if(sub==='start')return hd('Inizio','rback')+`<div style="padding:4px 8px"><input type="date" class="tin" data-pi="rstartv" value="${esc(rec.start)}" style="max-width:none" aria-label="Data di inizio"></div><button type="button" class="it mit" data-p="rtoday"><span class="mtx">Oggi</span></button>`;
+    if(sub==='end'){const op=(k,l)=>`<button type="button" class="it mit${e.kind===k?' on':''}" data-p="rendk" data-v="${k}"><span class="mtx">${l}</span>${e.kind===k?CKS:''}</button>`;
+      return hd('Fine','rback')+op('never','Mai')+op('runs','Numero di esecuzioni')+(e.kind==='runs'?`<div class="rrow"><span>Ripeti</span><input type="number" min="1" max="999" class="tin" style="width:80px" data-pi="rendn" value="${+e.n||1}" aria-label="Numero di esecuzioni"><span style="flex:none">volte</span></div>`:'')+op('date','Data specifica')+(e.kind==='date'?`<div style="padding:4px 8px"><input type="date" class="tin" data-pi="renddate" value="${esc(e.date||'')}" style="max-width:none" aria-label="Data di fine"></div>`:'')}
+    if(sub==='tz')return hd('Fuso orario','rback')+`<input class="tin psearch" data-pi="tzq" placeholder="Cerca città, fusi orari…" value="${esc(tzq)}" autocomplete="off" style="max-width:none" aria-label="Cerca un fuso orario"><div class="rl"><div class="mlab">Fuso orario corrente</div>${tzRow(rec.tz)}<div class="mlab">Seleziona un fuso orario</div><div class="tzlist">${tzItems()}</div></div>`;
+    const t=T().find(x=>x.id===tid),sy=+rec.start.slice(0,4)!==new Date().getFullYear();
+    return hd('Modifica ripetizione','rback',`<button type="button" class="tprsave" data-p="rsave"${dirty()?'':' disabled'}>Salva</button>`)
+      +`<div class="rrow"><span>Ogni</span><input type="number" min="1" max="999" class="tin" style="width:64px" data-pi="rn" value="${+rec.every||1}" aria-label="Ogni quanti"><button type="button" class="runb" data-p="runit"><span>${(REC_U.find(u=>u[0]===rec.unit)||REC_U[0])[3]}</span>${ico('chevron-down')}</button></div>`
+      +nav('rat','Alle',rec.at===0?'Intorno a mezzanotte':recHm(rec.at))+`<div class="sep"></div>`
+      +nav('rstart','Inizio',dnOk(rec.start)?recDateLab(dn(rec.start),sy):'—')
+      +nav('rend','Fine',e.kind==='runs'?(+e.n||1)+((+e.n||1)===1?' esecuzione':' esecuzioni'):e.kind==='date'&&dnOk(e.date)?recDateLab(dn(e.date),true):'Mai')
+      +nav('rtz','Fuso orario',tzGmt(rec.tz))
+      +(t&&t.rec?`<div class="sep"></div><button type="button" class="it danger" data-p="rcancel"><span class="mtx">Annulla ripetizione</span></button>`:'')
+      +`<div class="sep"></div><div class="rnext">Prossima occorrenza:<br><span class="rnx">${esc(recNextText(rec))}</span></div>`};
   const d=popup(anchor,{width:'360px',
     build:()=>{
+      if(mode==='rec'){if(T().find(x=>x.id===tid)&&rec)return recBuild();mode='list'}
       if(mode==='menu'){const t=T().find(x=>x.id===tid);if(!t){mode='list'}else{const isD=db.defaultTpl===t.id;
         return `<div class="vmhead"><button class="it" data-p="tback" style="width:auto" aria-label="Indietro">${ico('arrow-left-basic')}</button><h5 style="margin:0;flex:1;text-transform:none;letter-spacing:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(nm(t))}</h5></div>
+        <button class="it mit" data-p="trec"><span class="mic">${ico('repeat')}</span><span class="mtx">Duplica ogni…</span>${t.rec?`<span class="msc">${esc(recUnitLab(t.rec))}</span>`:''}${MARS}</button>
         <button class="it" data-p="tdef"><span class="mic">${ico('flag')}</span>${isD?'Rimuovi come predefinito':'Imposta come predefinito'}</button>
         <button class="it" data-p="tedit"><span class="mic">${ico('pencil')}</span>Modifica</button>
         <button class="it" data-p="tdup"><span class="mic">${ico('copy')}</span>Duplica</button>
         <div class="sep"></div><button class="it danger" data-p="tdel"><span class="mic">${ico('delete')}</span>Elimina</button>`}}
-      const rows=T().map(t=>`<div class="tpr" draggable="true" data-id="${t.id}"><span class="tpg" aria-hidden="true">${ico('grip-six')}</span><button type="button" class="it tpn" data-p="tuse" data-id="${t.id}" title="Crea una nuova pagina da questo template">${ICONS[t.icon]?icoC(t.icon,t.iconColor):ico('document')}<span class="mtx">${esc(nm(t))}</span>${db.defaultTpl===t.id?'<span class="cnt">Predefinito</span>':''}</button><button type="button" class="tbi" data-p="tmenu" data-id="${t.id}" aria-label="Opzioni del template">${ico('more')}</button></div>`).join('');
+      const rows=T().map(t=>`<div class="tpr" draggable="true" data-id="${t.id}"><span class="tpg" aria-hidden="true">${ico('grip-six')}</span><button type="button" class="it tpn" data-p="tuse" data-id="${t.id}" title="Crea una nuova pagina da questo template">${ICONS[t.icon]?icoC(t.icon,t.iconColor):ico('document')}<span class="mtx">${esc(nm(t))}</span>${db.defaultTpl===t.id?'<span class="cnt">Predefinito</span>':''}</button><button type="button" class="it" data-p="tquickrec" data-id="${t.id}" title="Imposta o modifica la ripetizione">${ico('repeat')}<span class="mtx">${t.rec?'Modifica ripetizione':'Duplica ogni…'}</span></button>${t.rec?`<span class="tprec" title="Si ripete ${esc(recDesc(t.rec))}">${ico('repeat')}</span>`:''}<button type="button" class="tbi" data-p="tmenu" data-id="${t.id}" aria-label="Opzioni del template">${ico('more')}</button></div>`).join('');
       return `<div class="tph"><b>Template per ${esc(db.name||'Database')}</b></div>
       ${rows?`<div class="tpl">${rows}</div>`:'<p class="sdesc tpe">Crea un template di pagina riutilizzabile per questo database.</p>'}
       <div class="sep"></div><button class="it" data-p="tnew">${ico('add')} Nuovo template</button>`},
+    input:(a,el,dd)=>{
+      if(a==='rn'){const n=parseInt(el.value,10);if(n>=1)rec.every=Math.min(999,n);recSync(dd);return}
+      if(a==='rstartv'){if(dnOk(el.value))rec.start=el.value;recSync(dd);return}
+      if(a==='rendn'){const n=parseInt(el.value,10);if(n>=1)rec.end.n=Math.min(999,n);recSync(dd);return}
+      if(a==='renddate'){rec.end.date=el.value;recSync(dd);return}
+      if(a==='tzq'){tzq=el.value;const l=dd.querySelector('.tzlist');if(l)l.innerHTML=tzItems()}},
     click:(a,el,dd)=>{
       S=db;const id=el.dataset.id;
+      if(a==='trec'||a==='tquickrec'){if(a==='tquickrec')tid=id;const t=T().find(x=>x.id===tid);if(!t)return;rec=JSON.parse(JSON.stringify(t.rec||recDefault()));recBase=t.rec?JSON.stringify(recCore(t.rec)):'';mode='rec';sub=null;tzq='';dd.refresh();return}
+      if(a==='rback'){if(sub){sub=null;tzq=''}else mode='menu';dd.refresh();return}
+      if(a==='runit'){fMenu(el,REC_U.map(u=>({l:u[3],v:u[0],on:rec.unit===u[0]})),it=>{rec.unit=it.v;dd.refresh()});return}
+      if(a==='rat'||a==='rstart'||a==='rend'||a==='rtz'){sub={rat:'at',rstart:'start',rend:'end',rtz:'tz'}[a];dd.refresh();
+        if(sub==='at'){const o=dd.querySelector('.rl .on');if(o)o.scrollIntoView({block:'center'})}
+        if(sub==='tz'){const q=dd.querySelector('.psearch');if(q)q.focus()}return}
+      if(a==='rsetat'){rec.at=+el.dataset.v;sub=null;dd.refresh();return}
+      if(a==='rendk'){rec.end.kind=el.dataset.v;if(rec.end.kind==='never')sub=null;dd.refresh();return}
+      if(a==='rtzset'){rec.tz=el.dataset.v;sub=null;tzq='';dd.refresh();return}
+      if(a==='rtoday'){rec.start=fromDn(msToWall(rec.tz||calBaseTz(),Date.now()).dn);sub=null;dd.refresh();return}
+      if(a==='rsave'){const t=T().find(x=>x.id===tid);if(!t)return;
+        rec.every=Math.max(1,Math.min(999,parseInt(rec.every,10)||1));if(!dnOk(rec.start))rec.start=fromDn(msToWall(rec.tz,Date.now()).dn);
+        if(rec.end.kind==='date'&&!dnOk(rec.end.date)){toast('Scegli la data di fine');sub='end';dd.refresh();return}
+        t.rec=Object.assign(recCore(rec),{k:0,runs:0});t.rec.k=recFirstK(t.rec,Date.now());
+        save();mode='list';sub=null;dd.refresh();toast('Ripetizione salvata');return}
+      if(a==='rcancel'){const t=T().find(x=>x.id===tid);if(t)delete t.rec;save();mode='menu';sub=null;dd.refresh();toast('Ripetizione annullata');return}
       if(a==='tmenu'){mode='menu';tid=id;dd.refresh();return}
       if(a==='tback'){mode='list';dd.refresh();return}
       if(a==='tuse'){const t=T().find(x=>x.id===id);if(!t)return;closePop();const r=rowFromTpl(t);db.props.forEach(q=>{if(q.type==='seq')r.v[q.id]=nextSeq(db,q)});autoSync(db,r);db.rows.push(r);save();renderBody();openPanel(r.id);return}
       if(a==='tnew'){const t={id:uid(),tpl:true,body:'',v:{},blocks:[newBlock()]};T().push(t);save();closePop();openPanel(t.id);const i=$('pt');if(i)i.focus();return}
       if(a==='tedit'){closePop();openPanel(tid);const i=$('pt');if(i)i.focus();return}
       if(a==='tdef'){db.defaultTpl=db.defaultTpl===tid?null:tid;save();mode='list';dd.refresh();return}
-      if(a==='tdup'){const t=T().find(x=>x.id===tid);if(!t)return;const c=reid(JSON.parse(JSON.stringify(t)));c.v[db.props[0].id]=nm(t)+' (copia)';T().splice(T().indexOf(t)+1,0,c);save();mode='list';dd.refresh();return}
+      if(a==='tdup'){const t=T().find(x=>x.id===tid);if(!t)return;const c=reid(JSON.parse(JSON.stringify(t)));delete c.rec;c.v[db.props[0].id]=nm(t)+' (copia)';T().splice(T().indexOf(t)+1,0,c);save();mode='list';dd.refresh();return}
       if(a==='tdel'){db.templates=T().filter(x=>x.id!==tid);if(db.defaultTpl===tid)db.defaultTpl=null;save();mode='list';dd.refresh()}}});
   if(d){
     d.addEventListener('dragstart',e=>{const r=e.target.closest('.tpr');if(!r)return;dragT=r.dataset.id;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',dragT)}catch(_){}setTimeout(()=>r.classList.add('dragging'),0)});
