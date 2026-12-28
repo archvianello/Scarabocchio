@@ -9308,7 +9308,7 @@ function mnHTML(m){
 function blkInner(b){
   const mn=Array.isArray(b.mn)?b.mn:[];let i=0,pos=0;const fm=Array.isArray(b.fm)&&b.fm.length?b.fm:null;
   return String(b.text||'').split(MN).map((t,j,a)=>{
-    let h=fm?fmHTML(t,pos,fm):esc(t);pos+=t.length;
+    let h=fm?rtxHTML(t,pos,fm):esc(t);pos+=t.length;
     if(j<a.length-1){const m=mn[i++];if(m)h+=mnHTML(m);pos+=1}
     return h;
   }).join('');
@@ -11188,7 +11188,7 @@ document.addEventListener('input',e=>{
   if(el.textContent==='')el.innerHTML='';
   {const raw=el.textContent,cnt=mnCount(raw),have=el.querySelectorAll('.mn').length,old=Array.isArray(b.mn)?b.mn:[];
    if(cnt>have&&cnt===old.length){b.text=raw;touchB(b);save();renderEditor(ed,b.id,caretOffset(el));return}}
-  b.text=el.textContent;mnSync(el,b);fmSync(el,b);touchB(b);save();
+  b.text=el.textContent;mnSync(el,b);rtxSync(el,b);touchB(b);save();
   if(!e.isComposing&&b.type==='text'&&!lockedAt(el)){
     const t=b.text.replace(/ /g,' ');
     for(const [re,ty] of MD)if(re.test(t)){b.type=ty;b.text='';renderEditor(ed,b.id,0);return}
@@ -11314,7 +11314,7 @@ function fmWrap(h,f,a,k,hl){
   if(u)h='<a class="fa" href="'+esc(u)+'" rel="noopener noreferrer">'+h+'</a>';
   return h;
 }
-function fmHTML(t,p,fm){
+function rtxHTML(t,p,fm){
   if(!t)return '';
   const cuts=[0,t.length];
   fm.forEach(m=>{[m.s-p,m.e-p].forEach(x=>{if(x>0&&x<t.length)cuts.push(x)})});
@@ -11351,7 +11351,7 @@ function fmRepl(b,s,e,n){
   if(L.length)b.fm=L;else delete b.fm;
 }
 /* rilegge le formattazioni dal DOM del blocco (b, i, u, s, code, a, span colorati) */
-function fmSync(el,b){
+function rtxSync(el,b){
   const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),A=[];let n;
   while((n=w.nextNode())){
     const L=n.nodeValue.length;if(!L)continue;
@@ -11496,7 +11496,7 @@ function ftUpdate(){
 function ftApply(fn){
   const ed=FT.ed,id=FT.id,s=FT.s,e=FT.e,b=ftBlock(),el=ed&&blockEl(ed,id);
   if(!b||!el||lockedAt(el))return;
-  b.text=el.textContent;mnSync(el,b);fmSync(el,b);
+  b.text=el.textContent;mnSync(el,b);rtxSync(el,b);
   fn(b,s,e);touchB(b);
   FT.mode='main';
   renderEditor(ed,null);
@@ -11510,7 +11510,7 @@ function ftAfter(){
 function ftType(t){
   const ed=FT.ed,id=FT.id,s=FT.s,e=FT.e,b=ftBlock(),el=ed&&blockEl(ed,id);
   if(!b||!el||lockedAt(el))return;
-  b.text=el.textContent;mnSync(el,b);fmSync(el,b);
+  b.text=el.textContent;mnSync(el,b);rtxSync(el,b);
   FT.mode='main';
   opType(ed,[id],t);
   try{bsClear()}catch(_){}
@@ -17281,7 +17281,7 @@ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='l'&&!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)&&!e.target.isContentEditable){e.preventDefault();toast(copyText(location.href)?'Link copiato':'Copia non disponibile qui')}});
 /* pagina bloccata: niente modifiche a proprietà e struttura delle viste (le celle restano modificabili) */
 {const LK='tfilter,tsort,fchipf,fchips,fchipadd,tsettings,addview,newrow,prop,props,addprop,dateprop,adddateprop,addplaceprop,tpls'.split(',');
-const guard=e=>{const app=document.querySelector('.app'),inP=e.target.closest&&e.target.closest('#panel.plocked');if(!inP&&(!app||!app.classList.contains('locked')))return;
+const guard=e=>{const app=document.querySelector('.app'),inP=e.target.closest&&e.target.closest('#panel.plocked,#rw .dbi');if(!inP&&(!app||!app.classList.contains('locked')))return;
   const t=e.target.closest&&e.target.closest('[data-act]');if(!t)return;
   if(t.closest('#tbr,.pop'))return;
   if((t.dataset.act&&LK.includes(t.dataset.act))||(t.dataset.act==='tab'&&(e.type==='dblclick'||t.classList.contains('on')))){e.stopImmediatePropagation();e.preventDefault()}};
@@ -19120,7 +19120,7 @@ body.tbdrag{user-select:none;-webkit-user-select:none;cursor:grabbing}
 
 
 <style>
-#rw{--cx:114px;--cy:88px;font-family:var(--font)}
+#rw{--cx:114px;--cy:44px;font-family:var(--font)}
 #rw [hidden]{display:none!important}
 #rw .c,#rw .n,#rw .e,#rw .x,#rw .bi{font:inherit;color:var(--icon);cursor:pointer;background:var(--bg);border:1px solid var(--line);padding:0;display:flex;align-items:center;justify-content:center}
 #rw .c,#rw .n,#rw .e{width:var(--s);height:var(--s);box-sizing:border-box;min-width:0;min-height:0;position:fixed;z-index:46;border-radius:50%;box-shadow:var(--shadow);right:calc(var(--cx) - var(--s)/2);bottom:calc(var(--cy) + env(safe-area-inset-bottom,0px) - var(--s)/2)}
@@ -19160,6 +19160,12 @@ body.tbdrag{user-select:none;-webkit-user-select:none;cursor:grabbing}
 #rw .head{justify-content:flex-end}
 #rw .vuota{color:var(--muted);padding:4px 6px;user-select:none}
 #rw .box>.editor .blk,#rw .box>.editor .bc{min-width:0;width:auto}
+/* database e viste collegate nella ruota: come in una pagina bloccata */
+#rw .dbi [data-act="fchipadd"],#rw .dbi [data-act="newrow"],#rw .dbi .split,#rw .dbi .addtab,#rw .dbi .addrow,#rw .dbi .toolbar{display:none}
+#rw .dbi table:has(th.thadd) tr:not(.grow)>:last-child{display:none}
+#rw .dbi table:has(th.thadd) tr:not(.grow)>:nth-last-child(2){border-right:0}
+#rw .dbi .dbico,#rw .dbi .dbname{pointer-events:none}
+#rw .dbi .dbico:not(.has){display:none}
 @media print{#rw{display:none}}
 </style>
 <div id="rw">
