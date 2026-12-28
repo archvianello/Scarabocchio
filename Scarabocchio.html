@@ -7874,7 +7874,7 @@ function prop(n,E){
   const ty=p.type,v=r.v[p.id];
   if(ty==='number'||ty==='seq')return v==null||v===''||isNaN(+v)?null:+v;
   if(ty==='checkbox')return !!v;
-  if(ty==='date')return dnOk(v)?new Date(v+'T00:00:00'):null;
+  if(ty==='date')return dnOk(v)?new Date(v+'T'+(DX(r,p).t||'00:00')+':00'):null;
   if(ty==='multi')return Array.isArray(v)?v.slice():[];
   if(ty==='person'||ty==='cby'||ty==='eby'){if(ty!=='person')autoSync(db,r);return personVals(r.v[p.id]).map(x=>({pn:1,name:personName(x),email:x.email||''}))}
   if(ty==='ctime'||ty==='etime'){autoSync(db,r);const d=new Date(r.v[p.id]);return isNaN(d)?null:d}
@@ -9553,6 +9553,7 @@ function bRes(v,c,row,db){
   s=s.replace(/\{([^{}]+)\}/g,(m,k)=>{
     const pm=k.match(/^Questa pagina\.(.+)$/);
     if(pm&&bt){try{const t0=BTX;BTX=bt;try{return q(FMX.txt(FMX.run('context("This page").prop('+JSON.stringify(pm[1].trim())+')',bt.row,0,bt.db)))}finally{BTX=t0}}catch(e){return m}}
+    if(F&&!(k in c.vars)){if(k==='Ora attivazione')return 'now()';if(k==='Data attivazione'||k==='Oggi')return 'today()'}
     const x=k in c.vars?c.vars[k]:k in map?map[k]:null;return x==null?m:q(x)});
   if(s[0]==='='){const t0=BTX;BTX=bt;try{const x=FMX.run(s.slice(1),row||{id:'',v:{}},0,db);s=x==null?'':String(FMX.txt(x))}catch(e){toast('Formula non valida: '+e.message);s=''}finally{BTX=t0}}
   return s;
@@ -9718,7 +9719,18 @@ function btnAsk(a){
   });
 }
 const btnVal=(p,v)=>{const t=p.type;if(t==='number'){const n=parseFloat(v);return isFinite(n)?n:''}if(t==='checkbox')return v==='1';if(t==='multi')return String(v||'').split(',').map(x=>x.trim()).filter(Boolean);return v||''};
-function btnApply(db,row,list,c){(list||[]).forEach(e=>{const p=db.props.find(x=>x.id===e.pid);if(!p)return;if(p.type==='relation'){relSet(db,row,p,relOpApply(row.v[p.id],relIdsOf(e.val),e.op||'set'));return}row.v[p.id]=btnVal(p,e.val==='pick'?'':bRes(e.val,c,row,db))})}
+function btnApply(db,row,list,c){(list||[]).forEach(e=>{const p=db.props.find(x=>x.id===e.pid);if(!p)return;if(p.type==='relation'){relSet(db,row,p,relOpApply(row.v[p.id],relIdsOf(e.val),e.op||'set'));return}row.v[p.id]=btnVal(p,e.val==='pick'?'':bRes(e.val,c,row,db));if(p.type==='date')btnDate(row,p)})}
+/* «2026-12-28 14:30» → data nel campo, ora a parte (come quando si sceglie dal calendario) */
+function btnDate(row,p){
+  const m=String(row.v[p.id]||'').match(/^(\d{4}-\d\d-\d\d)(?:.*?[ T](\d\d:\d\d))?/),x=Object.assign({},DX(row,p));
+  delete x.t;delete x.et;delete x.e;delete x.tz;
+  if(m){row.v[p.id]=m[1];if(m[2])x.t=m[2]}
+  setDX(row,p,x);
+}
+/* ripara le date già salvate dai pulsanti nel vecchio formato */
+setTimeout(()=>{let n=0;Object.values(ROOT.dbs).forEach(db=>{if(db.src)return;(db.rows||[]).concat(db.templates||[]).forEach(r=>(db.props||[]).forEach(p=>{
+  if(p.type==='date'&&r.v&&/^\d{4}-\d\d-\d\d[ T]/.test(r.v[p.id]||'')){btnDate(r,p);n++}}))});
+  if(n){save();render()}},0);
 /* la pagina (riga di database o template) in cui si trova il pulsante */
 function bThis(b){for(const db of Object.values(ROOT.dbs)){if(db.src)continue;for(const row of (db.rows||[]).concat(db.templates||[])){let hit=false;eachBlock(row.blocks,x=>{if(x===b||x.id===b.id)hit=true});if(hit)return {db,row}}}return null}
 /* pagina normale (non riga di database) vista come «riga» di sola lettura, così context("This page") e .prop("…") funzionano anche fuori dai database.
@@ -9822,7 +9834,7 @@ function bFx(ed,b,ix,el,f,pid,db){
   const p=db&&db.props.find(x=>x.id===pid),type=p?({number:'numero',date:'data',checkbox:'booleano'})[p.type]:'';
   const send=v=>{f.value=v;f.dispatchEvent(new Event('input',{bubbles:true}))};
   openFormulaEditor(null,{db,here:db?null:bCtx(b),page:bCtx(b),type,names,value:f.value[0]==='='?f.value.slice(1):'',
-    prep:function P(src,d){return src.replace(/\{([^{}]+)\}/g,(m,k)=>{const x=V[k];return !x?JSON.stringify(k):x[0]==='='&&!(d>3)?'('+P(x.slice(1),(d||0)+1)+')':isFinite(x)?x:JSON.stringify(x)})},
+    prep:function P(src,d){return src.replace(/\{([^{}]+)\}/g,(m,k)=>{const x=V[k];if(!x&&k==='Ora attivazione')return 'now()';if(!x&&(k==='Data attivazione'||k==='Oggi'))return 'today()';return !x?JSON.stringify(k):x[0]==='='&&!(d>3)?'('+P(x.slice(1),(d||0)+1)+')':isFinite(x)?x:JSON.stringify(x)})},
     set:v=>{if(!v&&f.value[0]!=='=')return;if(pid){const en=(act.props||[]).find(x=>x.pid===pid);if(en)en.val=v}else send(v);touchB(b);save()},
     redraw:()=>{if(ed.isConnected)renderEditor(ed,null)}});
 }
@@ -19166,6 +19178,7 @@ body.tbdrag{user-select:none;-webkit-user-select:none;cursor:grabbing}
 #rw .dbi table:has(th.thadd) tr:not(.grow)>:nth-last-child(2){border-right:0}
 #rw .dbi .dbico,#rw .dbi .dbname{pointer-events:none}
 #rw .dbi .dbico:not(.has){display:none}
+#rw .dbi .empty{display:none}
 @media print{#rw{display:none}}
 </style>
 <div id="rw">
