@@ -9026,7 +9026,7 @@ function datePickPop(input){
       if(a==='today'){apply(fromDn(t));return}
       if(a==='clear'){apply('')}}});
 }
-document.addEventListener('click',e=>{const t=e.target;if(t&&t.matches&&t.matches('input[type="date"]')&&!t.disabled&&!t.readOnly){if(t.closest('.pop')){try{t.showPicker()}catch(_){}return}e.preventDefault();datePickPop(t)}});
+document.addEventListener('click',e=>{const t=e.target;if(t&&t.matches&&t.matches('input[type="date"]')&&!t.disabled&&!t.readOnly){e.preventDefault();datePickPop(t)}});
 /* calendario: trascina i bordi di un elemento per cambiare data di inizio e di fine */
 let CALSUP=0;
 document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;if(t.closest('.calw .evg')||(CALSUP&&Date.now()-CALSUP<350&&t.closest('.calw .ev'))){e.stopPropagation();e.preventDefault()}},true);
