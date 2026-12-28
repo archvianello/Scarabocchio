@@ -1337,6 +1337,8 @@ input.fv:disabled{background:var(--hover);opacity:.7}
 
 
 /* home */
+.cellbox{display:inline-block;min-width:120px;max-width:100%;min-height:34px;box-sizing:border-box;padding:6px 10px;border:1px solid rgba(127,127,127,.35);cursor:pointer;overflow-wrap:anywhere;white-space:pre-wrap}
+.cellbox .chk,.cellbox button{pointer-events:none}
 #dbview[hidden],#homeview[hidden],#graphview[hidden]{display:none}
 .sbgraph{margin-top:-4px}
 #graphview{padding-bottom:24px}
@@ -3428,7 +3430,7 @@ let ROOT=loadRoot();
 let S=ROOT.dbs[Object.keys(ROOT.dbs)[0]],CTX=null;
 /* con la sincronizzazione attiva nulla viene salvato nel browser: i dati restano in memoria finché la cartella non li ha ricevuti */
 var SYNC={auto:(()=>{try{return localStorage.getItem('nn_fs_auto')==='1'}catch(e){return false}})(),ver:0,soon:null};
-function save(){try{autoScan()}catch(e){}if(SYNC.auto){SYNC.ver++;try{fsCacheSoon()}catch(e){}if(SYNC.soon)SYNC.soon();let pcw=false;try{pcw=!!(FSX.pc&&!FSX.pc.proxy)}catch(e){}if(!pcw)return}try{localStorage.setItem(KEY3,JSON.stringify(ROOT))}catch(e){}}
+function save(){try{cellRefresh()}catch(e){}try{autoScan()}catch(e){}if(SYNC.auto){SYNC.ver++;try{fsCacheSoon()}catch(e){}if(SYNC.soon)SYNC.soon();let pcw=false;try{pcw=!!(FSX.pc&&!FSX.pc.proxy)}catch(e){}if(!pcw)return}try{localStorage.setItem(KEY3,JSON.stringify(ROOT))}catch(e){}}
 /* collegamento etichetta → database: dopo ogni salvataggio crea le pagine per le email appena etichettate */
 {const _s0=save;save=function(){try{lkRun()}catch(e){console.error(e)}return _s0.apply(this,arguments)}}
 /* dopo ogni salvataggio cifra le password rimaste in chiaro */
@@ -9119,7 +9121,8 @@ const BT=[
   {t:'c7',l:'7 colonne',d:'Affianca il contenuto in 7 colonne',k:'7 colonne columns sette',ic:'column'},
   {t:'table',l:'Tabella',d:'Tabella semplice con righe e colonne di testo',k:'tabella table griglia righe colonne semplice',ic:'table'},
   {t:'database',l:'Database inline',d:'Tabella con viste, filtri e proprietà',k:'database inline tabella vista dati board galleria',ic:'table'},
-  {t:'dblink',l:'Vista collegata del database',d:'Crea una vista collegata di un database esistente',k:'vista collegata database linked view link esistente fonte dati collega',ic:'arrow-northeast'}
+  {t:'dblink',l:'Vista collegata del database',d:'Crea una vista collegata di un database esistente',k:'vista collegata database linked view link esistente fonte dati collega',ic:'arrow-northeast'},
+  {t:'cell',l:'Cella di database',d:'Mostra il valore di una sola cella, scelta con i filtri',k:'cella casella database valore proprietà cell',ic:'table'}
 ];
 const PH={text:'Scrivi, oppure premi “/” per i comandi',h1:'Titolo 1',h2:'Titolo 2',h3:'Titolo 3',h4:'Titolo 4',bullet:'Elemento dell’elenco',number:'Elemento dell’elenco',toggle:'Elenco a comparsa',th1:'Titolo 1 a comparsa',th2:'Titolo 2 a comparsa',th3:'Titolo 3 a comparsa',th4:'Titolo 4 a comparsa',todo:'Da fare'};
 PH.callout='Scrivi un callout…';PH.calloutw='Scrivi qui: resta modificabile anche a pagina bloccata';
@@ -9129,7 +9132,7 @@ const isCols=t=>/^c[2-7]$/.test(t);
 let slash=null,slashEl=null;
 const newBlock=(type='text',text='')=>({id:uid(),type,text,checked:false,ts:Date.now(),by:(UI.name||'').trim()});
 const isDiv=t=>t==='hdiv'||t==='vdiv';
-const isText=t=>t!=='database'&&t!=='page'&&t!=='file'&&t!=='image'&&t!=='board'&&t!=='rec'&&t!=='button'&&t!=='table'&&!isCols(t)&&!isDiv(t);
+const isText=t=>t!=='database'&&t!=='page'&&t!=='file'&&t!=='image'&&t!=='board'&&t!=='rec'&&t!=='button'&&t!=='table'&&t!=='cell'&&!isCols(t)&&!isDiv(t);
 const DV_LS=[['solid','Continua'],['dashed','Tratteggio'],['dotted','Punti']],DV_W=[1,2,4],DV_WN=['Sottile','Medio','Spesso'],DV_H=[40,80,160,320],DV_HN=['Corta','Media','Lunga','Molto lunga'];
 function divInit(b){b.ls='solid';b.lw=1;b.lc='';if(b.type==='vdiv')b.lh=2;else delete b.lh}
 function divCss(b){
@@ -9213,6 +9216,8 @@ function newDb(name){
 }
 /* contesto: quale database è attivo e quale istanza è disegnata */
 function ctxFrom(el){
+  const cb=el.closest&&el.closest('.cellbox[data-db]');
+  if(cb){const db=ROOT.dbs[cb.dataset.db];if(db)S=db;return}
   const inst=el.closest&&el.closest('.dbi');
   if(inst){const db=ROOT.dbs[inst.dataset.db];if(db){S=db;CTX=inst}return}
   if(el.closest&&el.closest('#panel')&&PD)S=PD;
@@ -9727,6 +9732,21 @@ function btnDate(row,p){
   if(m){row.v[p.id]=m[1];if(m[2])x.t=m[2]}
   setDX(row,p,x);
 }
+/* ogni 30 secondi ricalcola le formule che usano now() e ridisegna solo se il risultato cambia */
+setInterval(()=>{
+  if(document.hidden||popEl||document.getElementById('fmov')||document.querySelector('.dragging'))return;
+  Object.values(ROOT.dbs).forEach(db=>{
+    const fs=(db.props||[]).filter(q=>q.type==='formula'&&/\bnow\s*\(/.test(q.f||''));if(db.src||!fs.length)return;
+    const a=document.activeElement,el=a&&a.closest&&a.closest('.dbi');
+    if(el&&(a.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))return;
+    const snap=()=>JSON.stringify((db.rows||[]).map(r=>fs.map(q=>r.v[q.id]))),old=snap(),s0=S;
+    S=db;try{syncFormulas(db)}finally{S=s0}
+    if(snap()===old)return;
+    const sc=[...document.querySelectorAll('.dbi *')].filter(e=>e.scrollLeft||e.scrollTop).map(e=>[e.closest('.dbi'),e.className,e.scrollLeft,e.scrollTop]);
+    const c0=CTX;try{renderInstances(db.id)}finally{S=s0;if(c0&&c0.isConnected)CTX=c0}
+    sc.forEach(([d,c,x,y])=>{const e=d&&[...d.querySelectorAll('*')].find(n=>n.className===c);if(e){e.scrollLeft=x;e.scrollTop=y}});
+  });
+},30000);
 /* ripara le date già salvate dai pulsanti nel vecchio formato */
 setTimeout(()=>{let n=0;Object.values(ROOT.dbs).forEach(db=>{if(db.src)return;(db.rows||[]).concat(db.templates||[]).forEach(r=>(db.props||[]).forEach(p=>{
   if(p.type==='date'&&r.v&&/^\d{4}-\d\d-\d\d[ T]/.test(r.v[p.id]||'')){btnDate(r,p);n++}}))});
@@ -10133,6 +10153,7 @@ function blockHTML(b,n,only){
   if(b.type==='table')return tblBlkHTML(b,handles);
   if(b.type==='rec')return recHTML(b,handles);
   if(b.type==='button')return btnBlkHTML(b,handles);
+  if(b.type==='cell')return `<div class="blk cellblk" data-id="${b.id}" data-type="cell">${handles}<div class="bc"><div class="cellbox" role="button" tabindex="0" data-db="${esc(b.src||'')}" aria-label="Modifica il valore della cella">${cellInner(b)}</div></div></div>`;
   if(b.type==='board'){
     return `<div class="blk bdblk" data-id="${b.id}" data-type="board">${handles}<div class="bc">${b.fid
       ?`<div class="bdwrap"><div class="bdbox" data-ed="bdopen" data-fid="${esc(b.fid)}" role="button" tabindex="0" aria-label="Apri la lavagna"></div><button type="button" class="tbi bdchg" data-ed="bdopen" aria-label="Apri la lavagna" title="Apri la lavagna">${ico('expand')}</button></div>`
@@ -10191,7 +10212,7 @@ function drawSlash(){
     slashEl.addEventListener('mousedown',e=>{e.preventDefault();const b=e.target.closest('[data-t]');if(b)pickSlash(b.dataset.t)});
   }
   const HINT={h1:'#',h2:'##',h3:'###',h4:'####',bullet:'-',number:'1.',todo:'[]',toggle:'>'};
-  const grp=x=>x.sn?'Snippet':/^c\d$/.test(x.t)?'Colonne':(x.t==='database'||x.t==='dblink')?'Database':'Blocchi base';
+  const grp=x=>x.sn?'Snippet':/^c\d$/.test(x.t)?'Colonne':(x.t==='database'||x.t==='dblink'||x.t==='cell')?'Database':'Blocchi base';
   let lastG='';
   slashEl.innerHTML=items.map((x,j)=>{
     const g=grp(x),h=g!==lastG?`<h5>${g}</h5>`:'';lastG=g;
@@ -10211,6 +10232,84 @@ function slashCheck(el,b,ed){
   Object.assign(slash,{query:q,start:off-q.length-1,end:off});
   drawSlash();
 }
+/* ---------- blocco Cella di database: un solo valore, la riga è la prima che passa i filtri ---------- */
+const CELLB=new Map();
+function cellWith(db,fn){const k=S;S=db;try{return fn()}finally{S=k}}
+function cellRows(b,db){return cellWith(db,()=>{syncRollups(S);syncFormulas(S);return S.rows.filter(r=>acctRowOk(S,r)&&fPass(r,b.filters,b.fjoin))})}
+function cellInner(b){
+  CELLB.set(b.id,b);
+  const db=ROOT.dbs[b.src],p=db&&db.props.find(x=>x.id===b.prop);
+  if(!p)return '<span class="ph">Scegli la cella…</span>';
+  const r=cellRows(b,db)[0];if(!r)return '&nbsp;';
+  return cellWith(db,()=>{
+    if(privBlocked(p))return privCell(p);
+    if(p.type==='button')return '&nbsp;';
+    if(p.type==='title')return esc(r.v[p.id]||'Senza titolo');
+    return compact0(r,p)||'&nbsp;';
+  });
+}
+let cellRaf=0;
+function cellRefresh(){
+  if(cellRaf)return;
+  cellRaf=requestAnimationFrame(()=>{cellRaf=0;document.querySelectorAll('.cellblk').forEach(el=>{const b=CELLB.get(el.dataset.id),x=el.querySelector('.cellbox');if(b&&x){const h=cellInner(b);x.dataset.db=b.src||'';if(x.innerHTML!==h)x.innerHTML=h}})});
+}
+function cellPop(anchor,ed,bid){
+  const get=()=>(edList(ed)||[]).find(x=>x.id===bid);
+  if(!get())return;
+  let mode=ROOT.dbs[get().src]?'main':'db',q='';
+  const x='<button type="button" class="tbi" data-p="cclose" aria-label="Chiudi" title="Chiudi">'+TIC.close+'</button>';
+  const head=(t,back)=>`<div class="vs-h">${back?`<button type="button" class="tbi" data-p="cback" aria-label="Indietro">${ico('arrow-left-basic')}</button>`:''}<span style="flex:1;${back?'padding-left:6px':''}">${t}</span>${x}</div>`;
+  const row=(a,n,ic,l,val,on)=>`<button type="button" class="it mit" data-p="${a}" data-n="${esc(n)}"><span class="mic">${ic}</span><span class="mtx">${esc(l)}</span>${val?`<span class="msc">${esc(val)}</span>`:''}${on===2?MARS:on?CKS:''}</button>`;
+  const list=()=>{
+    const b=get(),db=ROOT.dbs[b.src],t=q.trim().toLowerCase(),ok=n=>n.toLowerCase().includes(t);
+    const h=mode==='db'
+      ?Object.values(ROOT.dbs).filter(d=>!d.src&&ok(d.name||'Database senza titolo')).map(d=>row('cdb',d.id,dbIco(d),d.name||'Database senza titolo','',d.id===b.src)).join('')
+      :db.props.filter(p=>p.type!=='button'&&p.type!=='password'&&ok(p.name)).map(p=>row('cprop',p.id,propIco(p),p.name,'',p.id===b.prop)).join('');
+    return h||'<div class="empty" style="padding:8px">Nessun risultato</div>';
+  };
+  const go=(d,m)=>{mode=m;q='';d.refresh();const i=d.querySelector('.psearch');if(i)i.focus()};
+  popup(anchor,{width:'290px',
+    build:()=>{
+      const b=get(),db=ROOT.dbs[b.src],p=db&&db.props.find(y=>y.id===b.prop);
+      if(mode!=='main'){const l=mode==='db'?'Cerca un database…':'Cerca una proprietà…';
+        return head(mode==='db'?'Database':'Proprietà',!!db)+`<input class="psearch" data-pi="q" placeholder="${l}" aria-label="${l}" autocomplete="off"><div class="plist">${list()}</div>`}
+      const n=cellRows(b,db).length;
+      return head('Impostazioni cella')
+        +row('mdb','',dbIco(db),'Database',db.name||'Senza titolo',2)
+        +row('mprop','',p?propIco(p):ico('table'),'Proprietà',p?p.name:'Da scegliere',2)
+        +row('mflt','',ico('filtered'),'Filtro',fCount(b.filters)?String(fCount(b.filters)):'Nessuno',2)
+        +`<div class="mlab">${n===0?'Nessuna riga corrisponde':n===1?'1 riga corrisponde':n+' righe: mostrata la prima'}</div>`;
+    },
+    input:(a,el,d)=>{q=el.value;d.querySelector('.plist').innerHTML=list()},
+    click:(a,el,d)=>{
+      const b=get();if(!b)return;
+      if(a==='cclose'){closePop();return}
+      if(a==='cback'){go(d,'main');return}
+      if(a==='mdb'){go(d,'db');return}
+      if(a==='mprop'){go(d,'prop');return}
+      if(a==='mflt'){const db=ROOT.dbs[b.src];b.filters=b.filters||[];closePop();filterPop(anchor,false,{db,h:b,after:()=>{touchB(b);save()}});return}
+      if(a==='cdb'){if(b.src!==el.dataset.n){b.src=el.dataset.n;b.prop='';b.filters=[];delete b.fjoin}touchB(b);save();go(d,'prop');return}
+      if(a==='cprop'){b.prop=el.dataset.n;touchB(b);save();go(d,'main')}
+    }});
+}
+document.addEventListener('click',e=>{
+  const x=e.target.closest&&e.target.closest('.cellblk .cellbox');if(!x||e.target.closest('a'))return;
+  e.preventDefault();e.stopPropagation();
+  cellEdit(x,CELLB.get(x.closest('.blk').dataset.id));
+},true);
+function cellEdit(x,b){
+  const db=b&&ROOT.dbs[b.src],p=db&&db.props.find(q=>q.id===b.prop);
+  if(!p){toast('Scegli database e proprietà dai sei puntini → Impostazioni cella');return}
+  const r=cellRows(b,db)[0];if(!r){toast('Nessuna riga corrisponde ai filtri');return}
+  S=db;
+  if(privBlocked(p)){toast('Dato riservato: il tuo livello non consente di vederlo');return}
+  if(p.locked&&p.type!=='title'||lkLocked(r,p.id)){lkToast();return}
+  if(p.type==='checkbox'){setVal(r.id,p.id,!r.v[p.id]);renderInstances(S.id);save();return}
+  if(p.type==='title'){textPop(x,r.id,p.id);return}
+  if(['text','number','url','phone','email','place','select','status','multi','date','person','relation'].includes(p.type)){pickPop(x,r.id,p.id);return}
+  toast('Questa proprietà è calcolata o non si può modificare da qui');
+}
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('cellbox')){e.preventDefault();e.stopPropagation();e.target.click()}},true);
 function dbLinkPop(anchor,ed,bid){
   let qs='';
   const list=()=>{const t=qs.trim().toLowerCase();
@@ -11085,6 +11184,15 @@ function pickSlash(t){
     if(nx&&isText(nx.type))fid=nx.id;else{const tb=newBlock();L.splice(at+1,0,tb);fid=tb.id}
     renderEditor(ed,fid,0);
     const c1=ed.querySelector('.blk[data-id="'+cid+'"] .editor .blk-t');if(c1)c1.focus();
+    return;
+  }
+  if(t==='cell'){
+    const after=at=>{const nx=L[at+1];if(!nx||!isText(nx.type)){const tb=newBlock();L.splice(at+1,0,tb);return tb.id}return nx.id};
+    let fid,nid;
+    if(empty){b.type='cell';b.text='';b.checked=false;nid=b.id;fid=after(i)}
+    else{const nf=newBlock('cell');L.splice(i+1,0,nf);nid=nf.id;fid=after(i+1)}
+    renderEditor(ed,fid,0);
+    const an=ed.querySelector('.blk[data-id="'+nid+'"] .cellbox');if(an)setTimeout(()=>cellPop(an,ed,nid),0);
     return;
   }
   if(t==='dblink'){
@@ -12123,10 +12231,10 @@ function blockMenu(anchor,ed,id,o){
   const bad=new Set();
   bs0.forEach(b=>{if(b.type==='page'&&b.page){bad.add(b.page);descIds(b.page).forEach(x=>bad.add(x))}});
   const curId=rootEd(ed).dataset.owner==='page'?ROOT.cur:null;
-  const types=BT.filter(x=>x.t!=='database'&&x.t!=='dblink'&&x.t!=='page'&&x.t!=='image'&&x.t!=='board'&&x.t!=='rec'&&x.t!=='button'&&x.t!=='table'&&!isCols(x.t)&&!isDiv(x.t));
+  const types=BT.filter(x=>x.t!=='database'&&x.t!=='dblink'&&x.t!=='page'&&x.t!=='image'&&x.t!=='board'&&x.t!=='rec'&&x.t!=='button'&&x.t!=='table'&&x.t!=='cell'&&!isCols(x.t)&&!isDiv(x.t));
 
   const groups=()=>[
-    [one&&b0.type==='table'&&{k:'tdb',l:'Trasforma in database',ic:MI.turn},one&&b0.type==='table'&&{k:'tfit',l:'Adatta alla larghezza',ic:ico('arrows-horizontal'),tg:!!(b0.tbl&&b0.tbl.fit)},one&&b0.type==='table'&&{k:'thr',l:'Riga di intestazione',ic:ico('row'),tg:!!(b0.tbl&&b0.tbl.hr)},one&&b0.type==='table'&&{k:'thc',l:'Colonna di intestazione',ic:ico('column'),tg:!!(b0.tbl&&b0.tbl.hc)},one&&b0.type==='database'&&{k:'dbtitle',l:'Titolo del database',ic:MI.turn,sub:1},allText&&{k:'turn',l:'Trasforma in',ic:MI.turn,sub:1},allCol&&{k:'color',l:'Colore',ic:MI.color,sub:1},one&&b0.type==='button'&&{k:'bico',l:'Modifica icona',ic:ico('smile')},one&&isDiv(b0.type)&&{k:'dvs',l:'Stile della linea',ic:ico('divider-h'),sub:1},one&&isDiv(b0.type)&&{k:'dvw',l:'Spessore',ic:ico('divider-h'),sub:1},one&&isDiv(b0.type)&&{k:'dvc',l:'Colore',ic:MI.color,sub:1},one&&isCalT(b0.type)&&{k:'cicon',l:'Modifica icona',ic:ico('smile')},one&&b0.type==='file'&&{k:'fileset',l:'Sostituisci il file',ic:ico('upload')},one&&b0.type==='board'&&{k:'bdopen',l:'Apri la lavagna',ic:ico('pencil')}],
+    [one&&b0.type==='cell'&&{k:'cellset',l:'Impostazioni cella',ic:ico('table')},one&&b0.type==='table'&&{k:'tdb',l:'Trasforma in database',ic:MI.turn},one&&b0.type==='table'&&{k:'tfit',l:'Adatta alla larghezza',ic:ico('arrows-horizontal'),tg:!!(b0.tbl&&b0.tbl.fit)},one&&b0.type==='table'&&{k:'thr',l:'Riga di intestazione',ic:ico('row'),tg:!!(b0.tbl&&b0.tbl.hr)},one&&b0.type==='table'&&{k:'thc',l:'Colonna di intestazione',ic:ico('column'),tg:!!(b0.tbl&&b0.tbl.hc)},one&&b0.type==='database'&&{k:'dbtitle',l:'Titolo del database',ic:MI.turn,sub:1},allText&&{k:'turn',l:'Trasforma in',ic:MI.turn,sub:1},allCol&&{k:'color',l:'Colore',ic:MI.color,sub:1},one&&b0.type==='button'&&{k:'bico',l:'Modifica icona',ic:ico('smile')},one&&isDiv(b0.type)&&{k:'dvs',l:'Stile della linea',ic:ico('divider-h'),sub:1},one&&isDiv(b0.type)&&{k:'dvw',l:'Spessore',ic:ico('divider-h'),sub:1},one&&isDiv(b0.type)&&{k:'dvc',l:'Colore',ic:MI.color,sub:1},one&&isCalT(b0.type)&&{k:'cicon',l:'Modifica icona',ic:ico('smile')},one&&b0.type==='file'&&{k:'fileset',l:'Sostituisci il file',ic:ico('upload')},one&&b0.type==='board'&&{k:'bdopen',l:'Apri la lavagna',ic:ico('pencil')}],
     [one&&{k:'link',l:'Copia link al blocco',ic:MI.link,sc:'Alt+Shift+L'},{k:'dup',l:'Duplica',ic:MI.dup,sc:'Ctrl+D'},{k:'move',l:'Sposta in',ic:MI.move,sc:'Ctrl+Shift+P',sub:1},{k:'del',l:'Elimina',ic:MI.del,sc:'Del'}],
     [one&&isText(b0.type)&&{k:'sug',l:'Suggerisci modifiche',ic:MI.sug,sc:'Ctrl+Shift+Alt+X'}]
   ].map(g=>g.filter(Boolean)).filter(g=>g.length);
@@ -12209,6 +12317,7 @@ function blockMenu(anchor,ed,id,o){
       const t=el.dataset;
       if(a==='to'){closePop();opType(ed,ids,t.t)}
       else if(a==='tdb'){closePop();tblToDb(ed,id)}
+      else if(a==='cellset'){closePop();setTimeout(()=>{const an=ed.querySelector('.blk[data-id="'+id+'"] .cellbox');if(an)cellPop(an,ed,id)},0)}
       else if(a==='tfit'||a==='thr'||a==='thc'){tblToggle(ed,id,a);dd.refresh()}
       else if(a==='bdopen'){closePop();setTimeout(()=>bdOpen(b0,false),0)}
       else if(a==='fileset'){closePop();const an=ed.querySelector('.blk[data-id="'+id+'"] .bc')||anchor;setTimeout(()=>filePop(an,ed,id),0)}
@@ -14184,7 +14293,7 @@ function blocksMd(list,ind){
       case 'image':line=b.src||b.url?'!['+h2m(b.text)+']('+(b.src||b.url)+')':null;break;
       case 'page':{const p=pageById(b.page||b.id);line=p?'['+(p.title||'Senza titolo')+']':null;break}
       case 'table':line=tblMd(b);break;
-      case 'database':case 'dblink':case 'file':case 'board':case 'rec':case 'button':line=null;break;
+      case 'database':case 'dblink':case 'file':case 'board':case 'rec':case 'button':case 'cell':line=null;break;
       default:line=t;
     }
     if(line!==null){const para=!/^(#|-|\d+\.|>|!)/.test(line)||ty==='text';if(para&&out&&!/\n\n$/.test(out))out+='\n';out+=ind+line+'\n'+(para||/^#/.test(line)||line==='---'?'\n':'')}
