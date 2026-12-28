@@ -11351,7 +11351,9 @@ document.addEventListener('keydown',e=>{
   }
   if(own==='kid'){
     const w=ed.closest('.blk'),pe=w&&w.parentElement.closest('.editor'),PL=pe&&edList(pe),cb=PL&&PL.find(x=>x.id===w.dataset.id);
-    if(cb){
+    /* nella ruota la tastiera non esce dal callout e non lo elimina: fuori è tutto bloccato */
+    if(cb&&pe.dataset.owner==='rw'&&e.key==='Backspace'&&sel.isCollapsed&&off===0&&i===0&&b.type==='text'&&b.text===''&&L.length===1){e.preventDefault();return}
+    if(cb&&pe.dataset.owner!=='rw'){
       if(b.type==='text'&&b.text===''&&e.key==='Enter'&&!e.shiftKey&&i===L.length-1){
         e.preventDefault();L.splice(i,1);const j=PL.indexOf(cb),nb=newBlock();PL.splice(j+1,0,nb);renderEditor(pe,nb.id,0);return}
       if(b.type==='text'&&e.key==='Backspace'&&sel.isCollapsed&&off===0&&i===0){
@@ -11372,7 +11374,7 @@ document.addEventListener('keydown',e=>{
 },true);
 
 /* ---------- callout: icona e modifica a pagina bloccata ---------- */
-const lockedAt=el=>el.closest('#rw .box')?true:el.closest('#panel')?!!el.closest('#panel.plocked'):!!document.querySelector('.app.locked');
+const lockedAt=el=>el.closest('#rw .box')?!el.closest('.blk[data-type="calloutw"]'):el.closest('#panel')?!!el.closest('#panel.plocked'):!!document.querySelector('.app.locked');
 /* pagina bloccata: il testo dei blocchi non si modifica in nessun modo (mouse, tastiera, incolla, trascinamento); restano attive le checkbox dei To-do e i callout-zona */
 {const TXT='.blk-t,.tg-body,.col-t,.tbc';
 const frozen=e=>{const t=e.target;if(!t||!t.closest)return null;const el=t.closest(TXT);if(!el)return null;if(el.closest('.blk[data-type="calloutw"]'))return null;return lockedAt(el)?el:null};
