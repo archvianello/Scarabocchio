@@ -4051,17 +4051,48 @@ function auResnap(db){
   (db.rows||[]).forEach(r=>{if(r.tpl)return;known.add(r.id);const m={};db.props.forEach(p=>{if(!AU_SKIP.includes(p.type))m[p.id]=auSnap(r.v[p.id])});AUS.set('r|'+db.id+'|'+r.id,m)});
   AUS.set('rows:'+db.id,known);AUS.set('init:'+db.id,1);
 }
-/* ultima esecuzione programmata (≤ adesso) successiva a «last»? */
-function auDue(tr,last,now){
+/* ultima esecuzione programmata (≤ adesso) */
+function auLatest(tr,now){
   const [hh,mm]=String(tr.time||'09:00').split(':').map(Number),f=tr.freq||'day',n=new Date(now),d=new Date(now);
   d.setHours(hh||0,mm||0,0,0);
   if(f==='day'){if(d>n)d.setDate(d.getDate()-1)}
   else if(f==='week'){const dow=tr.dow==null?1:+tr.dow;d.setDate(d.getDate()-((d.getDay()-dow+7)%7));if(d>n)d.setDate(d.getDate()-7)}
   else{const dom=Math.min(28,Math.max(1,+tr.dom||1));d.setDate(dom);if(d>n){d.setMonth(d.getMonth()-1);d.setDate(dom)}}
-  return d.getTime()>last;
+  return d.getTime();
+}
+/* esecuzione programmata precedente (dir=-1) o successiva (dir=1) a «ms» */
+function auStep(tr,ms,dir){
+  const [hh,mm]=String(tr.time||'09:00').split(':').map(Number),f=tr.freq||'day',d=new Date(ms);
+  if(f==='day')d.setDate(d.getDate()+dir);
+  else if(f==='week')d.setDate(d.getDate()+7*dir);
+  else{const dom=Math.min(28,Math.max(1,+tr.dom||1));d.setDate(1);d.setMonth(d.getMonth()+dir);d.setDate(dom)}
+  d.setHours(hh||0,mm||0,0,0);return d.getTime();
+}
+const auDue=(tr,last,now)=>auLatest(tr,now)>last;
+/* tutte le esecuzioni programmate in (last, now], dalla più vecchia: anche quelle scadute con l'app chiusa */
+function auDueAll(tr,last,now){
+  const out=[];let t=auLatest(tr,now);
+  while(t>last&&out.length<400){out.push(t);t=auStep(tr,t,-1)}
+  return out.reverse();
+}
+let AU_TS=0; /* orario programmato dell'esecuzione in corso (recupero delle scadute) */
+/* trigger «quando la data è…»: giorni passati con l'app chiusa (da «from» escluso a «to» escluso, al massimo 366).
+   Per ogni giorno in cui la condizione diventa vera (era falsa il giorno prima) restituisce l'inizio di quel giorno. */
+function auCatchDates(a,r,from,to){
+  const idx=[];a.trigs.forEach((tr,i)=>{if(tr.kind==='date')idx.push(i)});
+  const prev={};idx.forEach(i=>{prev[i]=a.st[r.id+':'+i]===1?1:0});
+  const out=[];
+  for(let d=Math.max(from+1,to-366);d<to;d++){
+    const rise=new Set();
+    idx.forEach(i=>{const tr=a.trigs[i],ok=dtMatch(tr,r.v[tr.prop],d)?1:0;if(ok===1&&prev[i]===0)rise.add(i);prev[i]=ok});
+    const evs=a.trigs.map((tr,i)=>rise.has(i));
+    if(a.mode==='all'?evs.every(Boolean):evs.some(Boolean)){const [y,m,dd]=fromDn(d).split('-').map(Number);out.push(new Date(y,m-1,dd).getTime())}
+  }
+  idx.forEach(i=>{a.st[r.id+':'+i]=prev[i]});
+  return out;
 }
 function auNewRow(t,title,db,r,link){
-  const nr={id:uid(),body:'',v:{},by:acctId(),ct:Date.now()};
+  const nr={id:uid(),body:'',v:{},by:acctId(),ct:AU_TS||Date.now()};
   t.props.forEach(q=>{nr.v[q.id]=q.type==='multi'||q.type==='person'?[]:q.type==='checkbox'?false:null;
     if(q.type==='status'){try{stNorm(q)}catch(e){}if(q.def)nr.v[q.id]=q.def}
     if(q.type==='seq')nr.v[q.id]=nextSeq(t,q)});
@@ -4120,7 +4151,7 @@ function auNotify(db,r,x,a){
   const o=(ROOT.inbox&&typeof ROOT.inbox==='object')?ROOT.inbox:(ROOT.inbox={}),m=o.msgs||(o.msgs=[]);
   const tp=db.props[0],page=r?String(r.v[tp.id]||'').trim()||'Senza titolo':'';
   const text=auText(db,r,x.msg);
-  to.forEach(id=>m.push({id:uid(),f:Date.now(),title:(a&&a.name)||page||'Automazione',text,to:id===MAINID?'':id,src:(page&&a&&a.name?page+' · ':'')+dbLabel(db),page:'',db:r?db.id:'',row:r?r.id:''}));
+  to.forEach(id=>m.push({id:uid(),f:AU_TS||Date.now(),title:(a&&a.name)||page||'Automazione',text,to:id===MAINID?'':id,src:(page&&a&&a.name?page+' · ':'')+dbLabel(db),page:'',db:r?db.id:'',row:r?r.id:''}));
   if(m.length>200)m.splice(0,m.length-200);
 }
 function auAct(db,r,x,touched,a){
@@ -4149,7 +4180,12 @@ function autoScan(){
       as.forEach(a=>{
         const ev=a.trigs.find(x=>x.kind==='every');if(!ev)return;
         if(!a.last){a.last=now;changed=true}
-        else if(auDue(ev,a.last,now)){a.last=now;changed=true;a.acts.forEach(x=>auAct(db,null,x,touched,a));fired.add(db.id)}
+        else{
+          /* una esecuzione per ogni orario programmato scaduto (max 50 per volta, le altre al controllo successivo) */
+          const due=auDueAll(ev,a.last,now);
+          if(due.length){const run=due.slice(0,50);a.last=due.length>run.length?run[run.length-1]:now;changed=true;
+            run.forEach(ts=>{AU_TS=ts;try{a.acts.forEach(x=>auAct(db,null,x,touched,a))}finally{AU_TS=0}});fired.add(db.id)}
+        }
       });
       const rowAs=as.filter(a=>!a.trigs.some(x=>x.kind==='every'));
       const init=AUS.has('init:'+db.id),known=AUS.get('rows:'+db.id)||new Set(),firstSet=new Set(),todo=[];
@@ -4159,6 +4195,7 @@ function autoScan(){
         if(r.tpl)return;
         const prev=AUS.get('r|'+db.id+'|'+r.id),isNew=init&&!known.has(r.id);
         rowAs.forEach(a=>{
+          if(a.sd&&a.sd<t&&!firstSet.has(a.id)&&a.trigs.some(x=>x.kind==='date'))auCatchDates(a,r,a.sd,t).forEach(ts=>todo.push([r,a,ts]));
           const evs=a.trigs.map((tr,i)=>{
             if(tr.kind==='add')return isNew;
             if(tr.kind==='any')return !!prev&&watch.some(p=>prev[p.id]!==undefined&&prev[p.id]!==auSnap(r.v[p.id]));
@@ -4169,7 +4206,9 @@ function autoScan(){
           if(a.mode==='all'?evs.every(Boolean):evs.some(Boolean))todo.push([r,a]);
         });
       });
-      todo.forEach(([r,a])=>{a.acts.forEach(x=>auAct(db,r,x,touched,a));fired.add(db.id)});
+      todo.forEach(([r,a,ts])=>{AU_TS=ts||0;try{a.acts.forEach(x=>auAct(db,r,x,touched,a))}finally{AU_TS=0}fired.add(db.id)});
+      /* giorno dell'ultimo controllo: serve a recuperare i trigger sulla data scaduti con l'app chiusa */
+      rowAs.forEach(a=>{if(a.trigs.some(x=>x.kind==='date')&&a.sd!==t){a.sd=t;changed=true}});
       auResnap(db);
     });
     touched.forEach(id=>{const d=ROOT.dbs[id];if(d&&!d.src){auResnap(d);fired.add(id)}});
@@ -6980,8 +7019,9 @@ function condPop(anchor){
 }
 
 /* ---------- template ripetuti («Duplica ogni…») ----------
-   Le occorrenze maturate mentre l'app era chiusa vengono recuperate tutte alla riapertura.
-   La Data di creazione usa il timestamp previsto per ciascuna occorrenza, non quello del recupero. */
+   t.rec={every,unit:'day'|'week'|'month'|'year',at:minuti dalla mezzanotte (0 = intorno a mezzanotte, 00:00–03:00),
+          start:'AAAA-MM-GG',end:{kind:'never'|'runs'|'date',n,date},tz:fuso IANA,k:indice della prossima occorrenza,runs:esecuzioni fatte}
+   Le pagine vengono create quando l'app è aperta; se era chiusa, alla riapertura si crea una pagina per ogni occorrenza scaduta nel frattempo (come le notifiche). */
 const REC_U=[['day','giorno','giorni','Giorno'],['week','settimana','settimane','Settimana'],['month','mese','mesi','Mese'],['year','anno','anni','Anno']];
 const recUnitLab=r=>{const u=REC_U.find(x=>x[0]===r.unit)||REC_U[0];return r.every>1?r.every+' '+u[2]:u[3]};
 const recDesc=r=>{const u=REC_U.find(x=>x[0]===r.unit)||REC_U[0];return 'ogni '+(r.every>1?r.every+' '+u[2]:u[1])};
@@ -7008,35 +7048,27 @@ function recFirstK(r,now){
   let k=Math.max(0,Math.floor((Math.floor(now/864e5)-dn(r.start))/st)-2);
   for(let i=0;i<5000&&recOccMs(r,k)<=now;i++)k++;
   return k}
-function recCreate(db,t,scheduledMs){
+function recCreate(db,t,ms){
   const S0=S;
-  try{S=db;const r=rowFromTpl(t);
-    /* La ricorrenza rappresenta la data effettiva della pagina, anche se recuperata in ritardo. */
-    r.ct=scheduledMs;
+  try{S=db;const r=rowFromTpl(t);if(ms)r.ct=ms;
     db.props.forEach(q=>{if(q.type==='seq')r.v[q.id]=nextSeq(db,q)});
-    autoSync(db,r);db.rows.push(r);return r}
+    autoSync(db,r);db.rows.push(r)}
   finally{S=S0}
 }
-function recTick(){
+function tplRecTick(){
   const now=Date.now();let ch=false;
   try{Object.values(ROOT.dbs).forEach(db=>{
     if(!db||db.src||!Array.isArray(db.templates))return;
     db.templates.forEach(t=>{const r=t.rec;if(!r||!dnOk(r.start))return;
-      const k=Math.max(0,+r.k||0),e=r.end||{};
-      if(recEnded(r,k)||recOccMs(r,k)>now)return;
-      const nk=recFirstK(r,now);let k2=nk-1;
-      if(e.kind==='date'&&dnOk(e.date))while(k2>=k&&recOccDn(r,k2)>dn(e.date))k2--;
-      if(k2<k){r.k=nk;ch=true;return}
-      let count=k2-k+1;
-      if(e.kind==='runs')count=Math.min(count,Math.max(0,(+e.n||1)-(r.runs||0)));
-      for(let i=0;i<count;i++)recCreate(db,t,recOccMs(r,k+i));
-      r.runs=(r.runs||0)+count;r.k=k+count;ch=true;
-    })});
-  }catch(e){console.error('Ripetizioni template:',e)}
+      /* una pagina per ogni occorrenza scaduta, anche mentre l'app era chiusa (massimo 500 per volta) */
+      let k=r.k||0,n=0;
+      while(n<500&&!recEnded(r,k)&&recOccMs(r,k)<=now){recCreate(db,t,recOccMs(r,k));r.runs=(r.runs||0)+1;k++;n++;ch=true}
+      r.k=k})});
+  }catch(e){}
   if(ch){save();try{if(CTX)renderBody()}catch(e){}}
 }
-setInterval(recTick,30000);setTimeout(recTick,2000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)recTick()});
+setInterval(tplRecTick,30000);setTimeout(tplRecTick,2000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tplRecTick()});
 /* fusi orari */
 const TZ_FB=['UTC','Europe/Rome','Europe/London','Europe/Paris','Europe/Berlin','Europe/Madrid','America/New_York','America/Chicago','America/Los_Angeles','Asia/Tokyo','Asia/Shanghai','Asia/Kolkata','Australia/Sydney'];
 let TZ_ALL=null;
@@ -7106,7 +7138,7 @@ function tplPop(anchor){
       if(a==='tzq'){tzq=el.value;const l=dd.querySelector('.tzlist');if(l)l.innerHTML=tzItems()}},
     click:(a,el,dd)=>{
       S=db;const id=el.dataset.id;
-      if(a==='trec'||a==='tquickrec'){if(a==='tquickrec')tid=id;const t=T().find(x=>x.id===tid);if(!t)return;rec=JSON.parse(JSON.stringify(t.rec||recDefault()));recBase=t.rec?JSON.stringify(recCore(t.rec)):'';mode='rec';sub=null;tzq='';dd.refresh();return}
+      if(a==='trec'){const t=T().find(x=>x.id===tid);if(!t)return;rec=JSON.parse(JSON.stringify(t.rec||recDefault()));recBase=t.rec?JSON.stringify(recCore(t.rec)):'';mode='rec';sub=null;tzq='';dd.refresh();return}
       if(a==='rback'){if(sub){sub=null;tzq=''}else mode='menu';dd.refresh();return}
       if(a==='runit'){fMenu(el,REC_U.map(u=>({l:u[3],v:u[0],on:rec.unit===u[0]})),it=>{rec.unit=it.v;dd.refresh()});return}
       if(a==='rat'||a==='rstart'||a==='rend'||a==='rtz'){sub={rat:'at',rstart:'start',rend:'end',rtz:'tz'}[a];dd.refresh();
@@ -7119,7 +7151,7 @@ function tplPop(anchor){
       if(a==='rsave'){const t=T().find(x=>x.id===tid);if(!t)return;
         rec.every=Math.max(1,Math.min(999,parseInt(rec.every,10)||1));if(!dnOk(rec.start))rec.start=fromDn(msToWall(rec.tz,Date.now()).dn);
         if(rec.end.kind==='date'&&!dnOk(rec.end.date)){toast('Scegli la data di fine');sub='end';dd.refresh();return}
-        t.rec=Object.assign(recCore(rec),{k:0,runs:0});
+        t.rec=Object.assign(recCore(rec),{k:0,runs:0});t.rec.k=recFirstK(t.rec,Date.now());
         save();mode='list';sub=null;dd.refresh();toast('Ripetizione salvata');return}
       if(a==='rcancel'){const t=T().find(x=>x.id===tid);if(t)delete t.rec;save();mode='menu';sub=null;dd.refresh();toast('Ripetizione annullata');return}
       if(a==='tmenu'){mode='menu';tid=id;dd.refresh();return}
@@ -9026,7 +9058,7 @@ function datePickPop(input){
       if(a==='today'){apply(fromDn(t));return}
       if(a==='clear'){apply('')}}});
 }
-document.addEventListener('click',e=>{const t=e.target;if(t&&t.matches&&t.matches('input[type="date"]')&&!t.disabled&&!t.readOnly){e.preventDefault();datePickPop(t)}});
+document.addEventListener('click',e=>{const t=e.target;if(t&&t.matches&&t.matches('input[type="date"]')&&!t.disabled&&!t.readOnly){if(t.closest('.pop')){try{t.showPicker()}catch(_){}return}e.preventDefault();datePickPop(t)}});
 /* calendario: trascina i bordi di un elemento per cambiare data di inizio e di fine */
 let CALSUP=0;
 document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;if(t.closest('.calw .evg')||(CALSUP&&Date.now()-CALSUP<350&&t.closest('.calw .ev'))){e.stopPropagation();e.preventDefault()}},true);
