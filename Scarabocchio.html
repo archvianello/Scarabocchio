@@ -6921,8 +6921,10 @@ function condPass(r,c){
   if(!condNoVal(c,k)&&(c.value==null||c.value===''))return false;
   return passes(r,{prop:c.prop,op:c.op,value:c.value});
 }
-function condPop(anchor){
-  const v=view();v.cond=v.cond||[];
+function condPop(anchor,X){
+  const v=X?X.h:view();v.cond=v.cond||[];
+  const W0=fn=>X?function(){const k=S;S=X.db;try{return fn.apply(this,arguments)}finally{S=k}}:fn;
+  const redraw=()=>X?X.after():renderBody();
   const btn=CTX&&CTX.querySelector('[data-act="tsettings"]')||anchor;
   let open=null,pq='',cy=0,cmo=0,dragI=null;
   const CN=c=>colName(c),SWC=c=>`var(--h-${c})`;
@@ -6973,23 +6975,23 @@ function condPop(anchor){
       +(isO('prop',i)?propDd(i):'')
       +(isO('op',i)?`<div class="ccdd">${ops.map(([key,lab])=>li('op',i,key,lab,c.op===key)).join('')}</div>`:'')
       +val
-      +`<div class="cc-col"><span>Sfondo pagina</span><button type="button" class="ccsel ccsw${isO('col',i)?' on':''}" data-p="open" data-k="col" data-i="${i}"><i class="ccdot" style="background:${SWC(col)}"></i><span class="ccv">${esc(CN(col))}</span>${chev()}</button></div>`
+      +`<div class="cc-col"><span>${X?'Sfondo cella':'Sfondo pagina'}</span><button type="button" class="ccsel ccsw${isO('col',i)?' on':''}" data-p="open" data-k="col" data-i="${i}"><i class="ccdot" style="background:${SWC(col)}"></i><span class="ccv">${esc(CN(col))}</span>${chev()}</button></div>`
       +(isO('col',i)?`<div class="ccdd ccpal">${CONDC.map(x=>`<button type="button" class="ccsq${col===x?' on':''}" style="background:${SWC(x)}" data-p="pick" data-k="col" data-i="${i}" data-v="${x}" title="${esc(CN(x))}" aria-label="${esc(CN(x))}"></button>`).join('')}</div>`:'')
       +`</div>`};
   const mock=()=>`<div class="ccprev" aria-hidden="true"><div class="ccm" style="--k:var(--h-green)"><i></i><i class="s"></i></div><div class="ccm" style="--k:var(--h-yellow)"><i></i><i class="s"></i></div><div class="ccm" style="--k:var(--h-blue)"><i></i><i class="s"></i></div></div>`;
   const build=()=>{
     const newPick=isO('prop','n');
     let h=head('Colore condizionale');
-    if(!v.cond.length&&!newPick)h+=mock()+`<p class="ccdesc">Colora le pagine per distinguere facilmente le categorie, evidenziare le scadenze superate e dare più chiarezza al tuo lavoro.</p>`;
+    if(!v.cond.length&&!newPick)h+=mock()+`<p class="ccdesc">Colora ${X?'la cella':'le pagine'} per distinguere facilmente le categorie, evidenziare le scadenze superate e dare più chiarezza al tuo lavoro.</p>`;
     else h+=`<div class="cc-list">${v.cond.map(card).join('')}</div>`;
     if(newPick)h+=propDd('n');
     h+=v.cond.length?`<button type="button" class="ccadd out" data-p="open" data-k="prop" data-i="n">${ico('add')} Aggiungi un altro</button>`:`<button type="button" class="ccadd" data-p="open" data-k="prop" data-i="n">${ico('add')} Nuovo colore condizionale</button>`;
     return h};
-  const upd=d=>{save();d.refresh();renderBody()};
-  const d0=popup(anchor,{width:'360px',build,
-    click:(a,el,d)=>{
+  const upd=d=>{save();d.refresh();redraw()};
+  const d0=popup(anchor,{width:'360px',build:W0(build),
+    click:W0((a,el,d)=>{
       if(a==='vclose'){closePop();return}
-      if(a==='cback'){closePop();settingsPop(btn);return}
+      if(a==='cback'){closePop();X?X.back():settingsPop(btn);return}
       if(a==='cprev'){cmo--;if(cmo<0){cmo=11;cy--}d.refresh();return}
       if(a==='cnext'){cmo++;if(cmo>11){cmo=0;cy++}d.refresh();return}
       if(a==='open'){const k=el.dataset.k,i=el.dataset.i,s=el.dataset.s!=null?+el.dataset.s:null;
@@ -7009,10 +7011,10 @@ function condPop(anchor){
           else if(k==='val'){if(condKind(prop(c.prop))==='date'){const rf=s?'ref2':'ref',df=s?'date2':'date';if(val.startsWith('d:')){c[rf]='custom';c[df]=val.slice(2)}else c[rf]=val}else c.value=val}
           else if(k==='dir')c.dir=val;else if(k==='unit')c.unit=val;else if(k==='col')c.color=val}
         open=null;upd(d);return}
-    },
-    input:(a,el,d)=>{
+    }),
+    input:W0((a,el,d)=>{
       if(a==='pq'){pq=el.value;const l=d.querySelector('.cc-pl');if(l&&open)l.innerHTML=plist(open.i);return}
-      if(a==='cval'){const c=v.cond[+el.dataset.i];if(c){c.value=el.value;save();renderBody()}}}});
+      if(a==='cval'){const c=v.cond[+el.dataset.i];if(c){c.value=el.value;save();redraw()}}})});
   if(d0){
     d0.addEventListener('dragstart',e=>{const g=e.target.closest&&e.target.closest('.cc-grip');if(!g)return;const cd=g.closest('.cc-card');dragI=+cd.dataset.i;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',String(dragI));e.dataTransfer.setDragImage(cd,12,12)}catch(_){}setTimeout(()=>cd.classList.add('dragging'),0)});
     d0.addEventListener('dragover',e=>{if(dragI===null)return;const cd=e.target.closest('.cc-card');if(!cd)return;e.preventDefault();d0.querySelectorAll('.cc-card').forEach(x=>x.classList.remove('drop-before','drop-after'));const b=cd.getBoundingClientRect();cd.classList.add(e.clientY<b.top+b.height/2?'drop-before':'drop-after')});
@@ -10342,7 +10344,7 @@ function blockHTML(b,n,only){
   if(b.type==='table')return tblBlkHTML(b,handles);
   if(b.type==='rec')return recHTML(b,handles);
   if(b.type==='button')return btnBlkHTML(b,handles);
-  if(b.type==='cell')return `<div class="blk cellblk" data-id="${b.id}" data-type="cell">${handles}<div class="bc"><div class="cellbox" role="button" tabindex="0" data-db="${esc(b.src||'')}" aria-label="Modifica il valore della cella">${cellInner(b)}</div></div></div>`;
+  if(b.type==='cell')return `<div class="blk cellblk" data-id="${b.id}" data-type="cell">${handles}<div class="bc"><div class="cellbox" role="button" tabindex="0" data-db="${esc(b.src||'')}" aria-label="Modifica il valore della cella" style="background:${cellBg(b)}">${cellInner(b)}</div></div></div>`;
   if(b.type==='board'){
     return `<div class="blk bdblk" data-id="${b.id}" data-type="board">${handles}<div class="bc">${b.fid
       ?`<div class="bdwrap"><div class="bdbox" data-ed="bdopen" data-fid="${esc(b.fid)}" role="button" tabindex="0" aria-label="Apri la lavagna"></div><button type="button" class="tbi bdchg" data-ed="bdopen" aria-label="Apri la lavagna" title="Apri la lavagna">${ico('expand')}</button></div>`
@@ -10437,10 +10439,16 @@ function cellInner(b){
     return compact0(r,p)||'&nbsp;';
   });
 }
+function cellBg(b){
+  const db=ROOT.dbs[b.src];if(!db||!(b.cond||[]).length)return '';
+  const p=db.props.find(x=>x.id===b.prop),r=p&&cellRows(b,db)[0];if(!r)return '';
+  const c=cellWith(db,()=>privBlocked(p)?'':condColor(r,b));
+  return c?`color-mix(in srgb,var(--h-${c}) 22%,var(--bg))`:'';
+}
 let cellRaf=0;
 function cellRefresh(){
   if(cellRaf)return;
-  cellRaf=requestAnimationFrame(()=>{cellRaf=0;document.querySelectorAll('.cellblk').forEach(el=>{const b=CELLB.get(el.dataset.id),x=el.querySelector('.cellbox');if(b&&x){const h=cellInner(b);x.dataset.db=b.src||'';if(x.innerHTML!==h)x.innerHTML=h}})});
+  cellRaf=requestAnimationFrame(()=>{cellRaf=0;document.querySelectorAll('.cellblk').forEach(el=>{const b=CELLB.get(el.dataset.id),x=el.querySelector('.cellbox');if(b&&x){const h=cellInner(b);x.dataset.db=b.src||'';x.style.background=cellBg(b);if(x.innerHTML!==h)x.innerHTML=h}})});
 }
 function cellPop(anchor,ed,bid){
   const get=()=>(edList(ed)||[]).find(x=>x.id===bid);
@@ -10467,6 +10475,7 @@ function cellPop(anchor,ed,bid){
         +row('mdb','',dbIco(db),'Database',db.name||'Senza titolo',2)
         +row('mprop','',p?propIco(p):ico('table'),'Proprietà',p?p.name:'Da scegliere',2)
         +row('mflt','',ico('filtered'),'Filtro',fCount(b.filters)?String(fCount(b.filters)):'Nessuno',2)
+        +row('mcc','',TIC.paint,'Colore condizionale',(b.cond||[]).length?String(b.cond.length):'Nessuno',2)
         +`<div class="mlab">${n===0?'Nessuna riga corrisponde':n===1?'1 riga corrisponde':n+' righe: mostrata la prima'}</div>`;
     },
     input:(a,el,d)=>{q=el.value;d.querySelector('.plist').innerHTML=list()},
@@ -10477,7 +10486,8 @@ function cellPop(anchor,ed,bid){
       if(a==='mdb'){go(d,'db');return}
       if(a==='mprop'){go(d,'prop');return}
       if(a==='mflt'){const db=ROOT.dbs[b.src];b.filters=b.filters||[];closePop();filterPop(anchor,false,{db,h:b,after:()=>{touchB(b);save()}});return}
-      if(a==='cdb'){if(b.src!==el.dataset.n){b.src=el.dataset.n;b.prop='';b.filters=[];delete b.fjoin}touchB(b);save();go(d,'prop');return}
+      if(a==='mcc'){const db=ROOT.dbs[b.src];closePop();condPop(anchor,{db,h:b,after:()=>{touchB(b);save();cellRefresh()},back:()=>cellPop(anchor,ed,bid)});return}
+      if(a==='cdb'){if(b.src!==el.dataset.n){b.src=el.dataset.n;b.prop='';b.filters=[];delete b.fjoin;delete b.cond}touchB(b);save();go(d,'prop');return}
       if(a==='cprop'){b.prop=el.dataset.n;touchB(b);save();go(d,'main')}
     }});
 }
