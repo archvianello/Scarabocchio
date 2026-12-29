@@ -12268,8 +12268,10 @@ function opColor(ed,ids,kind,c){
   r.bs.forEach(b=>{if(!isText(b.type)&&b.type!=='rec'&&b.type!=='button')return;const k=kind==='tc'?'color':'bg';if(c)b[k]=c;else delete b[k];touchB(b)});
   renderEditor(ed);reselect(ed,ids);
 }
-function opMove(ed,ids,tid){
-  const tp=pageById(tid),r=bsList(ed,ids);if(!tp||!r||!r.bs.length)return;
+function opMove(ed,ids,tid,wdbId){
+  const wdb=wdbId&&ROOT.dbs[wdbId],row=wdb&&(wdb.rows||[]).find(x=>x.id===tid);
+  if(row)ensureBlocks(row);
+  const tp=wdbId?row:pageById(tid),r=bsList(ed,ids);if(!tp||!r||!r.bs.length)return;
   const bs=r.bs.slice();
   bs.forEach(b=>{delete b.sug;if(b.type==='page'){const pg=pageById(b.page);if(pg)pg.parent=tid}});
   if(!Array.isArray(tp.blocks))tp.blocks=[];
@@ -12277,8 +12279,9 @@ function opMove(ed,ids,tid){
   if(T.length===1&&T[0].type==='text'&&!T[0].text&&!T[0].sub)T.splice(0,1);
   T.push(...bs);
   opDel(ed,ids,false);
+  if(row){row.ed=Date.now();save()}
   renderSidebar();
-  toast('Spostato in “'+pTitle(tp)+'”');
+  toast('Spostato in “'+(row?wkRowTitle(wdb,row):pTitle(tp))+'”');
 }
 function opSug(ed,id){
   const L=edList(ed),b=L&&L.find(x=>x.id===id);if(!b||!isText(b.type))return;
@@ -12507,11 +12510,18 @@ function blockMenu(anchor,ed,id,o){
       const db=ROOT.dbs[b0.db],cl=(db&&db.titleLevel)||'';
       return '<h5>Titolo del database</h5>'+[['h1','Titolo 1'],['h2','Titolo 2'],['h3','Titolo 3'],['','Normale'],['none','Nascondi titolo']].map(([l,n])=>`<button type="button" class="it" data-p="dbt" data-l="${l}"><span class="mtx">${n}</span>${cl===l?CKS:''}</button>`).join('');
     }
-    const rows=[];const walk=(pid,dp)=>kids(pid).forEach(p=>{rows.push([p,dp]);walk(p.id,dp+1)});walk(null,0);
-    return '<h5>Sposta in</h5>'+(rows.map(([p,dp])=>{
-      const dis=bad.has(p.id)||p.id===curId;
-      return `<button type="button" class="it" data-p="mv" data-pg="${p.id}"${dis?' disabled':''} style="padding-left:${8+dp*14}px">${iconHTML(p)}<span class="mtx">${esc(pTitle(p))}</span>${p.id===curId?CKS:''}</button>`;
-    }).join('')||'<div class="empty" style="padding:8px">Nessuna pagina</div>');
+    return '<h5>Sposta in</h5><input type="text" class="psearch" data-pi="mvq" placeholder="Cerca una pagina…" aria-label="Cerca una pagina" autocomplete="off"><div class="mvlist" style="max-height:min(320px,50vh);overflow:auto">'+mvList('')+'</div>';
+  };
+  /* destinazioni: pagine e, sotto ogni wiki, le sue pagine (righe del database della wiki) */
+  const mvList=q=>{
+    const t=q.trim().toLowerCase(),hasPg=bs0.some(b=>b.type==='page'),rows=[];
+    const walk=(pid,dp)=>kids(pid).forEach(p=>{
+      rows.push({id:p.id,dp,ic:iconHTML(p),n:pTitle(p),dis:bad.has(p.id)||p.id===curId,cur:p.id===curId});
+      const wdb=p.wiki&&ROOT.dbs[p.wiki.db];
+      if(wdb)wkRows(p).forEach(r=>rows.push({id:r.id,db:wdb.id,dp:dp+1,ic:wkRowIcon(r),n:wkRowTitle(wdb,r),w:pTitle(p),dis:hasPg||r.id===panelId,cur:false}));
+      walk(p.id,dp+1)});
+    walk(null,0);
+    return rows.filter(x=>!t||x.n.toLowerCase().includes(t)).map(x=>`<button type="button" class="it" data-p="mv" data-pg="${esc(x.id)}"${x.db?` data-db="${esc(x.db)}"`:''}${x.dis?' disabled':''} style="padding-left:${8+(t?0:x.dp*14)}px">${x.ic}<span class="mtx">${esc(x.n)}</span>${t&&x.w?`<span class="msc">${esc(x.w)}</span>`:''}${x.cur?CKS:''}</button>`).join('')||'<div class="empty" style="padding:8px">Nessuna pagina</div>';
   };
   const closeSub=d=>{const s=d.querySelector('.bsub');if(s)s.remove();d.querySelectorAll('.mit.on').forEach(x=>x.classList.remove('on'))};
   const openSub=(d,k,trg)=>{
@@ -12519,6 +12529,7 @@ function blockMenu(anchor,ed,id,o){
     closeSub(d);
     const s=document.createElement('div');s.className='pop bsub';s.dataset.kind=k;s.innerHTML=subHTML(k);
     d.appendChild(s);trg.classList.add('on');
+    const mq=s.querySelector('[data-pi="mvq"]');if(mq)setTimeout(()=>mq.focus(),0);
     const r=trg.getBoundingClientRect(),w=s.offsetWidth*ZF(),h=s.offsetHeight*ZF();
     let left=r.right+4;if(left+w>innerWidth-8)left=Math.max(8,r.left-w-4);
     let top=r.top-6;if(top+h>innerHeight-8)top=Math.max(8,innerHeight-h-8);
@@ -12527,7 +12538,8 @@ function blockMenu(anchor,ed,id,o){
 
   const d=popup(anchor,{width:'260px',
     build:()=>`<input type="text" class="msearch" data-pi="q" placeholder="Cerca azioni…" aria-label="Cerca azioni" autocomplete="off"><div class="mlab">${esc(kind)}</div><div class="mlist">${listHTML('')}</div>${foot()}`,
-    input:(a,el,dd)=>{if(a==='q'){closeSub(dd);dd.querySelector('.mlist').innerHTML=listHTML(el.value)}},
+    input:(a,el,dd)=>{if(a==='mvq'){const l=dd.querySelector('.mvlist');if(l)l.innerHTML=mvList(el.value);return}
+      if(a==='q'){closeSub(dd);dd.querySelector('.mlist').innerHTML=listHTML(el.value)}},
     click:(a,el,dd)=>{
       if(el.dataset.sub){openSub(dd,a,el);return}
       const t=el.dataset;
@@ -12541,7 +12553,7 @@ function blockMenu(anchor,ed,id,o){
       else if(a==='cicon'){closePop();const an=blockEl(ed,id)&&blockEl(ed,id).closest('.blk')||anchor;setTimeout(()=>calloutIconPop(an,ed,id),0)}
       else if(a==='tc'||a==='bg'){closePop();opColor(ed,ids,a,t.c||'')}
       else if(a==='dvs'||a==='dvw'||a==='dvc'||a==='dvh'){closePop();divSet(ed,id,a,t.v)}
-      else if(a==='mv'){closePop();opMove(ed,ids,t.pg)}
+      else if(a==='mv'){closePop();opMove(ed,ids,t.pg,t.db)}
       else if(a==='link'){closePop();opLink(ids[0])}
       else if(a==='dbt'){closePop();const db=ROOT.dbs[b0.db];if(db){db.titleLevel=t.l||'';save();applyDbTitle(db)}}
       else if(a==='dup'){closePop();opDup(ed,ids)}
