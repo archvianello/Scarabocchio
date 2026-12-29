@@ -6537,19 +6537,22 @@ function galleryHTML(v){
 }
 
 /* ---------- calendario e timeline ---------- */
-const OKD=/^\d{4}-\d\d-\d\d$/,NAV={},TLX={};
-function dn(s){const [y,m,d]=s.split('-').map(Number);return Math.round(Date.UTC(y,m-1,d)/864e5)}
+const OKD=/^\d{4}-\d\d-\d\d(T\d\d:\d\d)?$/,NAV={},TLX={};
+function dn(s){const [y,m,d]=s.slice(0,10).split('-').map(Number);return Math.round(Date.UTC(y,m-1,d)/864e5)}
 function fromDn(n){return new Date(n*864e5).toISOString().slice(0,10)}
 const dnOk=s=>OKD.test(s||'')&&dn(s)>=7305&&dn(s)<=54787;
 function todayDn(){const d=new Date();return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)}
 const dLab=(n,o)=>new Date(n*864e5).toLocaleDateString('it-IT',Object.assign({timeZone:'UTC'},o));
 const wd=n=>(n+3)%7;
-const isDateP=p=>p&&(p.type==='date'||(p.type==='formula'&&p.fk==='date'));
-const dateProps=()=>S.props.filter(isDateP);
+const isDateP=p=>p&&(p.type==='date'||isTimeT(p.type)||(p.type==='formula'&&p.fk==='date'));
+/* prima le date vere: creazione e ultima modifica sono in sola lettura */
+const dateSort=ps=>ps.filter(isDateP).sort((a,b)=>isTimeT(a.type)-isTimeT(b.type));
+const dateProps=()=>dateSort(S.props);
 function dateCfg(v){
   const ds=dateProps();let sp=prop(v.dateProp);if(!isDateP(sp))sp=ds[0]||null;
   let ep=null;
   if(v.type==='timeline'&&v.endProp!=='none'){ep=prop(v.endProp);if(!isDateP(ep)||(sp&&ep.id===sp.id))ep=ds.find(p=>!sp||p.id!==sp.id)||null}
+  if([sp,ep].some(p=>p&&isTimeT(p.type)))(S.rows||[]).forEach(r=>autoSync(S,r));
   return {sp,ep};
 }
 function dateBtn(v){
@@ -6589,7 +6592,7 @@ function calState(v){
 var CALPV=null; /* date provvisorie di un elemento mentre ne trascini un bordo: {rid,s,e} */
 function calHTML(v){
   const {sp}=dateCfg(v);if(!sp)return noDateHTML();
-  const t=todayDn(),st=calState(v),isWk=st.wk,we=v.weekends!==false,NC=we?7:5,rz=sp.type!=='formula'&&!sp.locked;
+  const t=todayDn(),st=calState(v),isWk=st.wk,we=v.weekends!==false,NC=we?7:5,rz=sp.type==='date'&&!sp.locked;
   const first=isWk?st.from:st.first,dim=isWk?7:st.dim;
   const start=first-wd(first),weeks=isWk?1:Math.ceil((wd(first)+dim)/7),und=[],wk=Array.from({length:weeks},()=>[]);
   /* ogni elemento diventa uno o più segmenti (uno per settimana e per tratto di giorni lavorativi) */
@@ -6683,7 +6686,7 @@ function datePop(anchor){
 }
 function newAt(str){
   const sp=dateCfg(view()).sp;if(!sp){addRow();return}
-  const r=addRow(sp.type==='formula'?{}:{[sp.id]:str});openPanel(r.id);const t=$('pt');if(t)t.focus();
+  const r=addRow(sp.type!=='date'?{}:{[sp.id]:str});openPanel(r.id);const t=$('pt');if(t)t.focus();
 }
 function render(){renderInstances(S.id);if(panelId&&PD&&(PD.src||PD.id)===(S.src||S.id))renderPanel();if(isHome())renderHomeCal()}
 const $=id=>document.getElementById(id);
@@ -9066,7 +9069,7 @@ document.addEventListener('drop',e=>{
 document.addEventListener('drop',e=>{
   const c=calDayAt(e);if(!c||!dragId)return;e.preventDefault();ctxFrom(c);
   const sp=dateCfg(view()).sp;
-  if(sp&&sp.type==='formula'){toast('La data è calcolata dalla formula: non si può spostare');return}
+  if(sp&&sp.type!=='date'){toast('La data è calcolata: non si può spostare');return}
   if(sp){
     const r0=rowById(dragId),old=r0&&dnOk(r0.v[sp.id])?dn(r0.v[sp.id]):null,x0=r0?Object.assign({},DX(r0,sp)):{},ns=dn(c.dataset.date)-dragOff;
     setVal(dragId,sp.id,fromDn(ns));
@@ -9106,7 +9109,7 @@ document.addEventListener('pointerdown',e=>{
   const ev=g.closest('.ev'),cal0=ev&&ev.closest('.cal'),inst=cal0&&cal0.closest('.dbi');if(!inst)return;
   ctxFrom(ev);const sp=dateCfg(view()).sp,r=rowById(ev.dataset.row);
   if(!sp||!r||!dnOk(r.v[sp.id]))return;
-  if(sp.type==='formula'){toast('La data è calcolata dalla formula: non si può modificare');return}
+  if(sp.type!=='date'){toast('La data è calcolata: non si può modificare');return}
   const h=g.dataset.h,rid=r.id,s0=dn(r.v[sp.id]),x0=Object.assign({},DX(r,sp)),hadE=dnOk(x0.e)&&dn(x0.e)>s0,e0=hadE?dn(x0.e):s0;
   e.preventDefault();ev.draggable=false;try{g.setPointerCapture(e.pointerId)}catch(_){}
   document.body.classList.add('crsz');
@@ -9147,7 +9150,7 @@ let TLSUP=0;
 document.addEventListener('click',e=>{if(TLSUP&&Date.now()-TLSUP<350&&e.target.closest&&e.target.closest('.tlbar')){e.stopPropagation();e.preventDefault()}},true);
 document.addEventListener('pointerdown',e=>{
   const bar=e.target.closest&&e.target.closest('.tlbar');if(!bar||e.button>0)return;
-  ctxFrom(bar);const v=view(),{sp,ep}=dateCfg(v);if(!sp)return;
+  ctxFrom(bar);const v=view(),{sp,ep}=dateCfg(v);if(!sp||sp.type!=='date'||(ep&&ep.type!=='date'))return;
   const r=rowById(bar.dataset.row);if(!r)return;
   const h=e.target.closest('.tlg')?e.target.closest('.tlg').dataset.h:'m';
   if(h!=='m'&&!ep&&!dnOk(DX(r,sp).e))return;
@@ -12958,7 +12961,7 @@ function srcAdd(dbId){
   sr.push(x);return x;
 }
 function hDateProp(db,x){
-  const ds=db.props.filter(isDateP);
+  const ds=dateSort(db.props);if(ds.some(p=>isTimeT(p.type)))(db.rows||[]).forEach(r=>autoSync(db,r));
   return ds.find(q=>q.id===(x&&x.prop))||ds.find(q=>/scad|due|deadline/i.test(q.name))||ds[0]||null;
 }
 function homeEvents(){
