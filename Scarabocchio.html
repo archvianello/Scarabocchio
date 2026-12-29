@@ -8011,7 +8011,7 @@ const FN={
  min:(...a)=>{a=vs(a);return a.length?Math.min(...a):null},max:(...a)=>{a=vs(a);return a.length?Math.max(...a):null},sum:(...a)=>vs(a).reduce((x,y)=>x+y,0),mean:(...a)=>{a=vs(a);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null},
  median:(...a)=>{a=vs(a).sort((x,y)=>x-y);const m=a.length>>1;return a.length?a.length%2?a[m]:(a[m-1]+a[m])/2:null},
  abs:a=>Math.abs(N(a)),round:a=>Math.round(N(a)),ceil:a=>Math.ceil(N(a)),floor:a=>Math.floor(N(a)),sqrt:a=>Math.sqrt(N(a)),cbrt:a=>Math.cbrt(N(a)),exp:a=>Math.exp(N(a)),ln:a=>Math.log(N(a)),log10:a=>Math.log10(N(a)),log2:a=>Math.log2(N(a)),sign:a=>Math.sign(N(a)),pi:()=>Math.PI,e:()=>Math.E,toNumber:a=>N(a),
- now:()=>new Date(),today:()=>{const d=new Date();d.setHours(0,0,0,0);return d},minute:d=>D(d).getMinutes(),hour:d=>D(d).getHours(),day:d=>D(d).getDay()||7,date:d=>D(d).getDate(),week:d=>wk(D(d)),month:d=>D(d).getMonth()+1,year:d=>D(d).getFullYear(),
+ now:()=>new Date(),today:()=>{const d=new Date();d.setHours(0,0,0,0);return d},second:d=>D(d).getSeconds(),minute:d=>D(d).getMinutes(),hour:d=>D(d).getHours(),day:d=>D(d).getDay()||7,date:d=>D(d).getDate(),week:d=>wk(D(d)),month:d=>D(d).getMonth()+1,year:d=>D(d).getFullYear(),
  dateAdd:dAdd,dateSubtract:(d,n,u)=>dAdd(d,-N(n),u),dateBetween:dBet,dateRange:(a,b)=>({rg:1,s:D(a),e:D(b)}),dateStart:v=>D(v),dateEnd:v=>v&&v.rg?v.e:D(v),
  timestamp:d=>+D(d),fromTimestamp:n=>new Date(N(n)),formatDate:fD,parseDate:pDate,
  name:p=>p&&p.pn?p.name:er('Atteso una persona'),email:p=>p&&p.pn?p.email:er('Atteso una persona'),
@@ -8179,9 +8179,22 @@ function fmEval(src,row,db){
 }
 function fmCellHTML(r,p){
   if(!p.f)return '';
-  try{return FMX.html(FMX.run(p.f,r,0))}
+  try{const h=FMX.html(FMX.run(p.f,r,0));
+    return (S.props||[]).some(q=>q.type==='formula'&&/\bnow\s*\(/.test(q.f||''))?`<span data-fm="${esc(S.id+'|'+r.id+'|'+p.id)}" style="display:contents">${h}</span>`:h}
   catch(e){return ''}
 }
+/* aggiorna sul posto le formule a tempo ovunque siano visibili (pagina aperta, pannello, celle, viste) */
+setInterval(()=>{
+  if(document.hidden)return;
+  const bare=h=>h.replace(/animation-delay:-\d+ms/g,'');
+  document.querySelectorAll('[data-fm]').forEach(el=>{
+    const [d,rid,pid]=el.dataset.fm.split('|'),db=ROOT.dbs[d];if(!db)return;
+    const r=(db.rows||[]).concat(db.templates||[]).find(x=>x.id===rid),p=(db.props||[]).find(x=>x.id===pid);if(!r||!p||!p.f)return;
+    const s0=S;S=db;let h;try{h=FMX.html(FMX.run(p.f,r,0))}catch(e){return}finally{S=s0}
+    const t=document.createElement('template');t.innerHTML=h;
+    if(bare(el.innerHTML)!==bare(t.innerHTML))el.innerHTML=h;
+  });
+},500);
 const PH_T={files:['File e media','attachment']};
 const TGROUPS=[['text','number','select','multi','status','date','person','files','checkbox','url','phone','email','password'],['relation','rollup','formula','button','seq','place'],['ctime','etime','cby','eby']];
 function typeGrid(act,cur){
@@ -9923,7 +9936,7 @@ function btnDate(row,p){
   if(m){row.v[p.id]=m[1];if(m[2])x.t=m[2]}
   setDX(row,p,x);
 }
-/* ogni 30 secondi ricalcola le formule che usano now() e ridisegna solo se il risultato cambia */
+/* ogni secondo (controllo ogni mezzo, per non saltarne) ricalcola le formule che usano now() e ridisegna solo se il risultato cambia */
 setInterval(()=>{
   if(document.hidden||popEl||document.getElementById('fmov')||document.querySelector('.dragging'))return;
   Object.values(ROOT.dbs).forEach(db=>{
@@ -9934,10 +9947,10 @@ setInterval(()=>{
     S=db;try{syncFormulas(db)}finally{S=s0}
     if(snap()===old)return;
     const sc=[...document.querySelectorAll('.dbi *')].filter(e=>e.scrollLeft||e.scrollTop).map(e=>[e.closest('.dbi'),e.className,e.scrollLeft,e.scrollTop]);
-    const c0=CTX;try{renderInstances(db.id)}finally{S=s0;if(c0&&c0.isConnected)CTX=c0}
+    const c0=CTX;try{renderInstances(db.id);cellRefresh()}finally{S=s0;if(c0&&c0.isConnected)CTX=c0}
     sc.forEach(([d,c,x,y])=>{const e=d&&[...d.querySelectorAll('*')].find(n=>n.className===c);if(e){e.scrollLeft=x;e.scrollTop=y}});
   });
-},30000);
+},500);
 /* ripara le date già salvate dai pulsanti nel vecchio formato */
 setTimeout(()=>{let n=0;Object.values(ROOT.dbs).forEach(db=>{if(db.src)return;(db.rows||[]).concat(db.templates||[]).forEach(r=>(db.props||[]).forEach(p=>{
   if(p.type==='date'&&r.v&&/^\d{4}-\d\d-\d\d[ T]/.test(r.v[p.id]||'')){btnDate(r,p);n++}}))});
