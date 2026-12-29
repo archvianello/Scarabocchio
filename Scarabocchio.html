@@ -5450,7 +5450,9 @@ const CH_LPL={bottom:'Sotto',right:'A destra',none:'Nessuna'},CH_DLL={none:'Ness
 const CH_GML={none:'Nessuna',h:'Orizzontale',v:'Verticale',both:'Entrambe'},CH_AXL={none:'Nessuno',x:'Asse X',y:'Asse Y',both:'Entrambi'};
 const chX=c=>prop(c.x)||S.props[0];
 const chGp=c=>{const p=prop(c.group);return p&&groupable(p)?p:null};
-function chYp(c){const p=prop(c.yp);return p&&p.type==='number'?p:(S.props.find(q=>q.type==='number')||null)}
+/* numeriche: proprietà Numero, ma anche formule e rollup che danno un numero */
+const chIsNum=p=>!!p&&ET(p)==='number';
+function chYp(c){const p=prop(c.yp);return chIsNum(p)?p:(S.props.find(chIsNum)||null)}
 function chAgg(c){if(c.agg==='count'||!CH_AGG.some(a=>a[0]===c.agg))return 'count';return chYp(c)?c.agg:'count'}
 function chYLabel(c){const a=chAgg(c);if(a==='count')return 'Conteggio';return CH_AGG.find(x=>x[0]===a)[1]+' di '+chYp(c).name}
 function chAggv(nums,n,agg){
@@ -5571,7 +5573,7 @@ function chartData(v){
   }
   return {c,xp,gp:grouped?gp:null,agg,yp,series,bs,stack,rows,yLabel:chYLabel(c)};
 }
-const chRpEligible=c=>c.agg==='count'||!chYp(c)?S.props.filter(p=>p.type!=='title'):S.props.filter(p=>p.type==='number'||p.type==='checkbox');
+const chRpEligible=c=>c.agg==='count'||!chYp(c)?S.props.filter(p=>p.type!=='title'):S.props.filter(p=>chIsNum(p)||p.type==='checkbox');
 function chRpSel(c){
   const el=chRpEligible(c),ids=c.rprops.filter(id=>el.some(p=>p.id===id));
   return (ids.length?ids.map(id=>el.find(p=>p.id===id)):el).slice(0,10);
@@ -5767,7 +5769,7 @@ function chDonut(d,items){
 }
 function chNumberData(v){
   const c=chartCfg(v),rows=chRows(v),agg=chAgg(c),yp=agg==='count'?null:chYp(c);
-  const nums=yp?rows.map(r=>r.v[yp.id]).filter(x=>x!=null&&x!==''&&!isNaN(Number(x))).map(Number):[];
+  const nums=yp?rows.flatMap(r=>r.v[yp.id]).filter(x=>x!=null&&x!==''&&!isNaN(Number(x))).map(Number):[];
   return {val:chAggv(nums,rows.length,agg),label:chYLabel(c),rows};
 }
 function chNumberSvg(d,c){
@@ -5805,7 +5807,7 @@ function chRadar(d){
   return o+'<defs>'+defs+'</defs>'+body+'</svg>';
 }
 /* bolle: X = categorie, Y = calcolo dell'asse Y, area del cerchio = "Dimensione bolle" */
-function chBsizeProp(c){const p=prop(c.bsize);return p&&p.type==='number'?p:null}
+function chBsizeProp(c){const p=prop(c.bsize);return chIsNum(p)?p:null}
 function chBsizeLabel(c){if(c.bsize==='count')return 'Conteggio';const p=chBsizeProp(c);return p?'Somma di '+p.name:'Come asse Y'}
 function chBubble(d){
   const {c,bs,series}=d,n=bs.length,cols=chSerCols(d),ns=series.length,H={s:260,m:340,l:440}[c.height]||260;
@@ -6090,13 +6092,13 @@ function chartSettingsPop(anchor){
     if(mode==='xsort')return head('Ordina per')+chSortOpts(xp).map(([id,l])=>L(esc((id==='asc'||id==='desc')&&!['date','number'].includes(xp.type)?xp.name+' '+l:l),'xs',id,chSortCur(c,xp)===id)).join('');
     if(mode==='xdate')return head('Raggruppa date per')+CH_DG.map(([id,l])=>L(l,'xd',id,c.dg===id)).join('');
     if(mode==='yagg'){
-      const nums=S.props.filter(p=>p.type==='number');
+      const nums=S.props.filter(chIsNum);
       return head(isN?'Valore':'Cosa mostrare sull’asse Y')+`<div class="cvs-sec">Calcolo</div>`+
         CH_AGG.map(([id,l])=>{const dis=id!=='count'&&!nums.length;return dis?`<button type="button" class="it mit" aria-disabled="true"><span class="mtx">${l}</span></button>`:L(l,'ya',id,agg===id)}).join('')+
         (agg!=='count'&&!rp?`<div class="cvs-sec">Proprietà numerica</div>`+nums.map(p=>L(esc(p.name),'yp',p.id,yp&&yp.id===p.id,`<span class="mic">${propIco(p)}</span>`)).join(''):'')+
         (!nums.length?`<div class="cv-note">Aggiungi una proprietà numerica per usare somma, media, minimo, massimo o mediana.</div>`:'');
     }
-    if(mode==='bsize')return head('Dimensione bolle')+L('Come asse Y','bs','',c.bsize!=='count'&&!chBsizeProp(c))+L('Conteggio elementi','bs','count',c.bsize==='count')+S.props.filter(p=>p.type==='number').map(p=>L('Somma di '+esc(p.name),'bs',p.id,c.bsize===p.id,`<span class="mic">${propIco(p)}</span>`)).join('')+`<div class="cv-note">L’area di ogni bolla è proporzionale a questo valore. Le bolle con valore zero o negativo non compaiono.</div>`;
+    if(mode==='bsize')return head('Dimensione bolle')+L('Come asse Y','bs','',c.bsize!=='count'&&!chBsizeProp(c))+L('Conteggio elementi','bs','count',c.bsize==='count')+S.props.filter(chIsNum).map(p=>L('Somma di '+esc(p.name),'bs',p.id,c.bsize===p.id,`<span class="mic">${propIco(p)}</span>`)).join('')+`<div class="cv-note">L’area di ogni bolla è proporzionale a questo valore. Le bolle con valore zero o negativo non compaiono.</div>`;
     if(mode==='rmode')return head('Punte del radar')+L('Valori dell’asse X','rm','x',c.rmode==='x')+L('Proprietà del database','rm','props',c.rmode==='props')+`<div class="cv-note">${c.rmode==='props'?'Ogni proprietà è una punta e il valore è il calcolo su tutti gli elementi.':'Ogni valore dell’asse X è una punta (massimo 10).'}</div>`;
     if(mode==='rprops'){const sel=chRpSel(c).map(q=>q.id),el=chRpEligible(c);return head('Proprietà mostrate')+el.map(q=>L(esc(q.name),'rpt',q.id,sel.includes(q.id),`<span class="mic">${propIco(q)}</span>`)).join('')+`<div class="cv-note">Massimo 10 punte.${c.agg==='count'?'':' Con somma, media, minimo, massimo o mediana sono disponibili solo proprietà numeriche e caselle.'}</div>`}
     if(mode==='group')return head('Raggruppa per')+L('Nessuno','gp','',!gp)+S.props.filter(groupable).map(p=>L(esc(p.name),'gp',p.id,gp&&gp.id===p.id,`<span class="mic">${propIco(p)}</span>`)).join('');
@@ -6127,7 +6129,7 @@ function chartSettingsPop(anchor){
     }
     if(mode==='legpos')return head('Legenda')+Object.keys(CH_LPL).map(id=>L(CH_LPL[id],'lgp',id,(c.legpos||'bottom')===id)).join('');
     if(mode==='dlmode')return head('Etichette dei dati')+Object.keys(CH_DLL).map(id=>L(CH_DLL[id],'dlm',id,(c.dlm||'none')===id)).join('');
-    if(mode==='ynp'){const nm=S.props.filter(p=>p.type==='number');return head('Cosa mostrare')+L('Nessuna (conteggio)','ypn','',!yp||agg==='count')+nm.map(p=>L(esc(p.name),'ypn',p.id,agg!=='count'&&yp&&yp.id===p.id,`<span class="mic">${propIco(p)}</span>`)).join('')}
+    if(mode==='ynp'){const nm=S.props.filter(chIsNum);return head('Cosa mostrare')+L('Nessuna (conteggio)','ypn','',!yp||agg==='count')+nm.map(p=>L(esc(p.name),'ypn',p.id,agg!=='count'&&yp&&yp.id===p.id,`<span class="mic">${propIco(p)}</span>`)).join('')}
     if(mode==='nfmt')return head('Formato')+Object.keys(NFL).map(id=>L(NFL[id],'nf',id,c.nfmt===id)).join('');
     if(mode==='ncol'){
       const sel=(cur,att)=>NCOL.map(q=>`<option value="${q[0]}"${cur===q[0]?' selected':''}>${q[1]}</option>`).join('');
@@ -6149,7 +6151,7 @@ function chartSettingsPop(anchor){
       <div class="sep"></div><div class="cvs-sec">Tipo di grafico</div>
       <div class="cvs-types">${CH_KINDS.map(([id,ic,l])=>`<button type="button" class="${k===id?'on':''}" data-p="kind" data-id="${id}" title="${l}" aria-label="${l}" aria-pressed="${k===id}">${ico(ic)}</button>`).join('')}</div>
       <div class="sep"></div>
-      ${isN?`${T('','Titolo del grafico',c.ntitle!==false,'t-ntitle')}${c.ntitle!==false?`<div class="cv-in cv-cap"><input type="text" data-pi="ntt" aria-label="Titolo" placeholder="${esc(chYLabel(c))}" value="${esc(c.ntitletext)}"></div>`:''}<div class="cvs-sec">Dati</div>${R('arrow-up-line','Cosa mostrare',agg!=='count'&&yp?yp.name:'Nessuna','ynp')}${R('','Calcola',CH_AGG.find(a=>a[0]===agg)[1],'yagg',!(yp&&agg!=='count')&&!S.props.some(p=>p.type==='number'))}${R('','Formato',NFL[c.nfmt],'nfmt')}`:(k==='radar'?`<div class="cvs-sec">Punte</div>${R('chart-radar','Punte da',rp?'Proprietà':'Valori asse X','rmode')}${rp?R('categories','Proprietà mostrate',String(chRpSel(c).length),'rprops')+`<div class="sep"></div><div class="cvs-sec">Valore</div>`+R('arrow-up-line','Cosa mostrare',yv,'yagg')+R('arrows-vertical','Intervallo',rv,'range'):'<div class="sep"></div>'}`:'')+(rp?'':`
+      ${isN?`${T('','Titolo del grafico',c.ntitle!==false,'t-ntitle')}${c.ntitle!==false?`<div class="cv-in cv-cap"><input type="text" data-pi="ntt" aria-label="Titolo" placeholder="${esc(chYLabel(c))}" value="${esc(c.ntitletext)}"></div>`:''}<div class="cvs-sec">Dati</div>${R('arrow-up-line','Cosa mostrare',agg!=='count'&&yp?yp.name:'Nessuna','ynp')}${R('','Calcola',CH_AGG.find(a=>a[0]===agg)[1],'yagg',!(yp&&agg!=='count')&&!S.props.some(chIsNum))}${R('','Formato',NFL[c.nfmt],'nfmt')}`:(k==='radar'?`<div class="cvs-sec">Punte</div>${R('chart-radar','Punte da',rp?'Proprietà':'Valori asse X','rmode')}${rp?R('categories','Proprietà mostrate',String(chRpSel(c).length),'rprops')+`<div class="sep"></div><div class="cvs-sec">Valore</div>`+R('arrow-up-line','Cosa mostrare',yv,'yagg')+R('arrows-vertical','Intervallo',rv,'range'):'<div class="sep"></div>'}`:'')+(rp?'':`
       <div class="cvs-sec">Asse X</div>
       ${R('arrow-turn-right','Cosa mostrare',xp.name,'xprop')}
       ${R('arrows-swap-horizontally','Ordina per',chSortLabel(c,xp),'xsort')}
