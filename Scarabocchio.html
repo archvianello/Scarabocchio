@@ -3505,12 +3505,15 @@ function relOpApply(cur,ids,op){cur=Array.isArray(cur)?cur.slice():[];
   if(op==='rm')return cur.filter(x=>!ids.includes(x));
   if(op==='toggle'){const out=cur.filter(x=>!ids.includes(x));ids.forEach(x=>{if(!cur.includes(x))out.push(x)});return out}
   return ids}
-function relChipsFor(rt,ids){return ids.map(id=>{const r=(rt.rows||[]).find(x=>x.id===id);return r?`<span class="rchip">${ICONS[r.icon]?icoC(r.icon,r.iconColor):ico('document')}<span>${esc(relTitleOf(rt,r))}</span></span>`:''}).join('')}
-function relPickPop(anchor,rt,ids,one,onChange){
+const ADDN={};/* id azione «Aggiungi pagina» → numero del bollino */
+const addChip=(id,x)=>{const n=ADDN[id.slice(7)];return n?`<span class="rchip">${bBadge(n)}<span>Pagina aggiunta</span>${x?`<button type="button" class="rpx" data-p="rx" data-n="${esc(id)}" aria-label="Rimuovi">×</button>`:''}</span>`:''};
+function relChipsFor(rt,ids){return ids.map(id=>{if(isAdRef(id))return addChip(id);const r=(rt.rows||[]).find(x=>x.id===id);return r?`<span class="rchip">${ICONS[r.icon]?icoC(r.icon,r.iconColor):ico('document')}<span>${esc(relTitleOf(rt,r))}</span></span>`:''}).join('')}
+function relPickPop(anchor,rt,ids,one,onChange,adds=[]){
   ids=ids.slice();let qs='';
   const list=()=>{const q=qs.trim().toLowerCase();
-    return (rt.rows||[]).filter(x=>!x.tpl&&(!q||relTitleOf(rt,x).toLowerCase().includes(q))).slice(0,200).map(x=>`<button type="button" class="it ${ids.includes(x.id)?'on':''}" data-p="rpk" data-n="${esc(x.id)}"><span class="vi">${ICONS[x.icon]?icoC(x.icon,x.iconColor):ico('document')}</span><span class="pml">${esc(relTitleOf(x.id?rt:rt,x))}</span>${ids.includes(x.id)?CKS:''}</button>`).join('')||'<div class="empty" style="padding:8px">Nessuna pagina.</div>'};
-  const chips=()=>ids.length?`<div class="rpkbox">${ids.map(id=>{const r=(rt.rows||[]).find(x=>x.id===id);return r?`<span class="rchip">${ICONS[r.icon]?icoC(r.icon,r.iconColor):ico('document')}<span>${esc(relTitleOf(rt,r))}</span><button type="button" class="rpx" data-p="rx" data-n="${esc(id)}" aria-label="Rimuovi">×</button></span>`:''}).join('')}<button type="button" class="rpclr" data-p="rclr" aria-label="Svuota" title="Svuota">×</button></div>`:'';
+    const top=adds.filter(n=>!q||'pagina aggiunta'.includes(q)).map(n=>{const id='@added:'+n;return `<button type="button" class="it ${ids.includes(id)?'on':''}" data-p="rpk" data-n="${esc(id)}"><span class="vi">${bBadge(ADDN[n])}</span><span class="pml">Pagina aggiunta</span>${ids.includes(id)?CKS:''}</button>`}).join('');
+    return top+(rt.rows||[]).filter(x=>!x.tpl&&(!q||relTitleOf(rt,x).toLowerCase().includes(q))).slice(0,200).map(x=>`<button type="button" class="it ${ids.includes(x.id)?'on':''}" data-p="rpk" data-n="${esc(x.id)}"><span class="vi">${ICONS[x.icon]?icoC(x.icon,x.iconColor):ico('document')}</span><span class="pml">${esc(relTitleOf(x.id?rt:rt,x))}</span>${ids.includes(x.id)?CKS:''}</button>`).join('')||(top?'':'<div class="empty" style="padding:8px">Nessuna pagina.</div>')};
+  const chips=()=>ids.length?`<div class="rpkbox">${ids.map(id=>{if(isAdRef(id))return addChip(id,1);const r=(rt.rows||[]).find(x=>x.id===id);return r?`<span class="rchip">${ICONS[r.icon]?icoC(r.icon,r.iconColor):ico('document')}<span>${esc(relTitleOf(rt,r))}</span><button type="button" class="rpx" data-p="rx" data-n="${esc(id)}" aria-label="Rimuovi">×</button></span>`:''}).join('')}<button type="button" class="rpclr" data-p="rclr" aria-label="Svuota" title="Svuota">×</button></div>`:'';
   const d=popup(anchor,{width:'300px',
     build:()=>`<div class="mlab">Imposta proprietà su</div><div class="rpkc">${chips()}</div><input class="psearch" data-pi="q" placeholder="Cerca una pagina…" aria-label="Cerca una pagina" autocomplete="off" value="${esc(qs)}"><div class="plist" style="max-height:300px;overflow:auto">${list()}</div>`,
     input:(a,el,dd)=>{qs=el.value;dd.querySelector('.plist').innerHTML=list()},
@@ -7089,10 +7092,23 @@ function recNextText(r){
 
 /* ---------- template ---------- */
 function tplPop(anchor){
-  const db=S;let mode='list',tid=null,dragT=null,rec=null,recBase='',sub=null,tzq='';
+  const db=S;let mode='list',tid=null,dragT=null,rec=null,recBase='',sub=null,tzq='',rcy=0,rcm=0;
   const T=()=>db.templates||(db.templates=[]);
   const nm=t=>(t.v[db.props[0].id]||'').trim()||'Senza titolo';
   const dirty=()=>JSON.stringify(recCore(rec))!==recBase;
+  /* calendario come quello delle proprietà data */
+  const rcInit=iso=>{const b=dnOk(iso)?iso:dxIso(new Date());rcy=+b.slice(0,4);rcm=+b.slice(5,7)-1};
+  const rcSet=iso=>{if(sub==='start')rec.start=iso;else rec.end.date=iso;rcInit(iso)};
+  const recCal=sel=>{
+    const first=new Date(rcy,rcm,1),off=(first.getDay()+6)%7,st=new Date(rcy,rcm,1-off),td=dxIso(new Date());let cells='';
+    for(let i=0;i<42;i++){
+      const dt=new Date(st.getFullYear(),st.getMonth(),st.getDate()+i),d=dxIso(dt);let c='';
+      if(dt.getMonth()!==rcm)c+=' oth';if(d===td)c+=' tdy';if(sel&&d===sel)c+=' sel';
+      cells+=`<button type="button" class="${c.trim()}" data-p="rcday" data-d="${d}" aria-label="${d}">${dt.getDate()}</button>`}
+    const mt=new Date(rcy,rcm,1).toLocaleDateString('it-IT',{month:'long',year:'numeric'});
+    return `<div class="dpf"><input class="dpin on" data-pc="rcin" value="${esc(dnOk(sel)?dFmt({dfmt:'short'},sel):'')}" placeholder="Data" autocomplete="off" aria-label="Data"></div>`
+      +`<div class="dph"><b>${esc(mt.charAt(0).toUpperCase()+mt.slice(1))}</b><button type="button" class="dpb" data-p="rctoday">Oggi</button><button type="button" class="dpb" data-p="rcprev" aria-label="Mese precedente">${ico('chevron-left')}</button><button type="button" class="dpb" data-p="rcnext" aria-label="Mese successivo">${ico('chevron-right')}</button></div>`
+      +`<div class="dpw">${['Lun','Mar','Mer','Gio','Ven','Sab','Dom'].map(x=>`<span>${x}</span>`).join('')}</div><div class="dpg">${cells}</div>`};
   const tzItems=()=>{const q=tzq.trim().toLowerCase();
     return tzList().filter(z=>z!==rec.tz&&(!q||(tzCity(z)+' '+z+' '+tzGmt(z,true)).toLowerCase().includes(q))).map(tzRow).join('')||'<div class="empty" style="padding:8px">Nessun risultato.</div>'};
   const tzRow=z=>`<button type="button" class="it tzr${z===rec.tz?' on':''}" data-p="rtzset" data-v="${esc(z)}"><span class="tzn">${esc(tzCity(z))}</span>${z===rec.tz?CKS:''}<span class="tzg">${esc(tzGmt(z,true))}</span></button>`;
@@ -7103,9 +7119,9 @@ function tplPop(anchor){
     const e=rec.end||(rec.end={kind:'never',n:1,date:''});
     if(sub==='at'){const o=[[0,'Intorno a mezzanotte','00:00–03:00']];for(let m=195;m<1440;m+=15)o.push([m,recHm(m)]);
       return hd('Alle','rback')+`<div class="rl">`+o.map(([m,l,x])=>`<button type="button" class="it mit${rec.at===m?' on':''}" data-p="rsetat" data-v="${m}"><span class="mtx">${l}${x?`<small style="display:block;color:var(--muted)">${x}</small>`:''}</span>${rec.at===m?CKS:''}</button>`).join('')+`</div>`}
-    if(sub==='start')return hd('Inizio','rback')+`<div style="padding:4px 8px"><input type="date" class="tin" data-pi="rstartv" value="${esc(rec.start)}" style="max-width:none" aria-label="Data di inizio"></div><button type="button" class="it mit" data-p="rtoday"><span class="mtx">Oggi</span></button>`;
+    if(sub==='start')return hd('Inizio','rback')+recCal(rec.start);
     if(sub==='end'){const op=(k,l)=>`<button type="button" class="it mit${e.kind===k?' on':''}" data-p="rendk" data-v="${k}"><span class="mtx">${l}</span>${e.kind===k?CKS:''}</button>`;
-      return hd('Fine','rback')+op('never','Mai')+op('runs','Numero di esecuzioni')+(e.kind==='runs'?`<div class="rrow"><span>Ripeti</span><input type="number" min="1" max="999" class="tin" style="width:80px" data-pi="rendn" value="${+e.n||1}" aria-label="Numero di esecuzioni"><span style="flex:none">volte</span></div>`:'')+op('date','Data specifica')+(e.kind==='date'?`<div style="padding:4px 8px"><input type="date" class="tin" data-pi="renddate" value="${esc(e.date||'')}" style="max-width:none" aria-label="Data di fine"></div>`:'')}
+      return hd('Fine','rback')+op('never','Mai')+op('runs','Numero di esecuzioni')+(e.kind==='runs'?`<div class="rrow"><span>Ripeti</span><input type="number" min="1" max="999" class="tin" style="width:80px" data-pi="rendn" value="${+e.n||1}" aria-label="Numero di esecuzioni"><span style="flex:none">volte</span></div>`:'')+op('date','Data specifica')+(e.kind==='date'?recCal(e.date):'')}
     if(sub==='tz')return hd('Fuso orario','rback')+`<input class="tin psearch" data-pi="tzq" placeholder="Cerca città, fusi orari…" value="${esc(tzq)}" autocomplete="off" style="max-width:none" aria-label="Cerca un fuso orario"><div class="rl"><div class="mlab">Fuso orario corrente</div>${tzRow(rec.tz)}<div class="mlab">Seleziona un fuso orario</div><div class="tzlist">${tzItems()}</div></div>`;
     const t=T().find(x=>x.id===tid),sy=+rec.start.slice(0,4)!==new Date().getFullYear();
     return hd('Modifica ripetizione','rback',`<button type="button" class="tprsave" data-p="rsave"${dirty()?'':' disabled'}>Salva</button>`)
@@ -7130,24 +7146,27 @@ function tplPop(anchor){
       return `<div class="tph"><b>Template per ${esc(db.name||'Database')}</b></div>
       ${rows?`<div class="tpl">${rows}</div>`:'<p class="sdesc tpe">Crea un template di pagina riutilizzabile per questo database.</p>'}
       <div class="sep"></div><button class="it" data-p="tnew">${ico('add')} Nuovo template</button>`},
+    change:(a,el,dd)=>{
+      if(a==='rcin'){const n=parseDateIn(el.value,{dfmt:'dmy'});if(!n){toast('Data non valida');dd.refresh();return}rcSet(n);dd.refresh()}},
     input:(a,el,dd)=>{
       if(a==='rn'){const n=parseInt(el.value,10);if(n>=1)rec.every=Math.min(999,n);recSync(dd);return}
-      if(a==='rstartv'){if(dnOk(el.value))rec.start=el.value;recSync(dd);return}
       if(a==='rendn'){const n=parseInt(el.value,10);if(n>=1)rec.end.n=Math.min(999,n);recSync(dd);return}
-      if(a==='renddate'){rec.end.date=el.value;recSync(dd);return}
       if(a==='tzq'){tzq=el.value;const l=dd.querySelector('.tzlist');if(l)l.innerHTML=tzItems()}},
     click:(a,el,dd)=>{
       S=db;const id=el.dataset.id;
       if(a==='trec'){const t=T().find(x=>x.id===tid);if(!t)return;rec=JSON.parse(JSON.stringify(t.rec||recDefault()));recBase=t.rec?JSON.stringify(recCore(t.rec)):'';mode='rec';sub=null;tzq='';dd.refresh();return}
       if(a==='rback'){if(sub){sub=null;tzq=''}else mode='menu';dd.refresh();return}
       if(a==='runit'){fMenu(el,REC_U.map(u=>({l:u[3],v:u[0],on:rec.unit===u[0]})),it=>{rec.unit=it.v;dd.refresh()});return}
-      if(a==='rat'||a==='rstart'||a==='rend'||a==='rtz'){sub={rat:'at',rstart:'start',rend:'end',rtz:'tz'}[a];dd.refresh();
+      if(a==='rat'||a==='rstart'||a==='rend'||a==='rtz'){sub={rat:'at',rstart:'start',rend:'end',rtz:'tz'}[a];if(sub==='start')rcInit(rec.start);else if(sub==='end')rcInit(rec.end&&rec.end.date);dd.refresh();
         if(sub==='at'){const o=dd.querySelector('.rl .on');if(o)o.scrollIntoView({block:'center'})}
         if(sub==='tz'){const q=dd.querySelector('.psearch');if(q)q.focus()}return}
       if(a==='rsetat'){rec.at=+el.dataset.v;sub=null;dd.refresh();return}
-      if(a==='rendk'){rec.end.kind=el.dataset.v;if(rec.end.kind==='never')sub=null;dd.refresh();return}
+      if(a==='rendk'){rec.end.kind=el.dataset.v;if(rec.end.kind==='never')sub=null;if(rec.end.kind==='date')rcInit(rec.end.date);dd.refresh();return}
+      if(a==='rcprev'){rcm--;if(rcm<0){rcm=11;rcy--}dd.refresh();return}
+      if(a==='rcnext'){rcm++;if(rcm>11){rcm=0;rcy++}dd.refresh();return}
+      if(a==='rcday'){rcSet(el.dataset.d);dd.refresh();return}
+      if(a==='rctoday'){rcSet(dxIso(new Date()));dd.refresh();return}
       if(a==='rtzset'){rec.tz=el.dataset.v;sub=null;tzq='';dd.refresh();return}
-      if(a==='rtoday'){rec.start=fromDn(msToWall(rec.tz||calBaseTz(),Date.now()).dn);sub=null;dd.refresh();return}
       if(a==='rsave'){const t=T().find(x=>x.id===tid);if(!t)return;
         rec.every=Math.max(1,Math.min(999,parseInt(rec.every,10)||1));if(!dnOk(rec.start))rec.start=fromDn(msToWall(rec.tz,Date.now()).dn);
         if(rec.end.kind==='date'&&!dnOk(rec.end.date)){toast('Scegli la data di fine');sub='end';dd.refresh();return}
@@ -9772,6 +9791,7 @@ const bAddDb=(b,a,ref)=>{const p=bAddAct(b,a,ref===undefined?a.target:ref);retur
 const bTgtDb=(b,a)=>a.target==='@this'?(bThis(b)||{}).db:isAdRef(a.target)?bAddDb(b,a):ROOT.dbs[a.target];
 const bBadge=n=>`<span class="bbdg">${n}</span>`;
 function bNormRefs(b){(b.acts||[]).forEach(a=>{
+  if(a.type==='addpage')ADDN[a.id]=bAddN(b,a.id);
   if(a.type==='editpages'&&isAdRef(a.target)){const p=bAddAct(b,a,a.target);a.target=p?'@added:'+p.id:''}
   if(a.type==='open'&&isAdRef(a.page)){const p=bAddAct(b,a,a.page);a.page=p?'@added:'+p.id:''}})}
 const BPOS=[['below','sotto il pulsante'],['above','sopra il pulsante'],['top','in cima alla pagina'],['bottom','in fondo alla pagina']];
@@ -9890,7 +9910,7 @@ function btnAsk(a){
   });
 }
 const btnVal=(p,v)=>{const t=p.type;if(t==='number'){const n=parseFloat(v);return isFinite(n)?n:''}if(t==='checkbox')return v==='1';if(t==='multi')return String(v||'').split(',').map(x=>x.trim()).filter(Boolean);return v||''};
-function btnApply(db,row,list,c){(list||[]).forEach(e=>{const p=db.props.find(x=>x.id===e.pid);if(!p)return;if(p.type==='relation'){relSet(db,row,p,relOpApply(row.v[p.id],relIdsOf(e.val),e.op||'set'));return}row.v[p.id]=btnVal(p,e.val==='pick'?'':bRes(e.val,c,row,db));if(p.type==='date')btnDate(row,p)})}
+function btnApply(db,row,list,c){(list||[]).forEach(e=>{const p=db.props.find(x=>x.id===e.pid);if(!p)return;if(p.type==='relation'){relSet(db,row,p,relOpApply(row.v[p.id],relIdsOf(e.val).map(id=>{if(!isAdRef(id))return id;const x=c&&c.by[id.slice(7)];return x&&x.db===ROOT.dbs[p.rdb]?x.row.id:''}).filter(Boolean),e.op||'set'));return}row.v[p.id]=btnVal(p,e.val==='pick'?'':bRes(e.val,c,row,db));if(p.type==='date')btnDate(row,p)})}
 /* «2026-12-28 14:30» → data nel campo, ora a parte (come quando si sceglie dal calendario) */
 function btnDate(row,p){
   const m=String(row.v[p.id]||'').match(/^(\d{4}-\d\d-\d\d)(?:.*?[ T](\d\d:\d\d))?/),x=Object.assign({},DX(row,p));
@@ -10074,7 +10094,7 @@ document.addEventListener('click',e=>{
     const d=popEl,q=d&&d.querySelector('input');if(q){q.addEventListener('input',()=>{const v=q.value.toLowerCase();d.querySelectorAll('[data-n]').forEach(x=>{x.hidden=!x.dataset.n.includes(v)})});q.focus()}
     return}
   if(a==='btnrel'){const act=ar[ix],db=bTgtDb(b,act),pid=el.dataset.pid,q=db&&db.props.find(x=>x.id===pid),rt=q&&relDb(q),en=(act.props||[]).find(x=>x.pid===pid);if(!rt||!en)return;
-    relPickPop(el,rt,relIdsOf(en.val),q.rlim===1,ids=>{en.val=ids.join(',');touchB(b);save();const bx=document.querySelector(`.bact[data-a="${act.id}"] .bprow[data-pid="${pid}"] .rvb`);if(bx)bx.innerHTML=ids.length?relChipsFor(rt,ids):'<span class="muted">Scegli pagine…</span>'});return}
+    relPickPop(el,rt,relIdsOf(en.val),q.rlim===1,ids=>{en.val=ids.join(',');touchB(b);save();const bx=document.querySelector(`.bact[data-a="${act.id}"] .bprow[data-pid="${pid}"] .rvb`);if(bx)bx.innerHTML=ids.length?relChipsFor(rt,ids):'<span class="muted">Scegli pagine…</span>'},bAdds(b,act).filter(x=>x.target===q.rdb).map(x=>(ADDN[x.id]=bAddN(b,x.id),x.id)));return}
   if(a==='btnpm'){const pid=el.closest('.bprow').dataset.pid;
     popup(el,{width:'200px',build:()=>`<button type="button" class="it mit" data-p="rm"><span class="mic">${ico('delete')}</span><span class="mtx">Rimuovi proprietà</span></button>`,
       click:k=>{if(k!=='rm')return;closePop();ar[ix].props=(ar[ix].props||[]).filter(x=>x.pid!==pid);touchB(b);renderEditor(ed,null)}});return}
