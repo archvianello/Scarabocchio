@@ -246,6 +246,17 @@ tr:hover .open,.open:focus-visible{opacity:1}
 .dpin{flex:1;min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--fg);font:inherit}
 .dpin.on{border-color:var(--accent);outline:0}
 .dpin.dpt{flex:0 0 36%}
+/* selettore data: un solo filo di allineamento (12px), testi nei campi e cerchi centrati */
+.dpop .dpf{margin-inline:0}
+.dpop .dph{padding-inline:0 2px}
+.dpop .dph b{padding-left:0}
+/* centratura verticale: il carattere sta circa 1px alto, lo abbasso in campi, mese, giorni e voci */
+.dpop .dpin{padding-top:5px!important;padding-bottom:3px!important}
+.dpop .dph b,.dpop .dprow .pml{position:relative;top:1px}
+.dpop .dpg:not(.dpw) button{padding-top:2px}
+.dpop .it[data-p=dclear]{padding-top:6px!important;padding-bottom:4px!important}
+.dpop .dpw,.dpop .dpg{margin-inline:calc((222px - 100%)/12)}
+.dpop .dprow>:last-child:has(use[href$="chevron-right"]),.dpop .dprow>svg:last-child{margin-right:6px}
 .tbp{padding:2px 12px 8px;display:grid;gap:8px}.tbd{display:flex;gap:4px}.tbd button{flex:1;height:28px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--muted);font:inherit;font-weight:600;cursor:pointer}
 .tbd button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg,#fff)}
 .tbh{display:flex;gap:8px}.tbh label{flex:1;display:grid;gap:3px;font-size:12px;color:var(--muted)}.tbn{margin:0;font-size:12px;color:var(--muted)}.tbb{display:grid;gap:6px;padding-bottom:8px;border-bottom:1px dashed var(--line)}.tbh{align-items:flex-end}.tbrm{flex:0 0 28px;height:28px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--muted);cursor:pointer;font-size:16px;line-height:1}.tbrm:hover{color:var(--fg)}.tbadd{width:100%;justify-content:flex-start;color:var(--accent)}
@@ -1754,7 +1765,7 @@ body.fmopen .pop{z-index:70}
 .fmai .e{margin-left:auto;color:var(--muted)}
 .fmai .fmic .ic{width:16px;height:16px}
 /* barre di scorrimento minimal e sottili (tabelle, pagine, sidebar, popup, pannelli) */
-::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar{width:3px;height:3px}
 ::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--fg) 20%,transparent);border-radius:6px}
 ::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--fg) 38%,transparent)}
@@ -1833,6 +1844,7 @@ body:has(#gs) .pop{z-index:120}
 /* rollup */
 .pop .it .pml{white-space:nowrap;flex:none}.pop .it .msc{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 4px;padding:4px 2px}.tgrid .it{min-width:0}.tgrid .it .tn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tgrid .sep{grid-column:1/-1}
+.pop .tgrid{column-gap:0;grid-template-columns:.95fr 1.05fr}.pop .tgrid .it{gap:4px}.pop .tgrid .it svg{flex:none}.pop .tgrid .it>.ck{margin-left:-4px}.pop .tgrid .it>.ck .ic{width:12px;height:12px}
 .nump{position:relative}.nump .numv{position:absolute;left:8px;right:8px;top:0;bottom:0;display:flex;align-items:center;pointer-events:none}.nump:not(:focus-within) .in{color:transparent!important;caret-color:transparent}.nump:focus-within .numv{display:none}.rolv{gap:6px}.rolv .rtx{color:var(--fg)}
 .rolv .rnum{color:var(--fg);font-variant-numeric:tabular-nums}
 .rbar{display:inline-block;width:64px;height:var(--bh,6px);border-radius:99px;background:var(--line);overflow:hidden;vertical-align:middle}
@@ -6766,12 +6778,24 @@ function popPlace(el,x,y){
   el.style.top=Math.max(8,Math.min(y,innerHeight-h-8))/ZF()+'px';
 }
 /* accanto al menu precedente: a destra se ci sta, altrimenti a sinistra, altrimenti leggermente sovrapposto */
+var SUBY=null;
+/* sottomenu a fianco: niente freccia indietro (resta nel DOM perché serve a Esc e alla navigazione) */
+function popNoBack(el){
+  const b=popBackBtn(el);if(!b)return;const p=b.parentElement;
+  if(p!==el&&p.classList.contains('vmhead')&&[...p.children].every(c=>c===b||c.tagName==='H5'))p.style.display='none';
+  else if(b===el.firstElementChild||p.classList.contains('vmhead')||p.classList.contains('mvh')||p.classList.contains('vs-h'))b.style.display='none';
+}
 function popBeside(el,prev){
+  if(SUBY!==null)el._subY=SUBY;
+  const sub=el._subY!==undefined,pr=prev.getBoundingClientRect();
+  /* solo se ci sta di fianco: se copre il menu precedente la freccia serve */
+  if(sub&&(pr.right+6+el.offsetWidth*ZF()<=innerWidth-8||pr.left-6-el.offsetWidth*ZF()>=8))popNoBack(el);
   const r=prev.getBoundingClientRect(),w=el.offsetWidth*ZF();
   const others=POPSTACK.filter(x=>x.el!==el&&x.el.isConnected).map(x=>x.el.getBoundingClientRect());
   const free=x=>x>=8&&x+w<=innerWidth-8&&!others.some(o=>x<o.right&&x+w>o.left);
   const x=[r.right+6,r.left-6-w].find(free);
-  if(x===undefined)popPlace(el,r.left+24,r.top+36);else popPlace(el,x,r.top);
+  if(x===undefined)popPlace(el,r.left+24,r.top+36);
+  else{popPlace(el,x,r.top);if(sub)popPlace(el,x,el._subY-el.offsetHeight*ZF()/2)}
 }
 /* rende di nuovo attivo un menu rimasto sotto */
 function popPromote(el){
@@ -6783,7 +6807,7 @@ function popPromote(el){
 function popGhost(owner,html,key,rect,scroll){
   const g=document.createElement('div');g.className=owner.className+' popghost';g.style.cssText=owner.style.cssText;g.style.width=rect.width/ZF()+'px';g.innerHTML=html;
   g.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));
-  document.body.insertBefore(g,owner);g.style.left=rect.left/ZF()+'px';g.style.top=rect.top/ZF()+'px';g.scrollTop=scroll;
+  document.body.insertBefore(g,owner);g._subY=owner._subY;g.style.left=rect.left/ZF()+'px';g.style.top=rect.top/ZF()+'px';g.scrollTop=scroll;
   POPSTACK.push({el:g,ghost:true,owner,key,anchor:popAnchor});
   g.addEventListener('click',e=>{
     e.preventDefault();e.stopPropagation();
@@ -6801,7 +6825,7 @@ function popNav(d,act,before){
   const key=popKey(d),mine=()=>POPSTACK.filter(x=>x.ghost&&x.owner===d);
   if(key!==before.key){
     const i=POPSTACK.findIndex(x=>x.ghost&&x.owner===d&&x.key===key);
-    if(i>=0)POPSTACK.splice(i).forEach(x=>x.el.remove());
+    if(i>=0){d._subY=POPSTACK[i].el._subY;POPSTACK.splice(i).forEach(x=>x.el.remove())}
     else if(/back/.test(act)){mine().forEach(x=>x.el.remove());POPSTACK=POPSTACK.filter(x=>!(x.ghost&&x.owner===d))}
     else popGhost(d,before.html,before.key,before.rect,before.scroll);
     const top=POPSTACK[POPSTACK.length-1];
@@ -6821,7 +6845,7 @@ function popup(anchor,o){
     POPSTACK=[...from.stack,{el:from.d,anchor:from.anchor}];
     POPSTACK.forEach(x=>{if(!x.el.isConnected)document.body.appendChild(x.el)});
   }
-  const d=document.createElement('div');d.className='pop'+(o.cls?' '+o.cls:'');if(o.width)d.style.width=o.width;
+  const d=document.createElement('div');d.className='pop'+(o.cls?' '+o.cls:'');if(o.width)d.style.width=`calc(${o.width} + 10px)`;
   document.body.appendChild(d);popEl=d;popAnchor=anchor;
   d.refresh=()=>{const sc=d.scrollTop;d.innerHTML=o.build();d.scrollTop=sc;if(d._pl)d._pl()};
   d.refresh();
@@ -6857,6 +6881,26 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;
     else if(!top.ghost)popPromote(top.el);
     else{const b=popBackBtn(popEl);if(b)b.click();else closePop()}}
   else if(panelId)popPanel()});
+/* sottomenu al passaggio del mouse: le voci con la freccia si aprono accanto, le altre chiudono il livello aperto */
+{let T=0,row=null,px=0,dx=0,dy=0;
+  const ROW='.pop button.it,.pop button.mvr';
+  /* le sezioni che si aprono verso il basso (Gruppi, Aspetto...) vanno solo cliccate */
+  const isSub=b=>!b.hasAttribute('aria-expanded')&&!b.querySelector('use[href$="chevron-down"]')&&!!b.querySelector('.pms,.mar,use[href$="chevron-right"]')&&!/back|close|^fmedit$/.test(b.dataset.p||'');
+  const key=b=>[b.dataset.p,b.dataset.id,b.dataset.k,b.dataset.i,b.dataset.n].join('|');
+  /* il menu dei blocchi ha già il suo passaggio del mouse */
+  const own=m=>!!m.querySelector('.bsub,.mit[data-sub]');
+  const run=b=>{const m=b.closest('.pop');if(!m||!b.isConnected||b.disabled||own(m))return;
+    if(isSub(b)){if(m!==popEl&&m._hvOpen===key(b))return;b.click()}
+    else if(m!==popEl&&!/back|close/.test(b.dataset.p||'')){const g=POPSTACK.find(x=>x.el===m);if(!g)return;if(g.ghost)m.click();else popPromote(m);m._hvOpen=null}};
+  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest(ROW);if(b&&isSub(b)){const k=key(b),r=b.getBoundingClientRect();SUBY=r.top+r.height/2;setTimeout(()=>{SUBY=null},60);setTimeout(()=>{const t=POPSTACK[POPSTACK.length-1];if(t)t.el._hvOpen=k},0)}},true);
+  document.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;dx=e.clientX-px;px=e.clientX;dy=e.movementY;
+    const b=e.target.closest&&e.target.closest(ROW);if(b===row)return;row=b;clearTimeout(T);if(!b)return;
+    /* se il puntatore va in diagonale verso il sottomenu aspetto un po' di più */
+    const m=b.closest('.pop');let wait=120;
+    if(m!==popEl&&popEl){const toRight=popEl.getBoundingClientRect().left>m.getBoundingClientRect().left;if((toRight?dx>0:dx<0)&&Math.abs(dx)>=Math.abs(dy)*.6)wait=350}
+    T=setTimeout(()=>run(b),wait)},true);
+  document.addEventListener('pointerdown',()=>clearTimeout(T),true);
+}
 const opt=(val,label,sel)=>`<option value="${esc(val)}" ${sel?'selected':''}>${esc(label)}</option>`;
 
 function textPop(anchor,rid,pid){
@@ -8324,7 +8368,7 @@ function propMenu(anchor,pid,startMode){
       row('insr','arrow-right-line','Inserisci a destra')+
       row('del','delete','Elimina proprietà',{cls:'danger',dis:first,title:'Il titolo non si può eliminare'});
   };
-  const dm=popup(anchor,{width:'290px',build,
+  const dm=popup(anchor,{width:'310px',build,
     input:(a,el,d)=>{
       if(a==='rdiv'){const n=+el.value;if(n>0){p.div=n;save();render()}return}
       if(a==='rbh'||a==='rrh'){if(el.value==='')return;const bar=a==='rbh',v=rClamp(el.value,bar?RBH:RRH);if(bar)p.bh=v;else p.rh=v;save();render();return}
@@ -8345,7 +8389,7 @@ function propMenu(anchor,pid,startMode){
         S.views.forEach(w=>fWalk(w.filters,f=>{if(f.prop===p.id){if(Array.isArray(f.value))f.value=f.value.map(k=>k===old?nn:k);else if(f.value===old)f.value=nn}}))}}
       save();render()},
     click:(a,el,d)=>{
-      const i=+el.dataset.i,go=m=>{mode=m;d.style.width=m==='type'?'350px':'290px';d.refresh()};
+      const i=+el.dataset.i,go=m=>{mode=m;d.style.width='320px';d.refresh()};
       if(a==='idpad'&&p.type==='seq'){
         const w=+el.dataset.w;if(w>1)p.pad=w;else delete p.pad;
         d.querySelectorAll('[data-p="idpad"]').forEach(b=>{b.className=+b.dataset.w===w?'primary':'it'});
@@ -8464,7 +8508,7 @@ function propMenu(anchor,pid,startMode){
       if((p.options||[]).some(x=>x.name.toLowerCase()===n.toLowerCase())){toast("Esiste già un'opzione con questo nome");return}
       p.options=p.options||[];p.options.push({name:n,color:COLORS[p.options.length%COLORS.length]});save();renderBody();dm.refresh();
       const i2=dm.querySelector('[data-pi="onew"]');if(i2)i2.focus()}
-    else if(t.matches('[data-pi="soname2"]')){e.preventDefault();t.blur();sidx=-1;mode='edit';dm.style.width='290px';dm.refresh()}
+    else if(t.matches('[data-pi="soname2"]')){e.preventDefault();t.blur();sidx=-1;mode='edit';dm.style.width='320px';dm.refresh()}
   });
 }
 const viewIcons=()=>[...new Set([...Object.values(VT).map(x=>x[1]),...PAGE_ICONS])].filter(k=>ICONS[k]);
@@ -9295,7 +9339,7 @@ function applyUI(){
   SLOTS.forEach(k=>s.setProperty('--h-'+k,UI.colors[k]));
   s.setProperty('--btn','var(--accent)');s.setProperty('--btn-fg','var(--accent-fg)');
   s.setProperty('--font',fontStack(UI.font));s.setProperty('--font-head',fontStack(UI.head));
-  s.setProperty('--fs','14px');{const z=Math.max(50,Math.min(200,UI.zoom||100))/100;s.setProperty('--zm',String(z));s.zoom=z===1?'':String(z);try{mediaZoom()}catch(e){}}s.setProperty('--radius',UI.radius+'px');
+  s.setProperty('--fs','14px');{const z=Math.max(50,Math.min(200,UI.zoom||100))/100;s.setProperty('--zm',String(z));s.zoom=z===1?'':String(z);try{mediaZoom()}catch(e){}}UI.radius=Math.min(12,UI.radius);s.setProperty('--radius',UI.radius+'px');
   s.setProperty('--pad',{compact:'4px',normal:'7px',comfy:'11px'}[UI.density]);
   s.setProperty('--rc',{square:'0',round:'4px',circle:'50%'}[UI.check]);
   r.setAttribute('data-btn',UI.btnStyle);r.setAttribute('data-card',UI.card);
@@ -12545,7 +12589,7 @@ function blockMenu(anchor,ed,id,o){
     s.style.left=left/ZF()+'px';s.style.top=top/ZF()+'px';
   };
 
-  const d=popup(anchor,{width:'260px',
+  const d=popup(anchor,{width:'330px',
     build:()=>`<input type="text" class="msearch" data-pi="q" placeholder="Cerca azioni…" aria-label="Cerca azioni" autocomplete="off"><div class="mlab">${esc(kind)}</div><div class="mlist">${listHTML('')}</div>${foot()}`,
     input:(a,el,dd)=>{if(a==='mvq'){const l=dd.querySelector('.mvlist');if(l)l.innerHTML=mvList(el.value);return}
       if(a==='q'){closeSub(dd);dd.querySelector('.mlist').innerHTML=listHTML(el.value)}},
@@ -14404,7 +14448,7 @@ function renderSettings(){
      row('Modo',seg('mode',[['system','Sistema'],['light','Chiaro'],['dark','Scuro']]))+
      row('Densità',seg('density',[['compact','Compatta'],['normal','Normale'],['comfy','Ampia']]),'Altezza di righe e celle')+
      row('Zoom',`<div class="zoomc"><button type="button" data-ui-act="zoom" data-v="-10" aria-label="Riduci zoom" title="Riduci zoom">−</button><output>${UI.zoom||100}%</output><button type="button" data-ui-act="zoom" data-v="10" aria-label="Aumenta zoom" title="Aumenta zoom">+</button><button type="button" data-ui-act="zoom" data-v="reset" class="zr">Reimposta</button></div>`,'Ingrandisce o riduce tutta l’interfaccia. Scorciatoie: Ctrl +, Ctrl −, Ctrl 0')+
-     row('Arrotondamento',range('radius',0,20,'Arrotondamento degli angoli'),'Pulsanti, card, tag e menu')+
+     row('Arrotondamento',range('radius',0,12,'Arrotondamento degli angoli'),'Pulsanti, card, tag e menu')+
      `<h3 class="sh">Tutte le pagine</h3>`+
      row('Larghezza piena',`<label class="chkline"><input type="checkbox" role="switch" class="tgsw" id="allFw" aria-label="Larghezza piena per tutte le pagine" ${pgAll(x=>!pgNar(x))?'checked':''}></label>`,'Cambia tutte le pagine insieme')+
      row('Sfondo',ddHTML('pgbg',PGBG_O().concat(pgAllBg()===null?[['~','Diverso per pagina']]:[]),'pgbg',pgAllBg()===null?'~':pgAllBg(),'Sfondo di tutte le pagine'),'Quadretti, righe o puntini: cambia tutte le pagine insieme')+
@@ -18752,23 +18796,24 @@ document.addEventListener('keydown',e=>{
 let GM=null;const GMO={f:true,g:false,a:false,z:false};
 function gmClose(){if(GM){GM.remove();GM=null}}
 function gmDraw(){
-  const c=G.c,top=GM.querySelector('.gmb')?GM.querySelector('.gmb').scrollTop:0;
-  const sw=(k,l)=>`<button type="button" class="gmr" data-t="${k}" role="switch" aria-checked="${!!c[k]}"><span>${l}</span><i class="sw2${c[k]?' on':''}"></i></button>`;
+  const c=G.c,top=GM.scrollTop;
+  const row=(attr,ic,l,end='')=>`<button type="button" class="it" ${attr}>${ico(ic)}<span class="pml">${l}</span>${end}</button>`;
+  const sw=(k,ic,l)=>row(`data-t="${k}" role="switch" aria-checked="${!!c[k]}"`,ic,l,`<i class="sw2${c[k]?' on':''}"></i>`);
   const rg=(k,l,a,b,st)=>`<label class="gml"><span>${l}</span><span class="gms"><output>${(+c[k]).toFixed(2)}</output><input type="range" data-k="${k}" min="${a}" max="${b}" step="${st||.01}" value="${c[k]}"></span></label>`;
-  const sec=(k,t,body)=>`<section><button type="button" class="gmh" data-s="${k}" aria-expanded="${GMO[k]}">${ico(GMO[k]?'chevron-down':'chevron-right')}<span>${t}</span></button>${GMO[k]?`<div class="gmc">${body}</div>`:''}</section>`;
-  GM.innerHTML=`<div class="gmtop"><button type="button" class="tbi" data-x="reset" title="Ripristina" aria-label="Ripristina">↺</button><button type="button" class="tbi" data-x="close" title="Chiudi" aria-label="Chiudi">✕</button></div><div class="gmb">`
-  +sec('f','Filtri',`<input class="gmi" data-q type="search" placeholder="Cerca pagine…" aria-label="Cerca pagine" value="${esc(Q)}">`+sw('tree','Gerarchia')+sw('rows','Righe database')+sw('orph','Orfani'))
-  +sec('g','Gruppi',c.groups.map((o,i)=>`<div class="gmg"><input type="color" data-gc="${i}" value="${esc(o.color)}" aria-label="Colore"><input class="gmi" data-gq="${i}" placeholder="Testo nel titolo" value="${esc(o.q)}"><button type="button" class="tbi" data-gd="${i}" aria-label="Elimina gruppo">✕</button></div>`).join('')+'<button type="button" class="gmbt" data-x="group">Nuovo gruppo</button>')
-  +sec('a','Aspetto',sw('arr','Frecce')+rg('fade','Soglia dissolvenza testo',-3,3)+rg('ns','Dimensione nodo',.4,4)+rg('lw','Spessore linea',.3,4)+'<button type="button" class="gmbt" data-x="anim">Animazione</button>')
-  +sec('z','Forze',rg('cen','Forza di centratura',0,3)+rg('rep','Forza di repulsione',.2,3)+rg('lks','Forza collegamenti',0,2)+rg('len','Distanza collegamenti',.3,3))
-  +`<section class="gmc"><button type="button" class="gmr" data-x="fit">Ricentra</button><button type="button" class="gmr" data-x="full">${FULL?'Esci da schermo intero':'Schermo intero'}</button></section></div>`;
-  GM.querySelector('.gmb').scrollTop=top;
+  const sec=(k,ic,t,body)=>`<section>${row(`data-s="${k}" aria-expanded="${GMO[k]}"`,ic,t,`<span class="pms">${ico(GMO[k]?'chevron-down':'chevron-right')}</span>`)}${GMO[k]?`<div class="gmc">${body}</div>`:''}</section>`;
+  GM.innerHTML=`<input class="msearch" data-q placeholder="Cerca pagine…" aria-label="Cerca pagine" value="${esc(Q)}">`
+  +`<section>`+sw('tree','network','Gerarchia')+sw('rows','database','Righe database')+sw('orph','document','Orfani')+`</section>`
+  +sec('g','color-palette','Gruppi',c.groups.map((o,i)=>`<div class="gmg"><input type="color" data-gc="${i}" value="${esc(o.color)}" aria-label="Colore"><input class="gmi" data-gq="${i}" placeholder="Testo nel titolo" value="${esc(o.q)}"><button type="button" class="tbi" data-gd="${i}" aria-label="Elimina gruppo">✕</button></div>`).join('')+row('data-x="group"','add','Nuovo gruppo'))
+  +sec('a','paint-brush','Aspetto',sw('arr','arrow-right-basic','Frecce')+rg('fade','Soglia dissolvenza testo',-3,3)+rg('ns','Dimensione nodo',.4,4)+rg('lw','Spessore linea',.3,4)+row('data-x="anim"','refresh','Animazione'))
+  +sec('z','sliders-horizontal','Forze',rg('cen','Forza di centratura',0,3)+rg('rep','Forza di repulsione',.2,3)+rg('lks','Forza collegamenti',0,2)+rg('len','Distanza collegamenti',.3,3))
+  +`<section>`+row('data-x="fit"','map-pin','Ricentra')+row('data-x="full"','expand',FULL?'Esci da schermo intero':'Schermo intero')+row('data-x="reset"','undo','Ripristina')+`</section>`;
+  GM.scrollTop=top;
 }
 const gmKick=()=>{G.alpha=Math.max(G.alpha,.6);request()};
 window.graphMenu=function(anchor){
   if(GM){gmClose();return}
   if(!G)return;
-  GM=document.createElement('div');GM.id='gmenu';GM.setAttribute('role','dialog');GM.setAttribute('aria-label','Opzioni del grafo');document.body.appendChild(GM);gmDraw();
+  GM=document.createElement('div');GM.id='gmenu';GM.className='pop';GM.setAttribute('role','dialog');GM.setAttribute('aria-label','Opzioni del grafo');document.body.appendChild(GM);gmDraw();
   GM.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('button');if(!b||!G)return;const d=b.dataset,c=G.c;
     if(d.s){GMO[d.s]=!GMO[d.s]}
     else if(d.t){c[d.t]=!c[d.t];save();if(d.t==='arr')request();else{G.keepView=true;reload()}}
@@ -19467,6 +19512,11 @@ body:has(.btnov) .pop{z-index:130}
 .tbline.h{height:2px;margin-top:-1px}.tbline.v{width:2px;margin-left:-1px}
 body.tbdrag{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .mit .sw{margin-left:auto}
+/* interruttori sottili e minimal: stessa forma per .sw, .sw2 e le caselle .tgsw */
+.sw,.sw2,.tgsw{width:28px;height:16px;border-radius:999px;background:color-mix(in srgb,var(--fg) 20%,transparent);box-shadow:none}
+.sw::after,.sw2::after,.tgsw::after{width:12px;height:12px;left:2px;top:2px;background:#fff;box-shadow:none}
+.sw.on,.sw2.on,.tgsw:checked{background:var(--accent)}
+.sw.on::after,.sw2.on::after,.tgsw:checked::after{transform:translateX(12px);background:var(--accent-fg,#fff)}
 #panel.plocked .tbc,.app.locked .tbc{pointer-events:none}
 #panel.plocked .tbg,#panel.plocked .tba,#panel.plocked .tbz,.app.locked .tbg,.app.locked .tba,.app.locked .tbz{display:none}
 /* formattazione del testo + menu flottante alla selezione */
@@ -19766,26 +19816,17 @@ apply();paint();
 #graphview .hhead,#graphview .gbar,#graphview .gstat,#graphview .gforce{display:none!important}
 #graphview .gwrap{border:0;border-radius:0;background:var(--bg)}
 #graphview .gwrap:not(.gfull) .gcv{height:calc(100dvh/var(--zm,1) - var(--hh,44px));min-height:320px}
-#gmenu{position:fixed;z-index:100;top:calc(var(--hh,44px) + 4px);right:8px;width:264px;max-height:calc(100dvh - 60px);display:flex;flex-direction:column;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);font-size:14px}
-#gmenu .gmtop{position:absolute;right:8px;top:4px;display:flex;z-index:1}
-#gmenu .gmtop .tbi{width:28px;height:28px}
-#gmenu .gmb{overflow:auto;min-height:0}
-#gmenu section{padding:4px 8px;border-bottom:1px solid var(--line)}
-#gmenu section:last-child{border:0}
-#gmenu .gmh,#gmenu .gmr{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;border-radius:6px;text-align:left}
-#gmenu .gmh{font-weight:600}#gmenu .gmh .ic{width:16px;height:16px}
-#gmenu .gmr:hover,#gmenu .gmh:hover{background:var(--hover)}
-#gmenu .gmr span{flex:1}
-#gmenu .gmc{display:flex;flex-direction:column;gap:4px;padding-bottom:4px}
-#gmenu section.gmc{padding:4px 8px}
-#gmenu .gmi{width:100%;min-width:0;height:32px;margin:0;padding:0 8px;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px}
+/* opzioni del grafo: è un normale menu .pop (righe, font e colori vengono da lì) */
+#gmenu{z-index:100;top:calc(var(--hh,44px) + 4px);right:8px;width:264px;max-height:calc(100dvh - 60px)}
+#gmenu section+section{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
+#gmenu .gmc{display:flex;flex-direction:column;gap:2px;padding:2px 0 4px 26px}
+#gmenu .gmi{width:100%;min-width:0;height:28px;box-sizing:border-box;padding:0 8px;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px}
 #gmenu .gml{display:block;padding:4px 8px}
 #gmenu .gms{display:flex;align-items:center;gap:8px;height:28px}
 #gmenu output{width:36px;font-size:12px;color:var(--muted)}
 #gmenu input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
 #gmenu .gmg{display:flex;align-items:center;gap:8px}
 #gmenu input[type=color]{width:28px;height:28px;padding:0;border:0;background:none;flex:none}
-#gmenu .gmbt{align-self:flex-end;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
 </style>
 <style>.tbi.has svg.aufill{color:var(--accent)!important;fill:var(--accent)!important;stroke:var(--accent)!important;stroke-width:2;stroke-linejoin:round}</style>
 <style id="pagina-regole">
@@ -19822,12 +19863,54 @@ apply();paint();
 .blk[data-type="database"]>.bh{top:18px}
 .dbname:not([data-lvl]){font-size:16px;padding-left:0}
 .dbname[data-lvl="h1"]{font-size:24px;padding-left:0}.dbname[data-lvl="h2"]{font-size:20px;padding-left:0}.dbname[data-lvl="h3"]{font-size:16px;padding-left:0}
-.dbi .tabs button,.dbi .tab,.dbi .fchip,.dbi .fbar button{border-radius:6px!important}
+.dbi .fchip,.dbi .fbar button{border-radius:6px!important}
+/* linguette delle viste: seguono l'Arrotondamento, al massimo (12) diventano chip */
+.dbi .tabs button,.dbi .tab{border-radius:calc(var(--radius) + max(0px,var(--radius) - 11px)*999)!important}
 /* titolo pagina sulla colonna B */
 .ptitle{gap:8px}
 .ptitle .picon{width:20px;font-size:20px}
 .ptitle .picon .ic,.ptitle .picon .doc,.ptitle .picon .pe .ic{width:20px;height:20px}
 .ptitle .picon .pe{font-size:20px}
 .ptitle .title-in{font-size:32px;padding-left:0}
+
+/* ===== MISURE FISSE di blocchi e menu: cambiare solo le variabili ===== */
+:root{--bk-h:56px;--bk-px:24px;--bk-gap:8px;--mn-row:28px;--mn-key:12px}
+/* riquadri (immagine, file, lavagna): stessa altezza, bordo e rientro; tra due riquadri 2 × --bk-gap */
+.blk[data-type="image"],.blk[data-type="file"],.blk[data-type="board"],.blk[data-type="button"]{padding:var(--bk-gap) 0}
+.blk .fileadd{min-height:var(--bk-h);padding:0 var(--bk-px);background:transparent;border:1px solid var(--line);border-radius:var(--radius)}
+.blk .fileadd:hover{background:var(--hover)}
+.blk[data-type="image"]:has(.fileadd)>.bh,.blk[data-type="file"]>.bh,.blk[data-type="board"]:has(.fileadd)>.bh{top:calc(var(--bk-gap) + (var(--bk-h) - 24px)/2)}
+.blk[data-type="button"]>.bh{top:calc(var(--bk-gap) + 4px)}
+.blk.recblk{box-sizing:border-box;min-height:var(--bk-h);margin:var(--bk-gap) 0;padding:11px var(--bk-px);border-radius:var(--radius)}
+.blk.recblk+.blk.recblk{margin-top:calc(var(--bk-gap)*2)}
+.blk.recblk>.bh{top:calc((var(--bk-h) - 24px)/2)}
+.recblk .rctl{min-height:32px}
+/* menu: tutte le righe alte uguali (crescono solo se hanno due righe di testo), scorciatoie piccole */
+.pop .it:not(.cvsw),.slashmenu .it,.mvp .mvr,.mvp .pvr{box-sizing:border-box;min-height:var(--mn-row);padding-top:3px;padding-bottom:3px}
+.pop .msc,.pop .slh,.slashmenu .slh{font-size:var(--mn-key)!important}
+/* ANGOLI: fascia libera di 12px su tutti i lati (= angolo massimo). È un bordo, quindi resta vuota anche quando il menu scorre */
+:root{--mn-safe:12px}
+.pop,.slashmenu,#gmenu{box-sizing:border-box;padding:0!important;border:var(--mn-safe) solid var(--bg)!important;border-radius:var(--radius)!important;box-shadow:0 0 0 1px var(--line),var(--shadow)!important}
+.pop{min-width:230px;max-width:min(calc(94vw/var(--zm,1)),430px)}
+.slashmenu{width:310px}
+#gmenu{width:274px;background:var(--bg)}
+.pop .it:not(.cvsw),.slashmenu .it,.pop h5,.slashmenu h5{padding-inline:clamp(8px,var(--radius),14px)}
+.pop .it:not(.cvsw),.slashmenu .it,.pop .msearch,#gmenu .gmi{border-radius:var(--radius)}
+.pop .msearch{box-sizing:border-box;width:100%;height:var(--mn-row);margin:0 0 6px;padding-inline:clamp(8px,var(--radius),14px)}
+.pop h5:first-child,.slashmenu h5:first-child{margin-top:0;padding-top:0}
+.pop.mvp .mal-ft{margin:0;padding:0}
+/* lati: testi e icone a 12px dal bordo (8 di margine + 4 di riga); il grigio della selezione entra nella fascia e si ferma a 8px,
+   così non tocca la barra, che resta centrata a 6px dal bordo destro */
+.pop,.slashmenu,#gmenu{border-left-width:8px!important;border-right-width:8px!important;padding:0 4px!important}
+.pop .it:not(.cvsw):not(.auitd):not(:where(.vmhead>*,[style*="width:auto"])),.slashmenu .it,.mvp .mvr,.mvp .pvr,.pop .msearch,#gmenu .gmi[data-q]{box-sizing:border-box;width:calc(100% + 8px)!important;margin-left:-4px;margin-right:-4px;padding-inline:4px!important}
+.pop h5,.slashmenu h5,.pop .mlab,.pop .mfoot{padding-inline:0!important;margin-inline:0}
+.pop .mfoot *{margin-left:0!important}
+@supports selector(::-webkit-scrollbar){
+.pop,.slashmenu,#gmenu{border-right-width:0!important;padding-right:4px!important;scrollbar-gutter:stable}
+.pop::-webkit-scrollbar{width:8px}
+.pop::-webkit-scrollbar-track{background:transparent}
+.pop::-webkit-scrollbar-thumb{border-radius:0;background:linear-gradient(color-mix(in srgb,var(--fg) 20%,transparent),color-mix(in srgb,var(--fg) 20%,transparent)) .5px 0/3px 100% no-repeat}
+.pop::-webkit-scrollbar-thumb:hover{background:linear-gradient(color-mix(in srgb,var(--fg) 38%,transparent),color-mix(in srgb,var(--fg) 38%,transparent)) .5px 0/3px 100% no-repeat}
+}
 </style>
 </body></html>
