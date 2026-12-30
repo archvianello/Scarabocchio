@@ -4298,7 +4298,7 @@ function auPanel(){
     ${lk?`<div class="hint2" style="padding:0 2px 8px">Automazioni del database originale «${esc(dbLabel(db))}»: valgono per tutte le sue viste.</div>`:''}<input class="aus" type="search" data-aq="1" placeholder="Cerca automazioni…" aria-label="Cerca automazioni" autocomplete="off"><div class="aulist" id="aulist">${auPanelList(db)}</div>
     <button type="button" class="aunewb" data-aup="new">+ Nuova automazione</button>`;
   document.body.appendChild(el);
-  const redraw=()=>{const l=el.querySelector('#aulist');if(l)l.innerHTML=auPanelList(db)};
+  const redraw=()=>{const l=el.querySelector('#aulist');if(l)l.innerHTML=auPanelList(db);if(S)renderToolbar()};
   el._redraw=redraw;el._db=db;
   el.addEventListener('input',e=>{if(e.target.dataset.aq){AUQ=e.target.value;redraw()}});
   el.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('aucard')){e.preventDefault();e.target.click()}});
@@ -5328,7 +5328,7 @@ function renderToolbar(){if(!CTX)return;const _ap=document.getElementById('aupan
    (so?`<input class="search" type="search" placeholder="Cerca…" value="${esc(QS[S.id]||'')}" aria-label="Cerca">`:'')+
    tbi('tfilter',TIC.filter,(fCount(v.filters)||v.sorts.length)?(v.fh?'Mostra filtri e ordinamenti':'Nascondi filtri e ordinamenti'):'Filtro',fCount(v.filters)?'has':'')+
    tbi('tsort',TIC.sort,(fCount(v.filters)||v.sorts.length)?(v.fh?'Mostra filtri e ordinamenti':'Nascondi filtri e ordinamenti'):'Ordina',v.sorts.length?'has':'')+
-   tbi('tauto',TIC.auto,'Automazioni',(S.autos&&S.autos.some(x=>x.on!==false))?'has':'')+
+   tbi('tauto',((((S.src&&ROOT.dbs[S.src])||S).autos||[]).some(x=>x.on!==false))?'<svg class="ic aufill" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg>':TIC.auto,'Automazioni',((((S.src&&ROOT.dbs[S.src])||S).autos||[]).some(x=>x.on!==false))?'has':'')+
    tbi('tsearch',TIC.search,'Cerca',so?'has':'')+
    tbi('topen',TIC.open,'Apri come pagina')+
    tbi('tsettings',TIC.sets,'Impostazioni vista')+
@@ -19787,4 +19787,5 @@ apply();paint();
 #gmenu input[type=color]{width:28px;height:28px;padding:0;border:0;background:none;flex:none}
 #gmenu .gmbt{align-self:flex-end;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
 </style>
+<style>.tbi.has svg.aufill{color:var(--accent)!important;fill:var(--accent)!important;stroke:var(--accent)!important;stroke-width:2;stroke-linejoin:round}</style>
 </body></html>
