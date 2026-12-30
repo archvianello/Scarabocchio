@@ -19788,4 +19788,46 @@ apply();paint();
 #gmenu .gmbt{align-self:flex-end;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
 </style>
 <style>.tbi.has svg.aufill{color:var(--accent)!important;fill:var(--accent)!important;stroke:var(--accent)!important;stroke-width:2;stroke-linejoin:round}</style>
+<style id="pagina-regole">
+/* Pagina: A = bordo, B = A+28 · passo 4px · corpi 32/24/20/16/14 · raggio 6 */
+.blk:not(.callout){margin-top:0;margin-bottom:0;padding-top:0;padding-bottom:0}
+.blk[data-type="database"]:not(#_){padding-top:16px;padding-bottom:16px}
+.dvw{color:var(--line)}
+.dvw[style*="--dvc:var(--fg)"]{--dvc:var(--line)!important}
+.dbtl>.dbico:not(.has){margin-left:-27px}
+.dbtl>.dbname{padding-left:0}
+.dbi.dbl>.dbtl{padding-left:0}.dbi.dbl>.dblk{left:-22px}
+.blk .blk-t{font-size:14px;line-height:20px;padding:4px 0;min-height:28px;margin-top:0}
+.blk[data-type="h1"]:not(#_){padding-top:24px}.blk[data-type="h2"]:not(#_){padding-top:20px}.blk[data-type="h3"]:not(#_),.blk[data-type="h4"]:not(#_){padding-top:16px}
+.blk[data-type="th1"]:not(#_){padding-top:24px}.blk[data-type="th2"]:not(#_){padding-top:20px}.blk[data-type="th3"]:not(#_),.blk[data-type="th4"]:not(#_){padding-top:16px}
+.blk[data-type="h1"] .blk-t,.blk[data-type="th1"]>.bc>.blk-t{font-size:24px;line-height:32px;margin-top:0}
+.blk[data-type="h2"] .blk-t,.blk[data-type="th2"]>.bc>.blk-t{font-size:20px;line-height:28px;margin-top:0}
+.blk[data-type="h3"] .blk-t,.blk[data-type="th3"]>.bc>.blk-t{font-size:16px;line-height:24px;margin-top:0}
+.blk[data-type="h4"] .blk-t,.blk[data-type="th4"]>.bc>.blk-t{font-size:14px;line-height:20px;margin-top:0}
+.blk[data-type="th1"]>.bc>.tgc{margin-top:10px}.blk[data-type="th2"]>.bc>.tgc{margin-top:8px}.blk[data-type="th3"]>.bc>.tgc{margin-top:6px}.blk[data-type="th4"]>.bc>.tgc{margin-top:4px}
+.blk[data-type="h1"]>.bh,.blk[data-type="th1"]>.bh{top:32px}.blk[data-type="h2"]>.bh,.blk[data-type="th2"]>.bh{top:26px}.blk[data-type="h3"]>.bh,.blk[data-type="th3"]>.bh{top:20px}.blk[data-type="h4"]>.bh,.blk[data-type="th4"]>.bh{top:18px}
+/* separatore */
+.blk.dvblk:has(.dvw.h){min-height:28px;display:flex;align-items:center;padding-top:0;padding-bottom:0}
+.blk.dvblk:has(.dvw.h)>.bc{flex:1}
+/* callout */
+.blk.callout{margin:8px 0;padding:19px 23px;border-radius:6px}
+.blk.callout+.blk.callout{margin-top:16px}
+.blk.callout>.bh{top:20px}
+.blk.callout>.bc{gap:8px}
+.blk.callout .cico{width:20px;height:20px;margin:4px 0 0}
+.blk.callout .cico .ic{width:20px;height:20px}
+.blk.callout .ckids .blk-t{padding-block:4px}
+/* database */
+.blk[data-type="database"]{padding-top:16px;padding-bottom:16px}
+.blk[data-type="database"]>.bh{top:18px}
+.dbname:not([data-lvl]){font-size:16px;padding-left:0}
+.dbname[data-lvl="h1"]{font-size:24px;padding-left:0}.dbname[data-lvl="h2"]{font-size:20px;padding-left:0}.dbname[data-lvl="h3"]{font-size:16px;padding-left:0}
+.dbi .tabs button,.dbi .tab,.dbi .fchip,.dbi .fbar button{border-radius:6px!important}
+/* titolo pagina sulla colonna B */
+.ptitle{gap:8px}
+.ptitle .picon{width:20px;font-size:20px}
+.ptitle .picon .ic,.ptitle .picon .doc,.ptitle .picon .pe .ic{width:20px;height:20px}
+.ptitle .picon .pe{font-size:20px}
+.ptitle .title-in{font-size:32px;padding-left:0}
+</style>
 </body></html>
