@@ -4159,6 +4159,13 @@ function auNotify(db,r,x,a){
   to.forEach(id=>m.push({id:uid(),f:AU_TS||Date.now(),title:(a&&a.name)||page||'Automazione',text,to:id===MAINID?'':id,src:(page&&a&&a.name?page+' · ':'')+dbLabel(db),page:'',db:r?db.id:'',row:r?r.id:''}));
   if(m.length>200)m.splice(0,m.length-200);
 }
+function auFltMig(x,t){
+  if(!Array.isArray(x.filters)){x.filters=[];x.fjoin='and';
+    const p=t&&x.fprop&&t.props.find(q=>q.id===x.fprop),o=x.fop||'any';
+    if(p&&o!=='any'){const m={isnot:'isnt',has:'is',hasnot:'isnt',on:'checked',off:'unchecked',notempty:'nempty'};x.filters.push({prop:p.id,op:m[o]||o,value:x.fval==null?'':x.fval})}}
+  delete x.fprop;delete x.fop;delete x.fval;return x.filters;
+}
+function auFlt(t,y,x){const k=S;auFltMig(x,t);S=t;try{return fPass(y,x.filters,x.fjoin)}finally{S=k}}
 function auAct(db,r,x,touched,a){
   const dm=r||{id:'',v:{}};
   if(x.t==='notify')auNotify(db,r,x,a);
@@ -4169,7 +4176,7 @@ function auAct(db,r,x,touched,a){
     (Array.isArray(r.v[rp.id])?r.v[rp.id]:[]).forEach(id=>{const y=t.rows.find(z=>z.id===id);if(y)pbApply(t,y,t.props.find(q=>q.id===x.prop),x)});touched.add(t.id)}
   else if(x.t==='editin'){
     const t=ROOT.dbs[x.db];if(!t||t.src)return;
-    t.rows.forEach(y=>{if(y.tpl)return;if(x.fprop&&!auCond({op:x.fop||'any',val:x.fval},y.v[x.fprop]))return;pbApply(t,y,t.props.find(q=>q.id===x.prop),x)});touched.add(t.id)}
+    t.rows.forEach(y=>{if(y.tpl)return;if(!auFlt(t,y,x))return;pbApply(t,y,t.props.find(q=>q.id===x.prop),x)});touched.add(t.id)}
 }
 /* controlla le automazioni a ogni salvataggio (e ogni minuto). Restituisce true se qualcosa è cambiato. */
 function autoScan(){
@@ -4253,7 +4260,7 @@ function auActText(db,x){
   if(x.t==='notify')return 'invia notifica a '+((x.to||[]).map(auToName).join(', ')||'…');
   if(x.t==='add')return 'aggiungi una pagina a «'+((ROOT.dbs[x.db]&&dbLabel(ROOT.dbs[x.db]))||'?')+'»';
   const q=tdb&&tdb.props.find(p=>p.id===x.prop);if(!q)return 'azione non valida';
-  const op=x.op||'set',v=x.val==null?'':x.val,pre=x.t==='rel'?'nelle pagine collegate, ':x.t==='editin'?'in «'+dbLabel(tdb)+'», ':'';
+  const op=x.op||'set',v=x.val==null?'':x.val,pre=x.t==='rel'?'nelle pagine collegate, ':x.t==='editin'?(fCount(x.filters)||x.fprop?'nelle pagine filtrate':'in tutte le pagine')+(tdb===db?'':' di «'+dbLabel(tdb)+'»')+', ':'';
   let s;
   if(q.type==='checkbox')s=(op==='off'?'deseleziona':op==='toggle'?'inverti':'seleziona')+' «'+q.name+'»';
   else if(op==='clear')s='svuota «'+q.name+'»';
@@ -4347,7 +4354,7 @@ function openAutoEditor(db,orig){
     if(t==='person')return fld('Azione',sel(ok,i,[['me','Chi ha fatto la modifica'],['set','Una persona…'],['clear','Svuota']],op))+(op==='set'?fld('Persona',sel(vk,i,[['','Scegli…']].concat(allPeople().map(z=>[z.id,personName(z)||'Senza nome'])),x[vk])):'');
     return fld('Azione',sel(ok,i,[['set','Imposta a'],['clear','Svuota']],op))+(op==='clear'?'':fld('Testo',inp(vk,i,x[vk],'Testo; puoi usare {Nome proprietà}')));
   };
-  const actLabel={set:'Modifica proprietà',add:'Aggiungi pagina a…',rel:'Modifica pagine collegate',editin:'Modifica pagine in…',notify:'Invia notifica a…'};
+  const actLabel={set:'Modifica proprietà',add:'Aggiungi pagina a…',rel:'Modifica pagine collegate',editin:'Modifica pagine',notify:'Invia notifica a…'};
   const actBody=(x,i)=>{
     if(x.t==='notify'){const to=x.to||(x.to=[]);
       return `<div class="bfl"><span>Persone</span><div class="aunto">${to.map(v=>`<button type="button" class="aunchip" data-ax="unto" data-i="${i}" data-v="${esc(v)}" title="Rimuovi">${esc(auToName(v).replace(/^./,c=>c.toUpperCase()))} ${ico('close')}</button>`).join('')}<button type="button" class="aunpick" data-ax="topick" data-i="${i}">${to.length?'Aggiungi…':'Seleziona fino a 20 persone…'}</button></div></div>`
@@ -4359,10 +4366,8 @@ function openAutoEditor(db,orig){
       if(!rps.length)return '<div class="empty">Questo database non ha proprietà di tipo relazione.</div>';
       const rt=tdbOf(x);return fld('Relazione',selI('rel',i,rps.map(q=>[q.id,q.name,`<span class="bai">${propIco(q)}</span>`]),x.rel))+(rt?fld('Proprietà di «'+esc(dbLabel(rt))+'»',selI('prop',i,pOpts(setProps(rt)),x.prop))+valHTML(x,i,'prop','op','val'):'')}
     if(x.t==='editin'){const t=ROOT.dbs[x.db];if(!t)return '';
-      const fq=t.props.filter(q=>AU_TYPES.includes(q.type)),fp=t.props.find(q=>q.id===x.fprop);
-      let h=fld('Database',selI('db',i,rootDbs().map(dbOpt),x.db))+fld('Solo le pagine dove',selI('fprop',i,[['','Tutte le pagine',`<span class="bai">${ico('filter')}</span>`]].concat(pOpts(fq)),x.fprop||''));
-      if(fp){h+=fld('Condizione',sel('fop',i,AU_OPS(fp.type).filter(o=>o[0]!=='any').map(o=>[o[0],o[1].replace('…','')]),x.fop));
-        if(['is','isnot','has','hasnot'].includes(x.fop))h+=`<div class="bfl"><span>Valore</span>${optBtn(fp,'fval',i,x.fval)}</div>`;else if(['eq','gt','lt'].includes(x.fop))h+=fld('Numero',inp('fval',i,x.fval,'0','number'))}
+      auFltMig(x,t);
+      const h=(t===db?'':fld('Database',selI('db',i,rootDbs().map(dbOpt),x.db)))+`<div class="bfl"><span>Solo le pagine dove</span><button type="button" class="bsel wide bdd bflt" data-ax="aflt" data-i="${i}" aria-label="Filtra le pagine">${ico('filter')}<span>${esc(bFltLbl(x))}</span>${ico('chevron-down')}</button></div>`;
       return h+fld('Proprietà da modificare',selI('prop',i,pOpts(setProps(t)),x.prop))+valHTML(x,i,'prop','op','val')}
     return fld('Proprietà',selI('prop',i,pOpts(setProps(db)),x.prop))+valHTML(x,i,'prop','op','val');
   };
@@ -4456,7 +4461,7 @@ function openAutoEditor(db,orig){
       const items=[];
       if(!ev&&has('Modifica proprietà…'))items.push(it('props','','sliders-horizontal','Modifica proprietà…',1));
       if(has('Aggiungi pagina a…'))items.push(it('add','','add','Aggiungi pagina a…'));
-      if(has('Modifica pagine in…'))items.push(it('editin','','pencil','Modifica pagine in…'));
+      if(has('Modifica pagine…'))items.push(it('editin','','pencil','Modifica pagine…'));
       if(!ev&&hasRel&&has('Modifica pagine collegate…'))items.push(it('rel','','arrow-northeast','Modifica pagine collegate…'));
       if(has('Invia notifica a…'))items.push(it('notify','','bell','Invia notifica a…'));
       [['mail','Invia mail…'],['link','Invia webhook'],['cloud','Invia notifica Slack a…'],['description','Definisci variabili']].forEach(x=>{if(has(x[1]))items.push(it('x','',x[0],x[1],0,1,'Presto'))});
@@ -4471,8 +4476,8 @@ function openAutoEditor(db,orig){
         if(k==='props'){AM.step='props';pd.refresh();return}
         if(k==='back'){AM.step='main';pd.refresh();return}
         if(k==='setp'){const q=db.props.find(p=>p.id===id);push({t:'set',prop:id,op:defOp(q),val:defVal(q)});return}
-        if(k==='add'){const t=rootDbs()[0];push({t:'add',db:t?t.id:'',title:'Nuova pagina',link:true});return}
-        if(k==='editin'){const t=rootDbs()[0],q=t&&setProps(t)[0];push({t:'editin',db:t?t.id:'',fprop:'',prop:q?q.id:'',op:defOp(q),val:defVal(q)});return}
+        if(k==='add'){const t=db;push({t:'add',db:t?t.id:'',title:'Nuova pagina',link:true});return}
+        if(k==='editin'){const t=db,q=setProps(t)[0];push({t:'editin',db:t.id,filters:[],fjoin:'and',prop:q?q.id:'',op:defOp(q),val:defVal(q)});return}
         if(k==='rel'){const rp=db.props.find(p=>p.type==='relation'&&relDb(p)),rt=rp&&relDb(rp),q=rt&&setProps(rt)[0];push({t:'rel',rel:rp.id,prop:q?q.id:'',op:defOp(q),val:defVal(q)});return}
       }});
     if(d){const i=d.querySelector('input');if(i)i.focus()}
@@ -4512,6 +4517,7 @@ function openAutoEditor(db,orig){
     else if(k==='rel'){const a=W.acts[i];if(!a)return;const d=tdbOf(a),q=d&&d.props.find(y=>y.id===a.prop),rt=q&&relDb(q);if(!rt)return;
       relPickPop(x,rt,relIdsOf(a.val),q.rlim===1,ids=>{a.val=ids.join(',');x.innerHTML=(ids.length?relChipsFor(rt,ids):'<span class="muted">Scegli pagine…</span>')+ico('chevron-down')})}
     else if(k==='topick')toMenu(x,i);
+    else if(k==='aflt'){const a=W.acts[i],t=ROOT.dbs[a.db];if(t)filterPop(x,false,{db:t,h:a,after:()=>{const l=x.querySelector('span');if(x.isConnected&&l)l.textContent=bFltLbl(a)}})}
     else if(k==='at'){const a=W.acts[i],ta=x.closest('.aunbox').querySelector('textarea'),from=ta.selectionStart,to=ta.selectionEnd,ev=isEvery();
       const tok=AU_TOK.concat(ev?[]:AU_TOKR).map(n=>['{'+n+'}',n,/Oggi|Data|Ora/.test(n)?'calendar':'user']);
       const pr=ev?[]:db.props.filter(q=>q.type!=='button').map(q=>['{Questa pagina.'+q.name+'}','Questa pagina · '+q.name,TI[q.type]||'document']);
@@ -4540,7 +4546,7 @@ function openAutoEditor(db,orig){
   const applyAF=(i,f,val)=>{if(i==='m'){W.mode=val;draw();return}const x=W.acts[+i];if(!x)return;x[f]=val;
     const d=tdbOf(x);
     if(f==='db'){
-      if(x.t==='editin'){const tt=ROOT.dbs[x.db],q=tt&&setProps(tt)[0];x.fprop='';x.prop=q?q.id:'';x.op=defOp(q);x.val=defVal(q)}}
+      if(x.t==='editin'){const tt=ROOT.dbs[x.db],q=tt&&setProps(tt)[0];x.filters=[];x.fjoin='and';x.prop=q?q.id:'';x.op=defOp(q);x.val=defVal(q)}}
     else if(f==='rel'){const rt=tdbOf(x),q=rt&&setProps(rt)[0];x.prop=q?q.id:'';x.op=defOp(q);x.val=defVal(q)}
     else if(f==='prop'){const q=d&&d.props.find(p=>p.id===x.prop);x.op=defOp(q);x.val=defVal(q)}
     else if(f==='op'){const q=d&&d.props.find(p=>p.id===x.prop);if(!q||!(isSel(q.type)||q.type==='relation'))x.val=undefined;else if(!x.val)x.val=defVal(q)}
@@ -4554,7 +4560,7 @@ function openAutoEditor(db,orig){
     x[f]=t.value;
     const d=tdbOf(x);
     if(f==='db'){
-      if(x.t==='editin'){const tt=ROOT.dbs[x.db],q=tt&&setProps(tt)[0];x.fprop='';x.prop=q?q.id:'';x.op=defOp(q);x.val=defVal(q)}}
+      if(x.t==='editin'){const tt=ROOT.dbs[x.db],q=tt&&setProps(tt)[0];x.filters=[];x.fjoin='and';x.prop=q?q.id:'';x.op=defOp(q);x.val=defVal(q)}}
     else if(f==='rel'){const rt=tdbOf(x),q=rt&&setProps(rt)[0];x.prop=q?q.id:'';x.op=defOp(q);x.val=defVal(q)}
     else if(f==='prop'){const q=d&&d.props.find(p=>p.id===x.prop);x.op=defOp(q);x.val=defVal(q)}
     else if(f==='op'){const q=d&&d.props.find(p=>p.id===x.prop);if(!q||!(isSel(q.type)||q.type==='relation'))x.val=undefined;else if(!x.val)x.val=defVal(q)}
