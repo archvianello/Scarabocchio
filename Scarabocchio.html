@@ -7190,6 +7190,8 @@ function popPromote(el){
 function popGhost(owner,html,key,rect,scroll){
   const g=document.createElement('div');g.className=owner.className+' popghost';g.style.cssText=owner.style.cssText;g.style.width=rect.width/ZF()+'px';g.innerHTML=html;
   g.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));
+  /* la copia non deve portarsi dietro la luce dell'hover (resterebbe ferma sotto quella nuova) */
+  g.querySelectorAll('.sc-luce').forEach(x=>x.remove());g.classList.remove('sc-conluce');
   document.body.insertBefore(g,owner);g._subY=owner._subY;g.style.left=rect.left/ZF()+'px';g.style.top=rect.top/ZF()+'px';g.scrollTop=scroll;
   POPSTACK.push({el:g,ghost:true,owner,key,anchor:popAnchor});
   g.addEventListener('click',e=>{
@@ -7201,6 +7203,7 @@ function popGhost(owner,html,key,rect,scroll){
     if(!sel||!owner.isConnected)return;
     const x=owner.querySelector(sel);if(x){if(x.matches('input,select,textarea'))x.focus();else x.click()}
   });
+  if(window.scLuce)scLuce.passa(owner,g,g.querySelector('.it.mit.on'));
 }
 /* dopo ogni clic: se il menu è passato a una sottopagina lascio accanto quella di partenza */
 function popNav(d,act,before){
@@ -7208,7 +7211,10 @@ function popNav(d,act,before){
   const key=popKey(d),mine=()=>POPSTACK.filter(x=>x.ghost&&x.owner===d);
   if(key!==before.key){
     const i=POPSTACK.findIndex(x=>x.ghost&&x.owner===d&&x.key===key);
-    if(i>=0){d._subY=POPSTACK[i].el._subY;POPSTACK.splice(i).forEach(x=>x.el.remove())}
+    if(i>=0){
+      const gh=POPSTACK[i].el,v=window.scLuce&&scLuce.voce(gh);
+      if(v&&v.dataset.p)scLuce.passa(gh,d,d.querySelector('.it[data-p="'+CSS.escape(v.dataset.p)+'"]'));
+      d._subY=POPSTACK[i].el._subY;POPSTACK.splice(i).forEach(x=>x.el.remove())}
     else if(/back/.test(act)){mine().forEach(x=>x.el.remove());POPSTACK=POPSTACK.filter(x=>!(x.ghost&&x.owner===d))}
     else popGhost(d,before.html,before.key,before.rect,before.scroll);
     const top=POPSTACK[POPSTACK.length-1];
@@ -7243,7 +7249,12 @@ function popup(anchor,o){
   d.addEventListener('click',up,true);d.addEventListener('input',up,true);
   d.addEventListener('click',e=>{
     const t=e.target.closest('[data-p]');if(!t||!o.click)return;
-    const act=t.dataset.p,before={key:popKey(d),html:d.innerHTML,rect:d.getBoundingClientRect(),scroll:d.scrollTop};
+    const act=t.dataset.p;
+    /* la voce che apre un sottomenu resta evidenziata nella copia del menu */
+    const apre=t.matches('.it.mit:not(.on)')&&!!t.querySelector('.mar,.pms');
+    if(apre)t.classList.add('on');
+    const before={key:popKey(d),html:d.innerHTML,rect:d.getBoundingClientRect(),scroll:d.scrollTop};
+    if(apre)t.classList.remove('on');
     const from=/back|close/.test(act)?null:{d,anchor:popAnchor,stack:POPSTACK.slice()};
     POPFROM=from;
     try{o.click(act,t,d,e)}finally{
@@ -7268,7 +7279,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;
 {let T=0,row=null,px=0,dx=0,dy=0;
   const ROW='.pop button.it,.pop button.mvr';
   /* le sezioni che si aprono verso il basso (Gruppi, Aspetto...) vanno solo cliccate */
-  const isSub=b=>!b.hasAttribute('aria-expanded')&&!b.querySelector('use[href$="chevron-down"]')&&!!b.querySelector('.pms,.mar,use[href$="chevron-right"]')&&!/back|close|^fmedit$/.test(b.dataset.p||'');
+  const isSub=b=>!b.hasAttribute('aria-expanded')&&!b.querySelector('use[href$="chevron-down"]')&&!!b.querySelector('.pms,.mar,use[href$="chevron-right"]')&&!/back|close|^fmedit$/.test(b.dataset.p||'')&&!b.matches('.mit[data-p="tr"],.mit[data-p="conn"]');
   const key=b=>[b.dataset.p,b.dataset.id,b.dataset.k,b.dataset.i,b.dataset.n].join('|');
   /* il menu dei blocchi ha già il suo passaggio del mouse */
   const own=m=>!!m.querySelector('.bsub,.mit[data-sub]');
@@ -16005,9 +16016,268 @@ async function fsCacheLoad(){
  +'body:has(.app[data-sb="closed"]) #fsBg{left:12px}'
  +'@media (max-width:800px){#fsBg{left:12px}}';
  document.head.appendChild(s)})();
+/* anello di sincronizzazione: stessa animazione dell'anello di progettiA */
+function fsAnello(box){
+box.innerHTML='<svg viewBox="0 0 200 200" aria-hidden="true"><g id="live"><path class="arc"/><path class="arc"/><path class="arc c" style="fill:none"/></g></svg>';
+const svg=box.firstChild;
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = v => Math.min(1, Math.max(0, v));
+const ease = v => (1 - Math.cos(Math.PI * clamp(v))) / 2;
+const NS = 'http://www.w3.org/2000/svg';
+const make = (tag, attrs, parent) => {
+  const el = document.createElementNS(NS, tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  parent.append(el);
+  return el;
+};
+/* anello: semicerchio sopra, quarto colorato a destra, quarto nero a sinistra */
+const parts = [[90, 180, 0, .25], [180, 360, .25, .75], [0, 90, .75, 1]];
+const pt = a => `${100 + 78 * Math.cos(a * Math.PI / 180)} ${100 + 78 * Math.sin(a * Math.PI / 180)}`;
+[...svg.querySelector('#live').children].forEach((p, i) => {
+  const [a, b] = parts[i];
+  p.setAttribute('d', `M${pt(a + 10)}A78 78 0 0 1 ${pt(b - 10)}`);
+});
+/* anello: il riempimento non si ferma; dopo il confine si strozza a nocciolina e si stacca */
+const live = svg.querySelector('#live');
+const arcs = [...live.children];
+const spans = [[90, 180], [180, 360], [360, 450]];
+const cols = ['var(--fg)', 'var(--fg)', 'var(--s)'];
+const bridges = [1, 2].map(() => [make('path', {}, live), make('circle', { r: 0 }, live), make('path', {}, live), make('path', {}, live)]);
+// inchiostro del colore nuovo: copia della striscia, visibile solo dentro un cerchio che parte dalla punta
+const inkClip = make('circle', { r: 0 }, make('clipPath', { id: 'inkclip' }, svg));
+const ink = make('g', { 'clip-path': 'url(#inkclip)' }, live);
+const inkStrand = make('path', {}, ink), inkCap = make('circle', { r: 0 }, ink);
+// gradi (51 al secondo): attesa oltre lo spicchio, momento dello stacco
+const WAIT = 15, BREAK = 55, SETTLE = 24;   // SETTLE: gradi in cui le due code tornano tonde
+const CAP = Math.asin(10 / 78) * 180 / Math.PI;   // gradi coperti da una punta tonda
+const xy = (deg, r) => [100 + r * Math.cos(deg * Math.PI / 180), 100 + r * Math.sin(deg * Math.PI / 180)];
+// striscia da a0 ad a1 con la vita stretta in "mid"; pinch = 1 la chiude
+function strand(a0, a1, mid, pinch) {
+  const out = [], back = [], n = Math.max(2, Math.ceil(a1 - a0));
+  for (let k = 0; k <= n; k++) {
+    const deg = a0 + (a1 - a0) * k / n;
+    const w = 10 * (1 - pinch * Math.exp(-(((deg - mid) / 9) ** 2)));
+    out.push(xy(deg, 78 + w));
+    back.unshift(xy(deg, 78 - w));
+  }
+  return `M${out.concat(back).join('L')}Z`;
+}
+// metà rimasta dopo lo stacco: q = 0 è la punta strozzata, q = 1 la punta tonda normale.
+// dir = 1 per la coda dello spicchio prima, -1 per quella dello spicchio nuovo
+function stub(mid, dir, q) {
+  const out = [], back = [], k = ease(q / .7);
+  const c = 10 + 3.5 * Math.sin(2 * Math.PI * clamp((q - .35) / .65)) * (1 - q);   // piccolo rimbalzo
+  const end = (c - CAP) * k;                // distanza della punta dal taglio
+  for (let n = 0; n <= 60; n++) {
+    const d = 20 - (20 - end) * Math.sin(Math.PI / 2 * n / 60);   // distanza dal taglio, più fitta in punta
+    const neck = 10 * (1 - Math.exp(-((d / 9) ** 2)));
+    const round = d >= c ? 10 : 10 * Math.sqrt(Math.max(0, 1 - ((c - d) / CAP) ** 2));
+    const w = neck + (round - neck) * k;
+    out.push(xy(mid - dir * d, 78 + w));
+    back.unshift(xy(mid - dir * d, 78 - w));
+  }
+  return `M${out.concat(back).join('L')}Z`;
+}
+/* primo spicchio: nasce a punta e poi la coda si arrotonda con lo stesso rimbalzo degli altri stacchi */
+const punta = make('path', {}, live);
+let gonfia = 1;
+function ring(v) {
+  const angle = 90 + 360 * v;
+  arcs.forEach((p, i) => {
+    const [a, b] = spans[i];
+    let tail = a + 10, tip = angle;
+    const t = angle - (a - 10);   // gradi percorsi oltre la fine dello spicchio precedente
+    if (i && !still) {
+      const [path, cap, before, after] = bridges[i - 1], joined = t >= 0 && t < BREAK;
+      path.style.fill = cap.style.fill = cols[i - 1];
+      path.setAttribute('d', joined ? strand(a - 20, angle, a, ease((t - WAIT) / (BREAK - WAIT))) : '');
+      const [x, y] = xy(angle, 78);
+      cap.setAttribute('cx', x);
+      cap.setAttribute('cy', y);
+      cap.setAttribute('r', joined ? 10 : 0);
+      if (cols[i] !== cols[i - 1]) {
+        // il colore risale dalla punta e arriva alla strozzatura proprio allo stacco
+        const flood = ease((t - WAIT) / (BREAK - WAIT));
+        inkStrand.style.fill = inkCap.style.fill = cols[i];
+        inkStrand.setAttribute('d', joined ? path.getAttribute('d') : '');
+        inkCap.setAttribute('cx', x);
+        inkCap.setAttribute('cy', y);
+        inkCap.setAttribute('r', joined && flood ? 10 : 0);
+        inkClip.setAttribute('cx', x);
+        inkClip.setAttribute('cy', y);
+        inkClip.setAttribute('r', joined ? flood * 156 * Math.sin(Math.max(0, t - 10) * Math.PI / 360) : 0);
+      }
+      const q = (t - BREAK) / SETTLE, settling = q >= 0 && q < 1;
+      if (joined) tip = 0;
+      before.style.fill = cols[i - 1];
+      after.style.fill = cols[i];
+      before.setAttribute('d', settling ? stub(a, 1, q) : '');
+      after.setAttribute('d', settling ? stub(a, -1, q) : '');
+      if (settling) tail = a + 20;   // la punta la disegna la goccia che si ritira
+    }
+    // mentre è unito, lo spicchio precedente lascia spazio alla striscia che si strozza
+    const next = spans[i + 1], u = next ? angle - (next[0] - 10) : -1;
+    if (!still && u >= 0 && u < BREAK + SETTLE) tip = next[0] - 20;
+    if (!i) {
+      const q = (angle - 135) / SETTLE, attiva = !still && q < 1;
+      if (attiva) tail = a + 20;   // la coda la disegna la stessa goccia degli stacchi
+      punta.setAttribute('d', attiva ? stub(a, -1, Math.max(0, q)) : '');
+      punta.style.fill = cols[0];
+      const [cx, cy] = xy(a + 14, 78);
+      const scala = gonfia === 1 ? '' : `translate(${cx} ${cy}) scale(${gonfia}) translate(${-cx} ${-cy})`;
+      punta.setAttribute('transform', scala);
+      p.setAttribute('transform', scala);
+    }
+    const len = p.getTotalLength(), at = deg => len * clamp((deg - a - 10) / (b - a - 20));
+    const from = at(tail), size = Math.max(0, at(tip) - from);
+    p.style.stroke = cols[i];
+    p.style.strokeDasharray = `${size} ${len * 2}`;
+    p.style.strokeDashoffset = -from;
+    p.style.opacity = size ? 1 : 0;
+  });
+  svg.setAttribute('aria-valuenow', Math.round(v * 100));
+}
+
+/* finale: ogni arco si divide in pillole in punti a distanza diversa. Il collo tra due pillole si
+   strozza a nocciolina (come toggle e pallini) e si stacca, le pillole rimbalzano come gelatina,
+   si raccolgono in pallini,
+   poi in fila, in senso orario, la coda raggiunge la testa (come le tab) e spariscono */
+const DRY = 3600;   // durata in ms: uscita dei pallini più lenta
+const dry = make('g', {}, svg);
+// punti di strozzatura per ogni arco: [gradi, ritardo]
+const CUTS = [
+  [[127, .07], [153, .02]],
+  [[209, .1], [228, .03], [251, .12], [269, 0], [312, .14]],
+  [[389, .04], [422, 0]]];
+const NECK = .36;            // durata della strozzatura (frazione di DRY)
+const GAP = 2 * CAP + 1.5;    // distanza finale tra i centri delle punte, in gradi
+const pills = [], necks = [];
+spans.forEach(([a, b], i) => {
+  const edges = [[a + 10, null], ...CUTS[i], [b - 10, null]];
+  edges.slice(1).forEach(([v, dv], k) => {
+    const [u, du] = edges[k];
+    pills.push({ i, u, v, du, dv, el: make('path', { fill: 'none', 'stroke-linecap': 'round' }, dry) });
+  });
+  CUTS[i].forEach(([at, delay]) => necks.push({ i, at, delay, el: make('path', {}, dry) }));
+});
+const opened = (delay, p) => delay === null ? 0 : GAP / 2 * ease((p - delay) / NECK / .55);
+// Le pillole grigie e quelle colorate hanno due code distinte: una alla volta.
+const grayPills = pills.filter(o => o.i < 2).sort((a, b) => b.v - a.v);
+const colorPills = pills.filter(o => o.i === 2).sort((a, b) => b.v - a.v);
+// rimbalzo dopo uno stacco: oscillazione che si smorza
+const wobble = (delay, p) => {
+  if (delay === null) return 0;
+  const t = clamp((p - delay - NECK * .9) / .24);
+  return Math.sin(3 * Math.PI * t) * (1 - t);
+};
+function drawPill(o, p) {
+  const t = clamp((p - o.go) / .155);
+  let u = o.u + opened(o.du, p), v = o.v - opened(o.dv, p);
+  if (v < u) u = v = (u + v) / 2;   // pezzo cortissimo: è già un pallino
+  // staccata, la pillola si raccoglie in un pallino (un po' più grosso se era lunga)
+  const born = Math.max(o.du ?? 0, o.dv ?? 0) + NECK * 1.2;
+  const k = ease((p - born) / .16);
+  const mid = (u + v) / 2, half = (v - u) / 2 * (1 - k);
+  const j = wobble(o.du, p) + wobble(o.dv, p);
+  const big = 10 - k * (3 - Math.min(2, (o.v - o.u - 15) / 4));   // pallini di misure diverse
+  // uscita: si gonfia appena, la testa scatta avanti, la coda la raggiunge e sparisce
+  const r = big * (1 + .1 * j + .2 * Math.sin(Math.PI * clamp(t / .45))) * (1 - ease((t - .55) / .45));
+  const head = mid + half + 18 * ease((t - .15) / .5);
+  const tail = mid - half + 18 * ease((t - .4) / .5);
+  o.el.setAttribute('d', `M${xy(tail, 78)}A78 78 0 0 1 ${xy(Math.max(head, tail + .01), 78)}`);
+  o.el.style.strokeWidth = 2 * r;
+  o.el.style.stroke = cols[o.i];
+  o.el.style.display = t < 1 ? '' : 'none';
+}
+// collo tra le due punte: q = strozzatura, back = le due codine che rientrano dopo lo stacco
+function drawNeck(o, p) {
+  const q = (p - o.delay) / NECK, gap = opened(o.delay, p), back = ease((q - 1) / .2);
+  const thin = ease((q - .1) / .9);
+  let d = '';
+  const piece = (from, to) => {
+    const out = [], ret = [];
+    for (let n = 0; n <= 40; n++) {
+      const t = from + (to - from) * n / 40;                  // 0 e 1 = centri delle due punte
+      const near = Math.min(t, 1 - t) * 2 * gap;              // gradi dalla punta più vicina
+      const cap = 10 * Math.sqrt(Math.max(0, 1 - (near / CAP) ** 2));
+      const w = (10 * (1 - thin * Math.sin(Math.PI * t) ** 2)) * (1 - back) + cap * back;
+      const deg = o.at - gap + 2 * gap * t;
+      out.push(xy(deg, 78 + w));
+      ret.unshift(xy(deg, 78 - w));
+    }
+    d += `M${out.concat(ret).join('L')}Z`;
+  };
+  if (q > 0 && q < 1) piece(0, 1);
+  else if (q >= 1 && back < 1) {
+    const reach = .5 - (.5 - Math.min(.5, CAP / (2 * gap))) * back;
+    piece(0, reach);
+    piece(1 - reach, 1);
+  }
+  o.el.setAttribute('d', d);
+  o.el.style.fill = cols[o.i];
+}
+
+let loader = 0, ringStart = 0, ringStep, pausaDa = 0;
+function load() {
+  cancelAnimationFrame(loader);
+  ringStart = performance.now();
+  pausaDa = 0;
+  const step = ringStep = now => {
+    if (!svg.isConnected) return;   // sincronizzazione finita: l'animazione si ferma
+    const start = ringStart;
+    // entrata: appare una sola goccia, con un piccolo rimbalzo, poi da lei cresce lo spicchio
+    const ENTRA = still ? 0 : 400, V0 = still ? 0 : 22 / 360;   // 22 gradi: la goccia a punta ha già un po’ di corpo
+    const e = ENTRA ? clamp((now - start) / ENTRA) - 1 : 0;
+    gonfia = e ? Math.max(0, 1 + 2.7 * e ** 3 + 1.7 * e ** 2) : 1;
+    const v = clamp(V0 + (now - start) / 7000);   // si muove da subito, mentre la goccia compare
+    ring(v);
+    // a caricamento finito l'anello fa il giro del logo
+    // lo spin parte nell’istante in cui l’ultimo spicchio si ferma (a 350 gradi su 360),
+    // già alla velocità dell’uscita: due giri ogni DRY millisecondi
+    const FINE = still ? 7000 : 7000 * (350 / 360 - V0);
+    const giro = still ? 0 : Math.max(0, now - start - FINE) * 720 / DRY;
+    const turn = `rotate(${giro} 100 100)`;
+    live.setAttribute('transform', turn);
+    // poi l'inchiostro si asciuga e sparisce, insieme alla percentuale
+    // comincia mentre l'anello sta ancora girando: nessuna pausa
+    const out = clamp((now - start - FINE - (still ? 0 : 300)) / (still ? 1 : DRY));
+    const wet = out > 0 && out < 1;
+    live.style.display = out > 0 ? 'none' : '';
+    dry.style.display = wet ? '' : 'none';
+    if (wet) {
+      // Prima spariscono i grigi, uno alla volta; poi i colorati, uno alla volta.
+      const grayP = clamp(out / .56);
+      const colorP = clamp((out - .56) / .28);
+      const sequence = (items, p, lastIsFinal = false) => {
+        const count = lastIsFinal ? items.length - 1 : items.length;
+        items.forEach((o, rank) => {
+          if (rank >= count) { o.el.style.display = 'none'; return; }
+          o.go = rank * .105;
+          drawPill(o, p);
+        });
+      };
+      sequence(grayPills, grayP);
+      sequence(grayPills, grayP);
+      sequence(colorPills, colorP);
+      necks.forEach(o => { o.el.style.display = 'none'; });
+      dry.setAttribute('transform', turn);   // stessa rotazione, senza scatti
+    }
+    svg.style.visibility = out < 1 ? '' : 'hidden';
+    // riparte appena sparisce l’ultima goccia (a due terzi dell’uscita), senza tempi morti
+    if (now - start < FINE + (still ? 0 : 300 + DRY * .665)) loader = requestAnimationFrame(step);
+    else if (box._dopo) box._dopo();
+    else load();
+  };
+  loader = requestAnimationFrame(step);
+}
+
+load();
+}
 function fsBg(st){
   let b=$('fsBg');
-  if(!st){if(b)b.remove();return}
+  // sincronizzazione finita: l'anello completa il giro prima di sparire
+  if(!st){if(b){if(b.querySelector('svg'))b._dopo=()=>b.remove();else b.remove()}return}
+  if(b)b._dopo=null;
   if(!b){b=document.createElement('button');b.id='fsBg';b.type='button';document.body.appendChild(b);
     b.addEventListener('click',async()=>{
       if(!/fs-(perm|err)/.test(b.className))return;
@@ -16016,7 +16286,7 @@ function fsBg(st){
   b.className='fs-'+st;
   b.textContent={sync:'',perm:'Sincronizzazione in pausa: clicca per riattivarla',err:'Errore di sincronizzazione: clicca per riprovare'}[st]||'';
   b.title=st==='err'?(FSX.msg||''):'';
-  if(st==='sync'){b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9" pathLength="100"/></svg>';b.title='Sincronizzazione in corso…';b.setAttribute('aria-label',b.title)}
+  if(st==='sync'){if(!b.querySelector('svg'))fsAnello(b);b.title='Sincronizzazione in corso…';b.setAttribute('aria-label',b.title)}
   else b.removeAttribute('aria-label');
 }
 async function fsBoot(){
@@ -20407,12 +20677,10 @@ input[type=checkbox]:not(.tgsw):not([role=switch]):not(.leaflet-control-layers-s
 @keyframes gz-scrivi{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 :is(.it .sw,.sw2){display:inline-block;position:relative;flex:none}
 /* anello di sincronizzazione */
-#fsBg.fs-sync{padding:0;border:0;background:none;box-shadow:none;width:24px;height:24px}
-#fsBg svg{display:block;width:24px;height:24px;fill:none;stroke-width:3.6;stroke-linecap:round;animation:gz-gira 1.4s linear infinite}
-#fsBg circle{stroke:var(--fg)}
-#fsBg circle+circle{stroke:var(--accent);animation:gz-riempi 1.4s ease-in-out infinite}
-@keyframes gz-gira{to{transform:rotate(360deg)}}
-@keyframes gz-riempi{0%{stroke-dasharray:1 100;stroke-dashoffset:0}50%{stroke-dasharray:45 100;stroke-dashoffset:-15}100%{stroke-dasharray:1 100;stroke-dashoffset:-100}}
+#fsBg.fs-sync{padding:0;border:0;background:none;box-shadow:none;width:32px;height:32px}
+#fsBg svg{display:block;width:32px;height:32px;--s:var(--accent)}
+#fsBg .arc{fill:none;stroke-width:20;stroke-linecap:round}
+#fsBg .c{stroke:var(--s);fill:var(--s)}
 @media (prefers-reduced-motion:reduce){.gz-go,.gz-go::after{animation:none!important}}
 </style>
 <script>
@@ -20535,7 +20803,7 @@ b-bolle i{position:absolute;left:0;top:0;width:9px;height:9px;border-radius:50%;
   const stati=new WeakMap();
   const crea=menu=>{
     const luce=document.createElement('span');luce.className='sc-luce';luce.setAttribute('aria-hidden','true');
-    let ora=null,meta,vel=[0,0,0,0],giro=0,prima,voce=null;
+    let ora=null,meta,vel=[0,0,0,0],giro=0,prima,voce=null,tieni=0;
     const disegna=()=>Object.assign(luce.style,{transform:`translate(${ora[0]}px,${ora[1]}px)`,width:ora[2]-ora[0]+'px',height:ora[3]-ora[1]+'px'});
     const passo=t=>{
       const dt=Math.max(0,Math.min(.032,(t-prima)/1000));prima=t;
@@ -20553,6 +20821,7 @@ b-bolle i{position:absolute;left:0;top:0;width:9px;height:9px;border-radius:50%;
       giro=fermo?0:requestAnimationFrame(passo);
     };
     const sposta=riga=>{
+      if(!menu.isConnected)return;
       voce=riga||null;
       if(!luce.isConnected)menu.append(luce);   // il menu si è ridisegnato: stessa luce, stessa posizione
       if(!riga){luce.style.opacity=0;return}
@@ -20560,13 +20829,8 @@ b-bolle i{position:absolute;left:0;top:0;width:9px;height:9px;border-radius:50%;
       const x=(r.left-m.left)/z-menu.clientLeft+menu.scrollLeft,y=(r.top-m.top)/z-menu.clientTop+menu.scrollTop;
       const nuova=[x,y,x+r.width/z,y+r.height/z];
       if(meta&&luce.style.opacity==='1'&&nuova.every((v,i)=>Math.abs(v-meta[i])<.5))return;
-      // se tra la voce di partenza e quella di arrivo c'è un separatore, non ci si allunga sopra la linea
-      const oltre=meta&&[...menu.querySelectorAll('.sep,hr,h5')].some(l=>{
-        const q=l.getBoundingClientRect(),ly=(q.top+q.height/2-m.top)/z-menu.clientTop+menu.scrollTop;
-        return q.height>0&&ly>Math.min(meta[1],y)&&ly<Math.max(meta[3],y+r.height/z);
-      });
       meta=nuova;
-      const subito=oltre||!ora||luce.style.opacity!=='1'||matchMedia('(prefers-reduced-motion:reduce)').matches;
+      const subito=!ora||luce.style.opacity!=='1'||matchMedia('(prefers-reduced-motion:reduce)').matches;
       luce.style.opacity=1;
       if(subito){cancelAnimationFrame(giro);giro=0;ora=[...meta];vel=[0,0,0,0];disegna()}
       else if(!giro){prima=performance.now();giro=requestAnimationFrame(passo)}
@@ -20578,9 +20842,26 @@ b-bolle i{position:absolute;left:0;top:0;width:9px;height:9px;border-radius:50%;
     new MutationObserver(lista=>{
       if(lista.every(x=>x.target===luce||[...x.addedNodes].includes(luce)))return;
       const scelta=menu.matches('.slashmenu')&&menu.querySelector('.it.on');
-      sposta(scelta||(voce&&voce.isConnected&&menu.matches(':hover')?voce:ferma()));
+      sposta(scelta||(voce&&voce.isConnected&&(menu.matches(':hover')||performance.now()<tieni)?voce:ferma()));
     }).observe(menu,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+    sposta.leggi=()=>ora&&luce.style.opacity==='1'?{ora:[...ora],vel:[...vel],voce}:null;
+    // riparte dal punto (e con lo slancio) in cui era la luce nel menu di prima
+    sposta.prendi=(st,riga)=>{
+      cancelAnimationFrame(giro);giro=0;ora=[...st.ora];vel=[...st.vel];meta=[...st.ora];
+      luce.style.transition='none';menu.append(luce);luce.style.opacity=1;disegna();
+      luce.offsetWidth;luce.style.transition='';
+      tieni=performance.now()+200;sposta(riga);
+      if(!giro){prima=performance.now();giro=requestAnimationFrame(passo)}
+    };
     return sposta;
+  };
+  window.scLuce={
+    voce:menu=>stati.get(menu)?.leggi()?.voce,
+    passa:(da,a,riga)=>{
+      const st=stati.get(da)?.leggi();if(!st||!riga)return;
+      if(!stati.has(a))stati.set(a,crea(a));
+      stati.get(a).prendi(st,riga);
+    }
   };
   const muovi=riga=>{
     const menu=riga?.closest(MENU);if(!menu)return;
