@@ -1002,7 +1002,7 @@ body.bdragging .bh button,body.bdragging .bh button:hover,body.bdragging .bh but
 .blk[data-type="h1"] .blk-t{font-size:1.9em;font-weight:700;line-height:1.25;margin-top:.5em;font-family:var(--font-head)}
 .blk[data-type="h2"] .blk-t{font-size:1.5em;font-weight:650;line-height:1.3;margin-top:.4em;font-family:var(--font-head)}
 .chk.bk{margin:7px 4px 0 3px}
-.blk.done .blk-t{color:var(--muted);text-decoration:line-through}
+.blk.done .blk-t{text-decoration:line-through}
 .edtail{min-height:110px;cursor:text}
 .slashmenu{z-index:70;width:300px}
 .slashmenu h5{text-transform:none;letter-spacing:0;font-size:12px;font-weight:600;color:var(--muted);padding:8px 8px 4px;margin:0}
@@ -10342,9 +10342,76 @@ function btnPanelHTML(b){
   <div class="bsec">Quando</div><div class="bcard bwhen"><span class="bai">${ico('cursor-click')}</span><span><b>Il pulsante</b> viene cliccato</span></div><div class="bflow" aria-hidden="true"><i></i></div>
   <div class="bsec">Fai</div>${acts.map((a,i)=>btnActHTML(a,i,acts.length,b)).join('')}<button type="button" class="bcard badd" data-ed="btnadd"><span class="bai">${ico('add')}</span><span>${acts.length?'Aggiungi azione':'Nuova azione'}</span></button><button type="button" class="bdone" data-ed="btndone">Fine</button></div>`);
 }
+/* effetto al clic del blocco Pulsante: le tre animazioni di progettiA */
+const BFX=[['','Nessuna'],['onde','Onde'],['confetti','Confetti']];
+const bfxSvg=d=>`<svg class="ic" aria-hidden="true" viewBox="0 0 16 16" style="fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round"><path d="${d}"/></svg>`;
+const BFX_IC={clic:bfxSvg('M6.5 14l-3-4c-.7-1 .5-2 1.5-1l1 1V5a1 1 0 0 1 2 0v3.5l3.5.8c.8.2 1.2.9 1 1.7L11.8 14M4.3 6.3a3 3 0 1 1 5.4 0'),no:bfxSvg('M8 2a6 6 0 1 0 0 12a6 6 0 1 0 0-12M6 6l4 4M10 6l-4 4'),onde:bfxSvg('M2 6c2-2 4-2 6 0s4 2 6 0M2 11c2-2 4-2 6 0s4 2 6 0'),confetti:bfxSvg('M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3M3.4 3.4l2.1 2.1M10.5 10.5l2.1 2.1M12.6 3.4l-2.1 2.1M5.5 10.5l-2.1 2.1')};
+/* come in progettiA: dopo il clic l'hover sparisce e torna 1 secondo dopo la fine dell'animazione */
+const BFX_ATTESA=new Map();
+const bfxQuali=id=>document.querySelectorAll(`.btnblk[data-id="${id}"] .bbtn`);
+function bfxZitto(id,ms){
+  clearTimeout(BFX_ATTESA.get(id));
+  bfxQuali(id).forEach(x=>x.classList.add('senza-hover'));
+  BFX_ATTESA.set(id,setTimeout(()=>{BFX_ATTESA.delete(id);bfxQuali(id).forEach(x=>x.classList.remove('senza-hover'))},ms));
+}
+// l'hover si toglie già alla pressione; se si rilascia fuori torna subito
+addEventListener('pointerdown',e=>{
+  const x=e.button===0&&e.target.closest?.('.btnblk .bbtn');if(!x)return;
+  const id=x.closest('.btnblk').dataset.id;x.classList.add('senza-hover');
+  const lascia=()=>{
+    removeEventListener('pointerup',lascia);removeEventListener('pointercancel',lascia);
+    setTimeout(()=>{if(!BFX_ATTESA.has(id))bfxQuali(id).forEach(y=>y.classList.remove('senza-hover'))});
+  };
+  addEventListener('pointerup',lascia);addEventListener('pointercancel',lascia);
+},true);
+function btnFx(btn,b){
+  const calmo=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  bfxZitto(b.id,(calmo?200:b.fx==='onde'?1600:b.fx==='confetti'?850:450)+1000);
+  const su='inset 0 0 0 rgba(0,0,0,0)',giu='inset 0 3px 7px rgba(0,0,0,.2)';
+  const bordo=getComputedStyle(btn).borderTopColor;
+  // il pulsante affonda e risale (è tutto l'effetto di «Nessuna»)
+  btn.animate([{boxShadow:giu},{boxShadow:giu,offset:.25},{boxShadow:giu,offset:.55},{boxShadow:su,borderColor:bordo}],{duration:calmo?200:450,easing:'ease-out'});
+  if(calmo)return;
+  if(b.fx==='onde'){
+    btn.querySelector('b-onda')?.remove();
+    const onda=document.createElement('b-onda');onda.setAttribute('aria-hidden','true');
+    onda.innerHTML=[...btn.children].map(c=>c.outerHTML).join('');
+    btn.append(onda);
+    const morbido=v=>{v=Math.min(1,Math.max(0,v));return v*v*(3-2*v)};
+    const forma=(da,a,fase)=>{
+      const sopra=Array.from({length:81},(_,i)=>{
+        const x=da+(a-da)*i/80,cresta=48+20*Math.sin((x/55-fase)*Math.PI*2),d=Math.min(1,Math.max(0,Math.min(x-da,a-x)/30));
+        return `${x.toFixed(1)}% ${(100-(100-cresta)*Math.sqrt(d*(2-d))).toFixed(1)}%`;
+      });
+      return `polygon(${sopra.join(',')},${a}% 100%,${da}% 100%)`;
+    };
+    let ora0=btn;const inizio=performance.now();
+    const passo=ora=>{
+      const p=Math.min(1,Math.max(0,(ora-inizio)/1600));
+      // se le azioni ridisegnano la pagina, l'onda continua sul pulsante nuovo
+      if(!ora0.isConnected){ora0=document.querySelector(`.btnblk[data-id="${b.id}"] .bbtn`);if(!ora0)return;ora0.append(onda)}
+      onda.style.clipPath=forma(-30+130*morbido((p-.6)/.4),130*morbido(p/.4),p*2);
+      if(p<1)requestAnimationFrame(passo);else onda.remove();
+    };
+    passo(inizio);
+  }else if(b.fx==='confetti'){
+    const r=btn.getBoundingClientRect(),q=document.createElement('b-bolle');
+    (btn.closest('dialog,[popover]')||document.body).append(q);
+    // si misura dove finisce davvero, per restare sul pulsante anche con zoom o scala
+    q.style.cssText='left:0;top:0;width:100px';
+    const m=q.getBoundingClientRect(),z=m.width/100||1;
+    q.style.cssText=`left:${(r.left+r.width/2-m.left)/z}px;top:${(r.top+r.height/2-m.top)/z}px`;
+    for(let i=0;i<30;i++){
+      const x=document.createElement('i'),ang=Math.random()*Math.PI*2,dist=35+Math.random()*75;
+      x.style.setProperty('--dx',Math.cos(ang)*dist+'px');x.style.setProperty('--dy',Math.sin(ang)*dist+'px');
+      q.append(x);
+    }
+    setTimeout(()=>q.remove(),900);
+  }
+}
 function btnBlkHTML(b,handles){
   const ic=b.icon&&ICONS[b.icon]?icoC(b.icon,b.iconColor):'';
-  return `<div class="blk btnblk" data-id="${b.id}" data-type="button" data-color="${b.color||''}" data-bg="${b.bg||''}">${handles}<div class="bc"><div class="brow"><button type="button" class="bbtn${ic&&!b.label?' bico':''}" data-ed="btnrun"${ic&&!b.label?' aria-label="Pulsante"':''}>${ic}<span${ic&&!b.label?' hidden':''}>${esc(b.label||(ic?'':'Nuovo pulsante'))}</span>${btnWarn(b)?`<span class="bwarn" title="${esc(btnWarn(b))}" aria-label="${esc(btnWarn(b))}">⚠</span>`:''}</button><button type="button" class="tbi bgear" data-ed="btnedit" aria-label="Impostazioni del pulsante" title="Impostazioni del pulsante" aria-expanded="${!!b.edit}">${ico('gear')}</button></div>${b.edit?btnPanelHTML(b):''}</div></div>`;
+  return `<div class="blk btnblk" data-id="${b.id}" data-type="button" data-color="${b.color||''}" data-bg="${b.bg||''}">${handles}<div class="bc"><div class="brow"><button type="button" class="bbtn${ic&&!b.label?' bico':''}${BFX_ATTESA.has(b.id)?' senza-hover':''}" data-ed="btnrun"${ic&&!b.label?' aria-label="Pulsante"':''}>${ic}<span${ic&&!b.label?' hidden':''}>${esc(b.label||(ic?'':'Nuovo pulsante'))}</span>${btnWarn(b)?`<span class="bwarn" title="${esc(btnWarn(b))}" aria-label="${esc(btnWarn(b))}">⚠</span>`:''}</button><button type="button" class="tbi bgear" data-ed="btnedit" aria-label="Impostazioni del pulsante" title="Impostazioni del pulsante" aria-expanded="${!!b.edit}">${ico('gear')}</button></div>${b.edit?btnPanelHTML(b):''}</div></div>`;
 }
 function btnParse(txt){
   return String(txt||'').split('\n').filter(l=>l.trim()!=='').map(l=>{
@@ -10510,7 +10577,7 @@ document.addEventListener('click',e=>{
   const c=imgCtx(el);if(!c||c.b.type!=='button')return;
   const {ed,b}=c,a=el.dataset.ed,ar=b.acts||(b.acts=[]),aid=(el.closest('.bact')||{dataset:{}}).dataset.a,ix=ar.findIndex(x=>x.id===aid);
   e.preventDefault();e.stopPropagation();
-  if(a==='btnrun'){btnRun(ed,b);return}
+  if(a==='btnrun'){btnFx(el,b);btnRun(ed,b);return}
   if(a==='btnedit'){b.edit=!b.edit;renderEditor(ed,null);return}
   if(a==='btndone'){b.edit=false;touchB(b);renderEditor(ed,null);return}
   if(a==='btnadd'){btnAddMenu(el,ed,b);return}
@@ -12882,14 +12949,14 @@ function blockMenu(anchor,ed,id,o){
   if(!multi)bsSet(ed,[id]);
   const cur=()=>{const L=edList(ed);return L?L.filter(b=>ids.includes(b.id)):[]};
   const bs0=cur(),one=ids.length===1,allText=bs0.length>0&&bs0.every(b=>isText(b.type)),allCol=bs0.length>0&&bs0.every(b=>isText(b.type)||b.type==='rec'||b.type==='button');
-  const kind=!one?ids.length+' blocchi':isCalT(b0.type)?'Callout':b0.type==='database'?((ROOT.dbs[b0.db]&&ROOT.dbs[b0.db].src)?'Vista collegata':'Database'):b0.type==='page'?'Pagina':isCols(b0.type)?'Colonne':isDiv(b0.type)?'Separatore':b0.type==='table'?'Tabella':b0.type==='file'?'File':b0.type==='image'?'Immagine':b0.type==='board'?'Lavagna':b0.type==='rec'?'Registrazione':'Testo';
+  const kind=!one?ids.length+' blocchi':isCalT(b0.type)?'Callout':b0.type==='database'?((ROOT.dbs[b0.db]&&ROOT.dbs[b0.db].src)?'Vista collegata':'Database'):b0.type==='page'?'Pagina':isCols(b0.type)?'Colonne':isDiv(b0.type)?'Separatore':b0.type==='table'?'Tabella':b0.type==='file'?'File':b0.type==='image'?'Immagine':b0.type==='board'?'Lavagna':b0.type==='rec'?'Registrazione':b0.type==='button'?'Pulsante':'Testo';
   const bad=new Set();
   bs0.forEach(b=>{if(b.type==='page'&&b.page){bad.add(b.page);descIds(b.page).forEach(x=>bad.add(x))}});
   const curId=rootEd(ed).dataset.owner==='page'?ROOT.cur:null;
   const types=BT.filter(x=>x.t!=='database'&&x.t!=='dblink'&&x.t!=='page'&&x.t!=='image'&&x.t!=='board'&&x.t!=='rec'&&x.t!=='button'&&x.t!=='table'&&x.t!=='cell'&&!isCols(x.t)&&!isDiv(x.t));
 
   const groups=()=>[
-    [one&&b0.type==='cell'&&{k:'cellset',l:'Impostazioni cella',ic:ico('table')},one&&b0.type==='table'&&{k:'tdb',l:'Trasforma in database',ic:MI.turn},one&&b0.type==='table'&&{k:'tfit',l:'Adatta alla larghezza',ic:ico('arrows-horizontal'),tg:!!(b0.tbl&&b0.tbl.fit)},one&&b0.type==='table'&&{k:'thr',l:'Riga di intestazione',ic:ico('row'),tg:!!(b0.tbl&&b0.tbl.hr)},one&&b0.type==='table'&&{k:'thc',l:'Colonna di intestazione',ic:ico('column'),tg:!!(b0.tbl&&b0.tbl.hc)},one&&b0.type==='database'&&{k:'dbtitle',l:'Titolo del database',ic:MI.turn,sub:1},allText&&{k:'turn',l:'Trasforma in',ic:MI.turn,sub:1},allCol&&{k:'color',l:'Colore',ic:MI.color,sub:1},one&&b0.type==='button'&&{k:'bico',l:'Modifica icona',ic:ico('smile')},one&&isDiv(b0.type)&&{k:'dvs',l:'Stile della linea',ic:ico('divider-h'),sub:1},one&&isDiv(b0.type)&&{k:'dvw',l:'Spessore',ic:ico('divider-h'),sub:1},one&&isDiv(b0.type)&&{k:'dvc',l:'Colore',ic:MI.color,sub:1},one&&isCalT(b0.type)&&{k:'cicon',l:'Modifica icona',ic:ico('smile')},one&&b0.type==='file'&&{k:'fileset',l:'Sostituisci il file',ic:ico('upload')},one&&b0.type==='board'&&{k:'bdopen',l:'Apri la lavagna',ic:ico('pencil')}],
+    [one&&b0.type==='cell'&&{k:'cellset',l:'Impostazioni cella',ic:ico('table')},one&&b0.type==='table'&&{k:'tdb',l:'Trasforma in database',ic:MI.turn},one&&b0.type==='table'&&{k:'tfit',l:'Adatta alla larghezza',ic:ico('arrows-horizontal'),tg:!!(b0.tbl&&b0.tbl.fit)},one&&b0.type==='table'&&{k:'thr',l:'Riga di intestazione',ic:ico('row'),tg:!!(b0.tbl&&b0.tbl.hr)},one&&b0.type==='table'&&{k:'thc',l:'Colonna di intestazione',ic:ico('column'),tg:!!(b0.tbl&&b0.tbl.hc)},one&&b0.type==='database'&&{k:'dbtitle',l:'Titolo del database',ic:MI.turn,sub:1},allText&&{k:'turn',l:'Trasforma in',ic:MI.turn,sub:1},allCol&&{k:'color',l:'Colore',ic:MI.color,sub:1},one&&b0.type==='button'&&{k:'bfx',l:'Effetto al clic',ic:BFX_IC.clic,sub:1},one&&b0.type==='button'&&{k:'bico',l:'Modifica icona',ic:ico('smile')},one&&isDiv(b0.type)&&{k:'dvs',l:'Stile della linea',ic:ico('divider-h'),sub:1},one&&isDiv(b0.type)&&{k:'dvw',l:'Spessore',ic:ico('divider-h'),sub:1},one&&isDiv(b0.type)&&{k:'dvc',l:'Colore',ic:MI.color,sub:1},one&&isCalT(b0.type)&&{k:'cicon',l:'Modifica icona',ic:ico('smile')},one&&b0.type==='file'&&{k:'fileset',l:'Sostituisci il file',ic:ico('upload')},one&&b0.type==='board'&&{k:'bdopen',l:'Apri la lavagna',ic:ico('pencil')}],
     [one&&{k:'link',l:'Copia link al blocco',ic:MI.link,sc:'Alt+Shift+L'},{k:'dup',l:'Duplica',ic:MI.dup,sc:'Ctrl+D'},{k:'move',l:'Sposta in',ic:MI.move,sc:'Ctrl+Shift+P',sub:1},{k:'del',l:'Elimina',ic:MI.del,sc:'Del'}],
     [one&&isText(b0.type)&&{k:'sug',l:'Suggerisci modifiche',ic:MI.sug,sc:'Ctrl+Shift+Alt+X'}]
   ].map(g=>g.filter(Boolean)).filter(g=>g.length);
@@ -12924,6 +12991,7 @@ function blockMenu(anchor,ed,id,o){
   };
   const subHTML=k=>{
     const bsx=cur();
+    if(k==='bfx'){const v=(bsx[0]||b0).fx||'';return BFX.map(([f,n])=>`<button type="button" class="it" data-p="fx" data-v="${f}"><span class="mic">${BFX_IC[f||'no']}</span><span class="mtx">${n}</span>${v===f?CKS:''}</button>`).join('')}
     if(k==='turn'){
       const t0=bsx.length&&bsx.every(b=>b.type===bsx[0].type)?bsx[0].type:null;
       return '<h5>Trasforma in</h5>'+types.map(x=>`<button type="button" class="it tn" data-p="to" data-t="${x.t}"><span class="sli">${ico(x.ic)}</span><span class="mtx">${esc(x.l)}</span>${t0===x.t?CKS:''}</button>`).join('');
@@ -12985,6 +13053,7 @@ function blockMenu(anchor,ed,id,o){
       else if(a==='tfit'||a==='thr'||a==='thc'){tblToggle(ed,id,a);dd.refresh()}
       else if(a==='bdopen'){closePop();setTimeout(()=>bdOpen(b0,false),0)}
       else if(a==='fileset'){closePop();const an=ed.querySelector('.blk[data-id="'+id+'"] .bc')||anchor;setTimeout(()=>filePop(an,ed,id),0)}
+      else if(a==='fx'){closePop();const x=cur()[0]||b0;x.fx=t.v||'';touchB(x);save()}
       else if(a==='bico'){closePop();b0.edit=true;renderEditor(ed,null);setTimeout(()=>{const x=document.querySelector(`.btnblk[data-id="${id}"] [data-ed="btnicon"]`);if(x)x.click()},0)}
       else if(a==='cicon'){closePop();const an=blockEl(ed,id)&&blockEl(ed,id).closest('.blk')||anchor;setTimeout(()=>calloutIconPop(an,ed,id),0)}
       else if(a==='tc'||a==='bg'){closePop();opColor(ed,ids,a,t.c||'')}
@@ -15945,8 +16014,10 @@ function fsBg(st){
       try{fsBg('sync');if(await fsPerm(FSX.h,true))await fsSync(true);fsBg(FSX.st==='err'||FSX.st==='perm'?FSX.st:'')}catch(e){fsBg('err')}
     })}
   b.className='fs-'+st;
-  b.textContent={sync:'Sincronizzazione in corso…',perm:'Sincronizzazione in pausa: clicca per riattivarla',err:'Errore di sincronizzazione: clicca per riprovare'}[st]||'';
+  b.textContent={sync:'',perm:'Sincronizzazione in pausa: clicca per riattivarla',err:'Errore di sincronizzazione: clicca per riprovare'}[st]||'';
   b.title=st==='err'?(FSX.msg||''):'';
+  if(st==='sync'){b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9" pathLength="100"/></svg>';b.title='Sincronizzazione in corso…';b.setAttribute('aria-label',b.title)}
+  else b.removeAttribute('aria-label');
 }
 async function fsBoot(){
   if(!SYNC.auto){fsGateOff();return}
@@ -20296,4 +20367,228 @@ apply();paint();
 .pop::-webkit-scrollbar-thumb:hover{background:linear-gradient(color-mix(in srgb,var(--fg) 38%,transparent),color-mix(in srgb,var(--fg) 38%,transparent)) .5px 0/3px 100% no-repeat}
 }
 </style>
+<style id="gz-controlli">
+:root:root:root input.tgsw{background:linear-gradient(var(--accent),var(--accent)) no-repeat right/0% 100% color-mix(in srgb,var(--fg) 30%,transparent);transition:none;overflow:hidden}
+:root:root:root input.tgsw:checked{background-size:100% 100%}
+:root:root:root input.tgsw.gz-go{animation:tg-bg-off .42s cubic-bezier(.45,0,.35,1)}
+:root:root:root input.tgsw:checked.gz-go{animation:tg-bg-on .42s cubic-bezier(.45,0,.35,1)}
+@keyframes tg-bg-on{from{background-size:0% 100%}to{background-size:100% 100%}}
+@keyframes tg-bg-off{from{background-size:100% 100%}to{background-size:0% 100%}}
+input.tgsw::after{content:''!important;position:absolute!important;inset:0!important;width:auto!important;height:auto!important;border-radius:0!important;box-shadow:none!important;background:#fff!important;transform:none!important;transition:none!important;clip-path:path('M8.00 2.00A4.80 4.80 0 0 0 8.00 2.00A6 6 0 1 1 8.00 14.00A4.80 4.80 0 0 0 8.00 14.00A6 6 0 1 1 8.00 2.00Z')}
+input.tgsw:checked::after{clip-path:path('M20.00 2.00A4.80 4.80 0 0 0 20.00 2.00A6 6 0 1 1 20.00 14.00A4.80 4.80 0 0 0 20.00 14.00A6 6 0 1 1 20.00 2.00Z')}
+input.tgsw.gz-go::after{animation:tg-off .45s linear}
+input.tgsw:checked.gz-go::after{animation:tg-on .45s linear}
+@keyframes tg-on{0.00%{clip-path:path('M8.00 2.00A4.80 4.80 0 0 0 8.00 2.00A6 6 0 1 1 8.00 14.00A4.80 4.80 0 0 0 8.00 14.00A6 6 0 1 1 8.00 2.00Z')}3.57%{clip-path:path('M8.00 2.00A4.80 4.80 0 0 0 8.01 2.00A6 6 0 1 1 8.01 14.00A4.80 4.80 0 0 0 8.00 14.00A6 6 0 1 1 8.00 2.00Z')}7.14%{clip-path:path('M8.03 2.00A4.80 4.80 0 0 0 8.08 2.00A6 6 0 1 1 8.08 14.00A4.80 4.80 0 0 0 8.03 14.00A6 6 0 1 1 8.03 2.00Z')}10.71%{clip-path:path('M8.10 2.00A4.80 4.80 0 0 0 8.26 2.00A6 6 0 1 1 8.26 14.00A4.80 4.80 0 0 0 8.10 14.00A6 6 0 1 1 8.10 2.00Z')}14.29%{clip-path:path('M8.23 2.00A4.80 4.80 0 0 0 8.61 2.00A6 6 0 1 1 8.61 14.00A4.80 4.80 0 0 0 8.23 14.00A6 6 0 1 1 8.23 2.00Z')}17.86%{clip-path:path('M8.46 2.02A4.80 4.80 0 0 0 9.19 2.02A6 6 0 1 1 9.19 13.98A4.80 4.80 0 0 0 8.46 13.98A6 6 0 1 1 8.46 2.02Z')}21.43%{clip-path:path('M8.79 2.05A4.80 4.80 0 0 0 10.05 2.05A6 6 0 1 1 10.05 13.95A4.80 4.80 0 0 0 8.79 13.95A6 6 0 1 1 8.79 2.05Z')}25.00%{clip-path:path('M9.25 2.13A4.80 4.80 0 0 0 11.26 2.13A6 6 0 1 1 11.26 13.87A4.80 4.80 0 0 0 9.25 13.87A6 6 0 1 1 9.25 2.13Z')}28.57%{clip-path:path('M9.86 2.29A4.80 4.80 0 0 0 12.82 2.29A6 6 0 1 1 12.82 13.71A4.80 4.80 0 0 0 9.86 13.71A6 6 0 1 1 9.86 2.29Z')}32.14%{clip-path:path('M10.41 2.49A4.80 4.80 0 0 0 14.19 2.49A6 6 0 1 1 14.19 13.51A4.80 4.80 0 0 0 10.41 13.51A6 6 0 1 1 10.41 2.49Z')}35.71%{clip-path:path('M10.86 2.65A4.80 4.80 0 0 0 15.21 2.65A6 6 0 1 1 15.21 13.35A4.80 4.80 0 0 0 10.86 13.35A6 6 0 1 1 10.86 2.65Z')}39.29%{clip-path:path('M11.26 2.76A4.80 4.80 0 0 0 15.95 2.76A6 6 0 1 1 15.95 13.24A4.80 4.80 0 0 0 11.26 13.24A6 6 0 1 1 11.26 2.76Z')}42.86%{clip-path:path('M11.66 2.81A4.80 4.80 0 0 0 16.47 2.81A6 6 0 1 1 16.47 13.19A4.80 4.80 0 0 0 11.66 13.19A6 6 0 1 1 11.66 2.81Z')}46.43%{clip-path:path('M12.09 2.79A4.80 4.80 0 0 0 16.85 2.79A6 6 0 1 1 16.85 13.21A4.80 4.80 0 0 0 12.09 13.21A6 6 0 1 1 12.09 2.79Z')}50.00%{clip-path:path('M12.61 2.71A4.80 4.80 0 0 0 17.13 2.71A6 6 0 1 1 17.13 13.29A4.80 4.80 0 0 0 12.61 13.29A6 6 0 1 1 12.61 2.71Z')}53.57%{clip-path:path('M13.25 2.59A4.80 4.80 0 0 0 17.40 2.59A6 6 0 1 1 17.40 13.41A4.80 4.80 0 0 0 13.25 13.41A6 6 0 1 1 13.25 2.59Z')}57.14%{clip-path:path('M14.06 2.45A4.80 4.80 0 0 0 17.72 2.45A6 6 0 1 1 17.72 13.55A4.80 4.80 0 0 0 14.06 13.55A6 6 0 1 1 14.06 2.45Z')}60.71%{clip-path:path('M15.08 2.31A4.80 4.80 0 0 0 18.11 2.31A6 6 0 1 1 18.11 13.69A4.80 4.80 0 0 0 15.08 13.69A6 6 0 1 1 15.08 2.31Z')}64.29%{clip-path:path('M16.26 2.18A4.80 4.80 0 0 0 18.56 2.18A6 6 0 1 1 18.56 13.82A4.80 4.80 0 0 0 16.26 13.82A6 6 0 1 1 16.26 2.18Z')}67.86%{clip-path:path('M17.27 2.09A4.80 4.80 0 0 0 18.95 2.09A6 6 0 1 1 18.95 13.91A4.80 4.80 0 0 0 17.27 13.91A6 6 0 1 1 17.27 2.09Z')}71.43%{clip-path:path('M18.08 2.05A4.80 4.80 0 0 0 19.26 2.05A6 6 0 1 1 19.26 13.95A4.80 4.80 0 0 0 18.08 13.95A6 6 0 1 1 18.08 2.05Z')}75.00%{clip-path:path('M18.72 2.02A4.80 4.80 0 0 0 19.51 2.02A6 6 0 1 1 19.51 13.98A4.80 4.80 0 0 0 18.72 13.98A6 6 0 1 1 18.72 2.02Z')}78.57%{clip-path:path('M19.19 2.01A4.80 4.80 0 0 0 19.69 2.01A6 6 0 1 1 19.69 13.99A4.80 4.80 0 0 0 19.19 13.99A6 6 0 1 1 19.19 2.01Z')}82.14%{clip-path:path('M19.53 2.00A4.80 4.80 0 0 0 19.82 2.00A6 6 0 1 1 19.82 14.00A4.80 4.80 0 0 0 19.53 14.00A6 6 0 1 1 19.53 2.00Z')}85.71%{clip-path:path('M19.76 2.00A4.80 4.80 0 0 0 19.91 2.00A6 6 0 1 1 19.91 14.00A4.80 4.80 0 0 0 19.76 14.00A6 6 0 1 1 19.76 2.00Z')}89.29%{clip-path:path('M19.90 2.00A4.80 4.80 0 0 0 19.96 2.00A6 6 0 1 1 19.96 14.00A4.80 4.80 0 0 0 19.90 14.00A6 6 0 1 1 19.90 2.00Z')}92.86%{clip-path:path('M19.97 2.00A4.80 4.80 0 0 0 19.99 2.00A6 6 0 1 1 19.99 14.00A4.80 4.80 0 0 0 19.97 14.00A6 6 0 1 1 19.97 2.00Z')}96.43%{clip-path:path('M20.00 2.00A4.80 4.80 0 0 0 20.00 2.00A6 6 0 1 1 20.00 14.00A4.80 4.80 0 0 0 20.00 14.00A6 6 0 1 1 20.00 2.00Z')}100.00%{clip-path:path('M20.00 2.00A4.80 4.80 0 0 0 20.00 2.00A6 6 0 1 1 20.00 14.00A4.80 4.80 0 0 0 20.00 14.00A6 6 0 1 1 20.00 2.00Z')}}
+@keyframes tg-off{0.00%{clip-path:path('M20.00 2.00A4.80 4.80 0 0 0 20.00 2.00A6 6 0 1 1 20.00 14.00A4.80 4.80 0 0 0 20.00 14.00A6 6 0 1 1 20.00 2.00Z')}3.57%{clip-path:path('M19.99 2.00A4.80 4.80 0 0 0 20.00 2.00A6 6 0 1 1 20.00 14.00A4.80 4.80 0 0 0 19.99 14.00A6 6 0 1 1 19.99 2.00Z')}7.14%{clip-path:path('M19.92 2.00A4.80 4.80 0 0 0 19.97 2.00A6 6 0 1 1 19.97 14.00A4.80 4.80 0 0 0 19.92 14.00A6 6 0 1 1 19.92 2.00Z')}10.71%{clip-path:path('M19.74 2.00A4.80 4.80 0 0 0 19.90 2.00A6 6 0 1 1 19.90 14.00A4.80 4.80 0 0 0 19.74 14.00A6 6 0 1 1 19.74 2.00Z')}14.29%{clip-path:path('M19.39 2.00A4.80 4.80 0 0 0 19.77 2.00A6 6 0 1 1 19.77 14.00A4.80 4.80 0 0 0 19.39 14.00A6 6 0 1 1 19.39 2.00Z')}17.86%{clip-path:path('M18.81 2.02A4.80 4.80 0 0 0 19.54 2.02A6 6 0 1 1 19.54 13.98A4.80 4.80 0 0 0 18.81 13.98A6 6 0 1 1 18.81 2.02Z')}21.43%{clip-path:path('M17.95 2.05A4.80 4.80 0 0 0 19.21 2.05A6 6 0 1 1 19.21 13.95A4.80 4.80 0 0 0 17.95 13.95A6 6 0 1 1 17.95 2.05Z')}25.00%{clip-path:path('M16.74 2.13A4.80 4.80 0 0 0 18.75 2.13A6 6 0 1 1 18.75 13.87A4.80 4.80 0 0 0 16.74 13.87A6 6 0 1 1 16.74 2.13Z')}28.57%{clip-path:path('M15.18 2.29A4.80 4.80 0 0 0 18.14 2.29A6 6 0 1 1 18.14 13.71A4.80 4.80 0 0 0 15.18 13.71A6 6 0 1 1 15.18 2.29Z')}32.14%{clip-path:path('M13.81 2.49A4.80 4.80 0 0 0 17.59 2.49A6 6 0 1 1 17.59 13.51A4.80 4.80 0 0 0 13.81 13.51A6 6 0 1 1 13.81 2.49Z')}35.71%{clip-path:path('M12.79 2.65A4.80 4.80 0 0 0 17.14 2.65A6 6 0 1 1 17.14 13.35A4.80 4.80 0 0 0 12.79 13.35A6 6 0 1 1 12.79 2.65Z')}39.29%{clip-path:path('M12.05 2.76A4.80 4.80 0 0 0 16.74 2.76A6 6 0 1 1 16.74 13.24A4.80 4.80 0 0 0 12.05 13.24A6 6 0 1 1 12.05 2.76Z')}42.86%{clip-path:path('M11.53 2.81A4.80 4.80 0 0 0 16.34 2.81A6 6 0 1 1 16.34 13.19A4.80 4.80 0 0 0 11.53 13.19A6 6 0 1 1 11.53 2.81Z')}46.43%{clip-path:path('M11.15 2.79A4.80 4.80 0 0 0 15.91 2.79A6 6 0 1 1 15.91 13.21A4.80 4.80 0 0 0 11.15 13.21A6 6 0 1 1 11.15 2.79Z')}50.00%{clip-path:path('M10.87 2.71A4.80 4.80 0 0 0 15.39 2.71A6 6 0 1 1 15.39 13.29A4.80 4.80 0 0 0 10.87 13.29A6 6 0 1 1 10.87 2.71Z')}53.57%{clip-path:path('M10.60 2.59A4.80 4.80 0 0 0 14.75 2.59A6 6 0 1 1 14.75 13.41A4.80 4.80 0 0 0 10.60 13.41A6 6 0 1 1 10.60 2.59Z')}57.14%{clip-path:path('M10.28 2.45A4.80 4.80 0 0 0 13.94 2.45A6 6 0 1 1 13.94 13.55A4.80 4.80 0 0 0 10.28 13.55A6 6 0 1 1 10.28 2.45Z')}60.71%{clip-path:path('M9.89 2.31A4.80 4.80 0 0 0 12.92 2.31A6 6 0 1 1 12.92 13.69A4.80 4.80 0 0 0 9.89 13.69A6 6 0 1 1 9.89 2.31Z')}64.29%{clip-path:path('M9.44 2.18A4.80 4.80 0 0 0 11.74 2.18A6 6 0 1 1 11.74 13.82A4.80 4.80 0 0 0 9.44 13.82A6 6 0 1 1 9.44 2.18Z')}67.86%{clip-path:path('M9.05 2.09A4.80 4.80 0 0 0 10.73 2.09A6 6 0 1 1 10.73 13.91A4.80 4.80 0 0 0 9.05 13.91A6 6 0 1 1 9.05 2.09Z')}71.43%{clip-path:path('M8.74 2.05A4.80 4.80 0 0 0 9.92 2.05A6 6 0 1 1 9.92 13.95A4.80 4.80 0 0 0 8.74 13.95A6 6 0 1 1 8.74 2.05Z')}75.00%{clip-path:path('M8.49 2.02A4.80 4.80 0 0 0 9.28 2.02A6 6 0 1 1 9.28 13.98A4.80 4.80 0 0 0 8.49 13.98A6 6 0 1 1 8.49 2.02Z')}78.57%{clip-path:path('M8.31 2.01A4.80 4.80 0 0 0 8.81 2.01A6 6 0 1 1 8.81 13.99A4.80 4.80 0 0 0 8.31 13.99A6 6 0 1 1 8.31 2.01Z')}82.14%{clip-path:path('M8.18 2.00A4.80 4.80 0 0 0 8.47 2.00A6 6 0 1 1 8.47 14.00A4.80 4.80 0 0 0 8.18 14.00A6 6 0 1 1 8.18 2.00Z')}85.71%{clip-path:path('M8.09 2.00A4.80 4.80 0 0 0 8.24 2.00A6 6 0 1 1 8.24 14.00A4.80 4.80 0 0 0 8.09 14.00A6 6 0 1 1 8.09 2.00Z')}89.29%{clip-path:path('M8.04 2.00A4.80 4.80 0 0 0 8.10 2.00A6 6 0 1 1 8.10 14.00A4.80 4.80 0 0 0 8.04 14.00A6 6 0 1 1 8.04 2.00Z')}92.86%{clip-path:path('M8.01 2.00A4.80 4.80 0 0 0 8.03 2.00A6 6 0 1 1 8.03 14.00A4.80 4.80 0 0 0 8.01 14.00A6 6 0 1 1 8.01 2.00Z')}96.43%{clip-path:path('M8.00 2.00A4.80 4.80 0 0 0 8.00 2.00A6 6 0 1 1 8.00 14.00A4.80 4.80 0 0 0 8.00 14.00A6 6 0 1 1 8.00 2.00Z')}100.00%{clip-path:path('M8.00 2.00A4.80 4.80 0 0 0 8.00 2.00A6 6 0 1 1 8.00 14.00A4.80 4.80 0 0 0 8.00 14.00A6 6 0 1 1 8.00 2.00Z')}}
+:root:root:root :is(.it .sw,.sw2){background:linear-gradient(var(--accent),var(--accent)) no-repeat right/0% 100% color-mix(in srgb,var(--fg) 30%,transparent);transition:none;overflow:hidden}
+:root:root:root :is(.it .sw,.sw2).on{background-size:100% 100%}
+:root:root:root :is(.it .sw,.sw2).gz-go{animation:sw-bg-off .42s cubic-bezier(.45,0,.35,1)}
+:root:root:root :is(.it .sw,.sw2).on.gz-go{animation:sw-bg-on .42s cubic-bezier(.45,0,.35,1)}
+@keyframes sw-bg-on{from{background-size:0% 100%}to{background-size:100% 100%}}
+@keyframes sw-bg-off{from{background-size:100% 100%}to{background-size:0% 100%}}
+:is(.it .sw,.sw2)::after{content:''!important;position:absolute!important;inset:0!important;width:auto!important;height:auto!important;border-radius:0!important;box-shadow:none!important;background:#fff!important;transform:none!important;transition:none!important;clip-path:path('M8.00 2.00A4.80 4.80 0 0 0 8.00 2.00A6 6 0 1 1 8.00 14.00A4.80 4.80 0 0 0 8.00 14.00A6 6 0 1 1 8.00 2.00Z')}
+:is(.it .sw,.sw2).on::after{clip-path:path('M20.00 2.00A4.80 4.80 0 0 0 20.00 2.00A6 6 0 1 1 20.00 14.00A4.80 4.80 0 0 0 20.00 14.00A6 6 0 1 1 20.00 2.00Z')}
+:is(.it .sw,.sw2).gz-go::after{animation:sw-off .45s linear}
+:is(.it .sw,.sw2).on.gz-go::after{animation:sw-on .45s linear}
+@keyframes sw-on{0.00%{clip-path:path('M8.00 2.00A4.80 4.80 0 0 0 8.00 2.00A6 6 0 1 1 8.00 14.00A4.80 4.80 0 0 0 8.00 14.00A6 6 0 1 1 8.00 2.00Z')}3.57%{clip-path:path('M8.00 2.00A4.80 4.80 0 0 0 8.01 2.00A6 6 0 1 1 8.01 14.00A4.80 4.80 0 0 0 8.00 14.00A6 6 0 1 1 8.00 2.00Z')}7.14%{clip-path:path('M8.03 2.00A4.80 4.80 0 0 0 8.08 2.00A6 6 0 1 1 8.08 14.00A4.80 4.80 0 0 0 8.03 14.00A6 6 0 1 1 8.03 2.00Z')}10.71%{clip-path:path('M8.10 2.00A4.80 4.80 0 0 0 8.26 2.00A6 6 0 1 1 8.26 14.00A4.80 4.80 0 0 0 8.10 14.00A6 6 0 1 1 8.10 2.00Z')}14.29%{clip-path:path('M8.23 2.00A4.80 4.80 0 0 0 8.61 2.00A6 6 0 1 1 8.61 14.00A4.80 4.80 0 0 0 8.23 14.00A6 6 0 1 1 8.23 2.00Z')}17.86%{clip-path:path('M8.46 2.02A4.80 4.80 0 0 0 9.19 2.02A6 6 0 1 1 9.19 13.98A4.80 4.80 0 0 0 8.46 13.98A6 6 0 1 1 8.46 2.02Z')}21.43%{clip-path:path('M8.79 2.05A4.80 4.80 0 0 0 10.05 2.05A6 6 0 1 1 10.05 13.95A4.80 4.80 0 0 0 8.79 13.95A6 6 0 1 1 8.79 2.05Z')}25.00%{clip-path:path('M9.25 2.13A4.80 4.80 0 0 0 11.26 2.13A6 6 0 1 1 11.26 13.87A4.80 4.80 0 0 0 9.25 13.87A6 6 0 1 1 9.25 2.13Z')}28.57%{clip-path:path('M9.86 2.29A4.80 4.80 0 0 0 12.82 2.29A6 6 0 1 1 12.82 13.71A4.80 4.80 0 0 0 9.86 13.71A6 6 0 1 1 9.86 2.29Z')}32.14%{clip-path:path('M10.41 2.49A4.80 4.80 0 0 0 14.19 2.49A6 6 0 1 1 14.19 13.51A4.80 4.80 0 0 0 10.41 13.51A6 6 0 1 1 10.41 2.49Z')}35.71%{clip-path:path('M10.86 2.65A4.80 4.80 0 0 0 15.21 2.65A6 6 0 1 1 15.21 13.35A4.80 4.80 0 0 0 10.86 13.35A6 6 0 1 1 10.86 2.65Z')}39.29%{clip-path:path('M11.26 2.76A4.80 4.80 0 0 0 15.95 2.76A6 6 0 1 1 15.95 13.24A4.80 4.80 0 0 0 11.26 13.24A6 6 0 1 1 11.26 2.76Z')}42.86%{clip-path:path('M11.66 2.81A4.80 4.80 0 0 0 16.47 2.81A6 6 0 1 1 16.47 13.19A4.80 4.80 0 0 0 11.66 13.19A6 6 0 1 1 11.66 2.81Z')}46.43%{clip-path:path('M12.09 2.79A4.80 4.80 0 0 0 16.85 2.79A6 6 0 1 1 16.85 13.21A4.80 4.80 0 0 0 12.09 13.21A6 6 0 1 1 12.09 2.79Z')}50.00%{clip-path:path('M12.61 2.71A4.80 4.80 0 0 0 17.13 2.71A6 6 0 1 1 17.13 13.29A4.80 4.80 0 0 0 12.61 13.29A6 6 0 1 1 12.61 2.71Z')}53.57%{clip-path:path('M13.25 2.59A4.80 4.80 0 0 0 17.40 2.59A6 6 0 1 1 17.40 13.41A4.80 4.80 0 0 0 13.25 13.41A6 6 0 1 1 13.25 2.59Z')}57.14%{clip-path:path('M14.06 2.45A4.80 4.80 0 0 0 17.72 2.45A6 6 0 1 1 17.72 13.55A4.80 4.80 0 0 0 14.06 13.55A6 6 0 1 1 14.06 2.45Z')}60.71%{clip-path:path('M15.08 2.31A4.80 4.80 0 0 0 18.11 2.31A6 6 0 1 1 18.11 13.69A4.80 4.80 0 0 0 15.08 13.69A6 6 0 1 1 15.08 2.31Z')}64.29%{clip-path:path('M16.26 2.18A4.80 4.80 0 0 0 18.56 2.18A6 6 0 1 1 18.56 13.82A4.80 4.80 0 0 0 16.26 13.82A6 6 0 1 1 16.26 2.18Z')}67.86%{clip-path:path('M17.27 2.09A4.80 4.80 0 0 0 18.95 2.09A6 6 0 1 1 18.95 13.91A4.80 4.80 0 0 0 17.27 13.91A6 6 0 1 1 17.27 2.09Z')}71.43%{clip-path:path('M18.08 2.05A4.80 4.80 0 0 0 19.26 2.05A6 6 0 1 1 19.26 13.95A4.80 4.80 0 0 0 18.08 13.95A6 6 0 1 1 18.08 2.05Z')}75.00%{clip-path:path('M18.72 2.02A4.80 4.80 0 0 0 19.51 2.02A6 6 0 1 1 19.51 13.98A4.80 4.80 0 0 0 18.72 13.98A6 6 0 1 1 18.72 2.02Z')}78.57%{clip-path:path('M19.19 2.01A4.80 4.80 0 0 0 19.69 2.01A6 6 0 1 1 19.69 13.99A4.80 4.80 0 0 0 19.19 13.99A6 6 0 1 1 19.19 2.01Z')}82.14%{clip-path:path('M19.53 2.00A4.80 4.80 0 0 0 19.82 2.00A6 6 0 1 1 19.82 14.00A4.80 4.80 0 0 0 19.53 14.00A6 6 0 1 1 19.53 2.00Z')}85.71%{clip-path:path('M19.76 2.00A4.80 4.80 0 0 0 19.91 2.00A6 6 0 1 1 19.91 14.00A4.80 4.80 0 0 0 19.76 14.00A6 6 0 1 1 19.76 2.00Z')}89.29%{clip-path:path('M19.90 2.00A4.80 4.80 0 0 0 19.96 2.00A6 6 0 1 1 19.96 14.00A4.80 4.80 0 0 0 19.90 14.00A6 6 0 1 1 19.90 2.00Z')}92.86%{clip-path:path('M19.97 2.00A4.80 4.80 0 0 0 19.99 2.00A6 6 0 1 1 19.99 14.00A4.80 4.80 0 0 0 19.97 14.00A6 6 0 1 1 19.97 2.00Z')}96.43%{clip-path:path('M20.00 2.00A4.80 4.80 0 0 0 20.00 2.00A6 6 0 1 1 20.00 14.00A4.80 4.80 0 0 0 20.00 14.00A6 6 0 1 1 20.00 2.00Z')}100.00%{clip-path:path('M20.00 2.00A4.80 4.80 0 0 0 20.00 2.00A6 6 0 1 1 20.00 14.00A4.80 4.80 0 0 0 20.00 14.00A6 6 0 1 1 20.00 2.00Z')}}
+@keyframes sw-off{0.00%{clip-path:path('M20.00 2.00A4.80 4.80 0 0 0 20.00 2.00A6 6 0 1 1 20.00 14.00A4.80 4.80 0 0 0 20.00 14.00A6 6 0 1 1 20.00 2.00Z')}3.57%{clip-path:path('M19.99 2.00A4.80 4.80 0 0 0 20.00 2.00A6 6 0 1 1 20.00 14.00A4.80 4.80 0 0 0 19.99 14.00A6 6 0 1 1 19.99 2.00Z')}7.14%{clip-path:path('M19.92 2.00A4.80 4.80 0 0 0 19.97 2.00A6 6 0 1 1 19.97 14.00A4.80 4.80 0 0 0 19.92 14.00A6 6 0 1 1 19.92 2.00Z')}10.71%{clip-path:path('M19.74 2.00A4.80 4.80 0 0 0 19.90 2.00A6 6 0 1 1 19.90 14.00A4.80 4.80 0 0 0 19.74 14.00A6 6 0 1 1 19.74 2.00Z')}14.29%{clip-path:path('M19.39 2.00A4.80 4.80 0 0 0 19.77 2.00A6 6 0 1 1 19.77 14.00A4.80 4.80 0 0 0 19.39 14.00A6 6 0 1 1 19.39 2.00Z')}17.86%{clip-path:path('M18.81 2.02A4.80 4.80 0 0 0 19.54 2.02A6 6 0 1 1 19.54 13.98A4.80 4.80 0 0 0 18.81 13.98A6 6 0 1 1 18.81 2.02Z')}21.43%{clip-path:path('M17.95 2.05A4.80 4.80 0 0 0 19.21 2.05A6 6 0 1 1 19.21 13.95A4.80 4.80 0 0 0 17.95 13.95A6 6 0 1 1 17.95 2.05Z')}25.00%{clip-path:path('M16.74 2.13A4.80 4.80 0 0 0 18.75 2.13A6 6 0 1 1 18.75 13.87A4.80 4.80 0 0 0 16.74 13.87A6 6 0 1 1 16.74 2.13Z')}28.57%{clip-path:path('M15.18 2.29A4.80 4.80 0 0 0 18.14 2.29A6 6 0 1 1 18.14 13.71A4.80 4.80 0 0 0 15.18 13.71A6 6 0 1 1 15.18 2.29Z')}32.14%{clip-path:path('M13.81 2.49A4.80 4.80 0 0 0 17.59 2.49A6 6 0 1 1 17.59 13.51A4.80 4.80 0 0 0 13.81 13.51A6 6 0 1 1 13.81 2.49Z')}35.71%{clip-path:path('M12.79 2.65A4.80 4.80 0 0 0 17.14 2.65A6 6 0 1 1 17.14 13.35A4.80 4.80 0 0 0 12.79 13.35A6 6 0 1 1 12.79 2.65Z')}39.29%{clip-path:path('M12.05 2.76A4.80 4.80 0 0 0 16.74 2.76A6 6 0 1 1 16.74 13.24A4.80 4.80 0 0 0 12.05 13.24A6 6 0 1 1 12.05 2.76Z')}42.86%{clip-path:path('M11.53 2.81A4.80 4.80 0 0 0 16.34 2.81A6 6 0 1 1 16.34 13.19A4.80 4.80 0 0 0 11.53 13.19A6 6 0 1 1 11.53 2.81Z')}46.43%{clip-path:path('M11.15 2.79A4.80 4.80 0 0 0 15.91 2.79A6 6 0 1 1 15.91 13.21A4.80 4.80 0 0 0 11.15 13.21A6 6 0 1 1 11.15 2.79Z')}50.00%{clip-path:path('M10.87 2.71A4.80 4.80 0 0 0 15.39 2.71A6 6 0 1 1 15.39 13.29A4.80 4.80 0 0 0 10.87 13.29A6 6 0 1 1 10.87 2.71Z')}53.57%{clip-path:path('M10.60 2.59A4.80 4.80 0 0 0 14.75 2.59A6 6 0 1 1 14.75 13.41A4.80 4.80 0 0 0 10.60 13.41A6 6 0 1 1 10.60 2.59Z')}57.14%{clip-path:path('M10.28 2.45A4.80 4.80 0 0 0 13.94 2.45A6 6 0 1 1 13.94 13.55A4.80 4.80 0 0 0 10.28 13.55A6 6 0 1 1 10.28 2.45Z')}60.71%{clip-path:path('M9.89 2.31A4.80 4.80 0 0 0 12.92 2.31A6 6 0 1 1 12.92 13.69A4.80 4.80 0 0 0 9.89 13.69A6 6 0 1 1 9.89 2.31Z')}64.29%{clip-path:path('M9.44 2.18A4.80 4.80 0 0 0 11.74 2.18A6 6 0 1 1 11.74 13.82A4.80 4.80 0 0 0 9.44 13.82A6 6 0 1 1 9.44 2.18Z')}67.86%{clip-path:path('M9.05 2.09A4.80 4.80 0 0 0 10.73 2.09A6 6 0 1 1 10.73 13.91A4.80 4.80 0 0 0 9.05 13.91A6 6 0 1 1 9.05 2.09Z')}71.43%{clip-path:path('M8.74 2.05A4.80 4.80 0 0 0 9.92 2.05A6 6 0 1 1 9.92 13.95A4.80 4.80 0 0 0 8.74 13.95A6 6 0 1 1 8.74 2.05Z')}75.00%{clip-path:path('M8.49 2.02A4.80 4.80 0 0 0 9.28 2.02A6 6 0 1 1 9.28 13.98A4.80 4.80 0 0 0 8.49 13.98A6 6 0 1 1 8.49 2.02Z')}78.57%{clip-path:path('M8.31 2.01A4.80 4.80 0 0 0 8.81 2.01A6 6 0 1 1 8.81 13.99A4.80 4.80 0 0 0 8.31 13.99A6 6 0 1 1 8.31 2.01Z')}82.14%{clip-path:path('M8.18 2.00A4.80 4.80 0 0 0 8.47 2.00A6 6 0 1 1 8.47 14.00A4.80 4.80 0 0 0 8.18 14.00A6 6 0 1 1 8.18 2.00Z')}85.71%{clip-path:path('M8.09 2.00A4.80 4.80 0 0 0 8.24 2.00A6 6 0 1 1 8.24 14.00A4.80 4.80 0 0 0 8.09 14.00A6 6 0 1 1 8.09 2.00Z')}89.29%{clip-path:path('M8.04 2.00A4.80 4.80 0 0 0 8.10 2.00A6 6 0 1 1 8.10 14.00A4.80 4.80 0 0 0 8.04 14.00A6 6 0 1 1 8.04 2.00Z')}92.86%{clip-path:path('M8.01 2.00A4.80 4.80 0 0 0 8.03 2.00A6 6 0 1 1 8.03 14.00A4.80 4.80 0 0 0 8.01 14.00A6 6 0 1 1 8.01 2.00Z')}96.43%{clip-path:path('M8.00 2.00A4.80 4.80 0 0 0 8.00 2.00A6 6 0 1 1 8.00 14.00A4.80 4.80 0 0 0 8.00 14.00A6 6 0 1 1 8.00 2.00Z')}100.00%{clip-path:path('M8.00 2.00A4.80 4.80 0 0 0 8.00 2.00A6 6 0 1 1 8.00 14.00A4.80 4.80 0 0 0 8.00 14.00A6 6 0 1 1 8.00 2.00Z')}}
+/* caselle: la forma segue l'impostazione quadrato / arrotondato / cerchio (--rc) */
+input[type=checkbox]:not(.tgsw):not([role=switch]):not(.leaflet-control-layers-selector){appearance:none;-webkit-appearance:none;width:16px;height:16px;flex:none;position:relative;background:var(--bg);border:1.5px solid color-mix(in srgb,var(--fg) 45%,transparent);border-radius:var(--rc,4px);cursor:pointer}
+input[type=checkbox]:not(.tgsw):not([role=switch]):not(.leaflet-control-layers-selector)::before{content:'';position:absolute;inset:-1.5px;border-radius:var(--rc,4px);background:var(--accent);transform:scale(0);transition:transform .22s}
+input[type=checkbox]:not(.tgsw):not([role=switch]):not(.leaflet-control-layers-selector):checked{background:var(--bg);border-color:var(--accent)}
+input[type=checkbox]:not(.tgsw):not([role=switch]):not(.leaflet-control-layers-selector):checked::before{transform:scale(1)}
+input[type=checkbox]:not(.tgsw):not([role=switch]):not(.leaflet-control-layers-selector)::after{content:'';position:absolute;inset:-1.5px;width:auto;height:auto;border:0;transform:none;background:var(--accent-fg);-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2010.4L8.4%2013.6L15%206.6%22/%3E%3C/svg%3E") center/100% no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2010.4L8.4%2013.6L15%206.6%22/%3E%3C/svg%3E") center/100% no-repeat;clip-path:inset(0 100% 0 0)}
+input[type=checkbox]:not(.tgsw):not([role=switch]):not(.leaflet-control-layers-selector):checked::after{clip-path:inset(0)}
+input[type=checkbox]:not(.tgsw):not([role=switch]):not(.leaflet-control-layers-selector).gz-go{animation:gz-colpo .45s}
+input[type=checkbox]:not(.tgsw):not([role=switch]):not(.leaflet-control-layers-selector).gz-go:checked::after{animation:gz-scrivi .3s .15s backwards}
+.rsel,.cbx,.mvp .mvchk{border-radius:var(--rc,4px)!important}
+.rsel.gz-go,.cbx.gz-go,.mvchk.gz-go{animation:gz-colpo .45s}
+@keyframes gz-colpo{50%{scale:1}75%{scale:1.1 .86}}
+@keyframes gz-scrivi{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+:is(.it .sw,.sw2){display:inline-block;position:relative;flex:none}
+/* anello di sincronizzazione */
+#fsBg.fs-sync{padding:0;border:0;background:none;box-shadow:none;width:24px;height:24px}
+#fsBg svg{display:block;width:24px;height:24px;fill:none;stroke-width:3.6;stroke-linecap:round;animation:gz-gira 1.4s linear infinite}
+#fsBg circle{stroke:var(--fg)}
+#fsBg circle+circle{stroke:var(--accent);animation:gz-riempi 1.4s ease-in-out infinite}
+@keyframes gz-gira{to{transform:rotate(360deg)}}
+@keyframes gz-riempi{0%{stroke-dasharray:1 100;stroke-dashoffset:0}50%{stroke-dasharray:45 100;stroke-dashoffset:-15}100%{stroke-dasharray:1 100;stroke-dashoffset:-100}}
+@media (prefers-reduced-motion:reduce){.gz-go,.gz-go::after{animation:none!important}}
+</style>
+<script>
+(()=>{
+  const SEL='input[type=checkbox],.it .sw,.sw2,.rsel,.cbx,.mvchk';
+  const chiave=e=>[e.className.replace(/ ?(on|part|gz-go)\b/g,''),e.id,...['data-row','data-prop','data-b','data-k','data-p','data-pc','data-ui-act','aria-label'].map(a=>(e.closest('['+a+']')||e).getAttribute(a))].join('|');
+  let attesa=null;
+  const anima=e=>{e.classList.remove('gz-go');void e.offsetWidth;e.classList.add('gz-go')};
+  // il clic può ridisegnare il controllo: si ritrova quello nuovo e si anima
+  addEventListener('click',ev=>{
+    const t=ev.target.closest&&ev.target.closest(SEL+',label,.it,[role=checkbox]');if(!t)return;
+    const c=t.matches(SEL)?t:t.querySelector(SEL);if(!c)return;
+    const stato=x=>x.matches('input')?x.checked:x.classList.contains('on');
+    const prima=c.matches('input')&&t===c?!c.checked:stato(c),k=chiave(c);
+    setTimeout(()=>{const n=c.isConnected?c:[...document.querySelectorAll(SEL)].find(x=>chiave(x)===k);if(n&&stato(n)!==prima)anima(n)},0);
+  },true);
+})();
+</script>
+<style>
+/* sbarramento standard delle cose da fare, anche nel feed e nelle schede */
+.blk.done .blk-t,.fd-li:has(input[data-act="feedtodo"]:checked)>div,.cprev-td:has(>.chk:checked)>.cprev{text-decoration:line-through}
+/* durante l'animazione è barrata solo la parte già percorsa, con lo stesso barrato standard */
+.sb-via,.sb-via *{text-decoration-line:none!important}
+.sb-via .sb-n{text-decoration-line:line-through!important}
+</style>
+<script>
+/* animazione copiata da progettiA: 450 ms, il barrato cresce da sinistra a destra, lettera per lettera */
+(()=>{
+  const CASELLA='input[data-ed="todo"],input[data-act="feedtodo"]';
+  const ease=v=>(1-Math.cos(Math.PI*Math.min(1,Math.max(0,v))))/2;
+  const attive=new Map();
+  // ogni pezzo di testo si divide in parte barrata e parte ancora libera, senza spostare nulla
+  const pezzi=el=>{
+    const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),lista=[];
+    for(let n;(n=w.nextNode());)if(n.data)lista.push(n);
+    return lista.map(n=>{
+      const s=document.createElement('span');s.className='sb-n';n.before(s);
+      return {n,s,tutto:n.data,lettere:Array.from(n.data)};
+    });
+  };
+  const testi=c=>{
+    if(c.dataset.ed==='todo'){
+      const w=c.closest('.blk');
+      return [...w.querySelectorAll('.blk-t')].filter(t=>{const b=t.closest('.blk');return b===w||!b.classList.contains('done')&&!b.parentElement.closest('.blk.done:not([data-id="'+w.dataset.id+'"])')});
+    }
+    const li=c.closest('.cprev-td,.fd-li');return li?[li.lastElementChild]:[];
+  };
+  const anima=(c,k)=>{
+    attive.get(k)?.();
+    const els=testi(c).filter(e=>e.textContent);
+    const parti=els.map(el=>{el.classList.add('sb-via');return pezzi(el)});
+    let giro=0;
+    const fine=()=>{
+      cancelAnimationFrame(giro);
+      parti.flat().forEach(x=>{x.n.data=x.tutto;x.s.remove()});
+      els.forEach(e=>e.classList.remove('sb-via'));
+      attive.delete(k);
+    };
+    fine.els=els;attive.set(k,fine);
+    const inizio=performance.now();
+    const passo=ora=>{
+      const p=Math.min(1,Math.max(0,(ora-inizio)/450)),q=c.checked?p:1-p;
+      const riga=ease((q-.3)/.7);
+      parti.forEach(lista=>{
+        let resto=Math.round(riga*lista.reduce((t,x)=>t+x.lettere.length,0));
+        lista.forEach(x=>{
+          const k=Math.max(0,Math.min(x.lettere.length,resto));resto-=x.lettere.length;
+          x.s.textContent=x.lettere.slice(0,k).join('');x.n.data=x.lettere.slice(k).join('');
+        });
+      });
+      if(p<1&&c.isConnected)giro=requestAnimationFrame(passo);else fine();
+    };
+    passo(inizio);
+  };
+  // se si torna a scrivere nel testo, prima si rimette com'era
+  ['pointerdown','keydown','beforeinput'].forEach(t=>addEventListener(t,e=>{
+    attive.forEach(f=>{if(f.els.some(el=>el.contains(e.target)))f()});
+  },true));
+  // si ascolta il clic e si parte prima del ridisegno, così la riga fissa non si vede mai
+  addEventListener('click',e=>{
+    const c=e.target;
+    if(!c.matches?.(CASELLA)||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+    const feed=c.dataset.act==='feedtodo',b=feed?c.dataset.b:c.closest('.blk')?.dataset.id,segno=c.checked;
+    requestAnimationFrame(()=>{
+      // nel feed la casella viene ridisegnata: si prende quella nuova
+      const n=c.isConnected?c:[...document.querySelectorAll('input[data-act="feedtodo"]')].find(x=>x.dataset.b===b&&x.dataset.row===c.dataset.row);
+      if(n&&n.checked===segno)anima(n,(feed?'f':'e')+b);
+    });
+  },true);
+})();
+</script>
+<style>
+/* effetti del blocco Pulsante */
+.bbtn{position:relative}
+.btnblk .bbtn{transition:box-shadow .18s ease}
+/* il fondo resta sempre quello a riposo, anche con il mouse sopra */
+.btnblk .bbtn:hover{background:var(--bg)}
+.btnblk[data-bg]:not([data-bg=""]) .bbtn:hover{background:color-mix(in srgb,var(--bgc) 20%,var(--bg))}
+/* hover = velo trasparente sopra lo sfondo: bianco o colorato, il colore del pulsante non cambia mai */
+.btnblk .bbtn:not(.senza-hover):hover{box-shadow:inset 0 0 0 100px color-mix(in srgb,var(--fg) 10.5%,transparent)}
+.btnblk .bbtn:active{transform:scale(.98);box-shadow:inset 0 3px 7px rgba(0,0,0,.2);border-color:color-mix(in srgb,var(--fg) 22%,transparent)}
+.btnblk .bbtn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+b-onda{position:absolute;inset:-1px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:inherit;background:var(--accent);color:var(--accent-fg);font-weight:500;white-space:nowrap;pointer-events:none}
+b-onda svg{color:inherit!important}
+b-bolle{position:fixed;width:0;height:0;z-index:2147483000;pointer-events:none}
+b-bolle i{position:absolute;left:0;top:0;width:9px;height:9px;border-radius:50%;background:var(--accent);animation:scoppietta 850ms cubic-bezier(.16,.75,.3,1) forwards}
+@keyframes scoppietta{0%{opacity:1;transform:translate(-50%,-50%) scale(0)}18%{opacity:1;transform:translate(-50%,-50%) scale(.75)}68%{opacity:1;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1)}100%{opacity:1;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(0)}}
+</style>
+<style>
+/* hover fluido dei menu, come .pm-luce in progettiA */
+.sc-luce{position:absolute;left:0;top:0;border-radius:10px;background:color-mix(in srgb,var(--fg) 10.5%,transparent);opacity:0;pointer-events:none;transition:opacity .15s}
+:where(.sc-conluce) .it{position:relative;z-index:1}
+.sc-conluce .it:not(.cvsw):hover,.sc-conluce .it:not(.cvsw):focus-visible,.sc-conluce .it.mit.on,.slashmenu.sc-conluce .it.on{background:transparent!important}
+@media(prefers-reduced-motion:reduce){.sc-luce{transition:none}}
+</style>
+<script>
+/* la luce scivola da una voce all'altra con i lati «a molla»: quello davanti parte svelto, quello dietro lo segue */
+(()=>{
+  const MENU='.pop,.slashmenu',VOCE='.it:not(.cvsw):not([disabled]):not([aria-disabled=true])';
+  const stati=new WeakMap();
+  const crea=menu=>{
+    const luce=document.createElement('span');luce.className='sc-luce';luce.setAttribute('aria-hidden','true');
+    let ora=null,meta,vel=[0,0,0,0],giro=0,prima,voce=null;
+    const disegna=()=>Object.assign(luce.style,{transform:`translate(${ora[0]}px,${ora[1]}px)`,width:ora[2]-ora[0]+'px',height:ora[3]-ora[1]+'px'});
+    const passo=t=>{
+      const dt=Math.max(0,Math.min(.032,(t-prima)/1000));prima=t;
+      const avanti=[meta[0]+meta[2]<ora[0]+ora[2],meta[1]+meta[3]<ora[1]+ora[3]];
+      let fermo=true;
+      ora=ora.map((v,i)=>{
+        const [k,freno]=(i<2)===avanti[i%2]?[330,23]:[150,16];
+        vel[i]+=((meta[i]-v)*k-vel[i]*freno)*dt;
+        const n=v+vel[i]*dt;
+        if(Math.abs(meta[i]-n)>.2||Math.abs(vel[i])>3)fermo=false;
+        return n;
+      });
+      if(fermo)ora=[...meta];
+      disegna();
+      giro=fermo?0:requestAnimationFrame(passo);
+    };
+    const sposta=riga=>{
+      voce=riga||null;
+      if(!luce.isConnected)menu.append(luce);   // il menu si è ridisegnato: stessa luce, stessa posizione
+      if(!riga){luce.style.opacity=0;return}
+      const m=menu.getBoundingClientRect(),r=riga.getBoundingClientRect(),z=m.width/menu.offsetWidth||1;
+      const x=(r.left-m.left)/z-menu.clientLeft+menu.scrollLeft,y=(r.top-m.top)/z-menu.clientTop+menu.scrollTop;
+      const nuova=[x,y,x+r.width/z,y+r.height/z];
+      if(meta&&luce.style.opacity==='1'&&nuova.every((v,i)=>Math.abs(v-meta[i])<.5))return;
+      // se tra la voce di partenza e quella di arrivo c'è un separatore, non ci si allunga sopra la linea
+      const oltre=meta&&[...menu.querySelectorAll('.sep,hr,h5')].some(l=>{
+        const q=l.getBoundingClientRect(),ly=(q.top+q.height/2-m.top)/z-menu.clientTop+menu.scrollTop;
+        return q.height>0&&ly>Math.min(meta[1],y)&&ly<Math.max(meta[3],y+r.height/z);
+      });
+      meta=nuova;
+      const subito=oltre||!ora||luce.style.opacity!=='1'||matchMedia('(prefers-reduced-motion:reduce)').matches;
+      luce.style.opacity=1;
+      if(subito){cancelAnimationFrame(giro);giro=0;ora=[...meta];vel=[0,0,0,0];disegna()}
+      else if(!giro){prima=performance.now();giro=requestAnimationFrame(passo)}
+    };
+    // voce su cui stare quando il mouse è fuori: sottomenu aperto, o scelta da tastiera nel menu «/»
+    const ferma=()=>[...menu.querySelectorAll(menu.matches('.slashmenu')?'.it.on':'.it.mit.on')].find(x=>x.closest(MENU)===menu);
+    menu.classList.add('sc-conluce');
+    menu.addEventListener('pointerleave',()=>sposta(ferma()));
+    new MutationObserver(lista=>{
+      if(lista.every(x=>x.target===luce||[...x.addedNodes].includes(luce)))return;
+      const scelta=menu.matches('.slashmenu')&&menu.querySelector('.it.on');
+      sposta(scelta||(voce&&voce.isConnected&&menu.matches(':hover')?voce:ferma()));
+    }).observe(menu,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+    return sposta;
+  };
+  const muovi=riga=>{
+    const menu=riga?.closest(MENU);if(!menu)return;
+    if(!stati.has(menu))stati.set(menu,crea(menu));
+    stati.get(menu)(riga);
+  };
+  addEventListener('pointerover',e=>muovi(e.target.closest?.(VOCE)),true);
+  addEventListener('focusin',e=>{if(e.target.matches?.(VOCE)&&e.target.matches(':focus-visible'))muovi(e.target)},true);
+})();
+</script>
 </body></html>
