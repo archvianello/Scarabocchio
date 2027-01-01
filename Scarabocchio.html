@@ -5310,7 +5310,7 @@ function dateCellPop(anchor,rid,pid){
     +'<div class="sep"></div>'
     +`<button type="button" class="it" data-p="dclear">Cancella</button>`;
   };
-  popup(anchor,{width:'300px',cls:'dpop',build,
+  const pop=popup(anchor,{width:'300px',cls:'dpop',build,
     change:(a,el,d)=>{
       const v=val(),x=X();
       if(a==='ds'||a==='de'){
@@ -5353,6 +5353,13 @@ function dateCellPop(anchor,rid,pid){
       if(a.startsWith('pt_')){p.tfmt=a.slice(3);save();refreshAll();go('main');return}
       if(a.startsWith('pz_')){x.tz=TZS[+a.slice(3)][0];apply(v||tdy(),x,d);go('main');return}
     }});
+  if(pop){
+    if(window.dmCura)dmCura(pop);
+    const Z=ZF(),h=Math.min((pop.offsetHeight+Math.max(0,pop.scrollHeight-pop.clientHeight))*Z,innerHeight-24);
+    const top=Math.max(12,Math.min(anchor.getBoundingClientRect().bottom+4,innerHeight-12-h));
+    pop._fissato=1;pop.style.top=top/Z+'px';pop.style.maxHeight=pop._max=(innerHeight-top-12)/Z+'px';
+    pop._pos=[pop.style.left,pop.style.top];
+  }
 }
 function remItems(){
   const out=[],now=Date.now();
@@ -21262,9 +21269,9 @@ function dmSnooze(st){
 /* REGOLA: ogni menu resta ad almeno 12px da tutti e quattro i bordi */
 (()=>{const M=12;let q=0;
 const tieni=()=>{q=0;const Z=ZF(),W=document.documentElement.clientWidth,H=innerHeight;
-  document.querySelectorAll('.pop,.fm,.ftb,.ddl-float,.chtt').forEach(d=>{if(!d.style.left||!d.style.top||getComputedStyle(d).position!=='fixed')return;
+  document.querySelectorAll('.pop,.fm,.ftb,.ddl-float,.chtt').forEach(d=>{if(d.classList.contains('popghost')||!d.style.left||!d.style.top||getComputedStyle(d).position!=='fixed')return;
     /* calendario: si allunga fino a 12px dai bordi; scorre solo se è più alto dello schermo */
-    if(d.classList.contains('dpop')&&!d._fissato){d._fissato=1;const h=Math.min((d.offsetHeight+Math.max(0,d.scrollHeight-d.clientHeight))*Z,H-2*M),top=Math.max(M,Math.min(parseFloat(d.style.top)*Z,H-M-h)),mh=h/Z+'px',tp=top/Z+'px';
+    if(d.classList.contains('dpop')&&!d._fissato&&d.querySelector('.dpg')){d._fissato=1;const h=Math.min((d.offsetHeight+Math.max(0,d.scrollHeight-d.clientHeight))*Z,H-2*M),top=Math.max(M,Math.min(parseFloat(d.style.top)*Z,H-M-h)),mh=h/Z+'px',tp=top/Z+'px';
       if(Math.abs(parseFloat(d.style.maxHeight||0)-h/Z)>1){d.style.setProperty('max-height',mh,'important');d._max=mh}
       if(Math.abs(parseFloat(d.style.top)-top/Z)>.5){d.style.top=tp;if(d._pos)d._pos[1]=tp}}
     if(d.offsetHeight*Z>H-2*M+1){d.style.maxHeight=(H-2*M)/Z+'px';d.style.overflowY='auto'}
