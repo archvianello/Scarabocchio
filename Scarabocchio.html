@@ -5193,13 +5193,18 @@ function tbSum1(tb){
 function tbSummary(tb){return (tb.b||[tb]).map(tbSum1).join(' + ')}
 function tbPanel(tb,fp){
   const bl=tb.b||[tb];
-  return `<div class="tbp">`+bl.map((z,i)=>`<div class="tbb">`
-   +`<div class="tbd" role="group" aria-label="Giorni di lavoro">${TB_N.map((n,k)=>`<button type="button" data-p="tbd_${i}_${k}" aria-pressed="${z.d.includes(k)}" title="${TB_NL[k]}" aria-label="${TB_NL[k]}">${n.charAt(0)}</button>`).join('')}</div>`
-   +`<div class="tbh"><label>Dalle<input class="dpin" data-pc="tbs_${i}" value="${esc(tF(fp,z.s)||z.s)}" autocomplete="off" aria-label="Inizio orario di lavoro"></label><label>Alle<input class="dpin" data-pc="tbe_${i}" value="${esc(tF(fp,z.e)||z.e)}" autocomplete="off" aria-label="Fine orario di lavoro"></label>`
-   +(bl.length>1?`<button type="button" class="tbrm" data-p="tbx_${i}" title="Rimuovi questa fascia" aria-label="Rimuovi fascia ${i+1}">×</button>`:'')+`</div></div>`).join('')
-   +`<button type="button" class="it tbadd" data-p="tbadd">+ Aggiungi fascia oraria</button>`
-   +`<p class="tbn">I giorni non selezionati in nessuna fascia vengono saltati nel calendario e nella timeline.</p></div>`;
+  const ora=(z,i,k,c,nome)=>`<input class="dpin tbora" data-pc="tb${c}_${i}" value="${esc(tF(fp,z[k])||z[k])}" autocomplete="off" aria-label="${nome}">`;
+  return `<div class="tbp">`+bl.map((z,i)=>
+   `<div class="tbd" role="group" aria-label="Giorni di lavoro">${TB_N.map((n,k)=>`<button type="button" data-p="tbd_${i}_${k}" aria-pressed="${z.d.includes(k)}" title="${TB_NL[k]}" aria-label="${TB_NL[k]}">${n.charAt(0)}</button>`).join('')}</div>`
+   +`<div class="tbh">${ora(z,i,'s','s','Dalle')}<span>–</span>${ora(z,i,'e','e','Alle')}`
+   +(bl.length>1?`<button type="button" class="tbrm" data-p="tbx_${i}" aria-label="Rimuovi fascia ${i+1}">✕</button>`:'')+`</div>`).join('')
+   +`<button type="button" class="it tbadd" data-p="tbadd"><span class="vi">${ico('add')}</span><span class="pml">Aggiungi fascia oraria</span></button></div>`;
 }
+/* il menu si ridisegna a ogni clic: il pallino nuovo riparte dallo stato di prima, così l'animazione si vede */
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.pop .tbd button');if(!b)return;
+  const pop=b.closest('.pop'),p=b.dataset.p,prima=b.getAttribute('aria-pressed');
+  requestAnimationFrame(()=>{const n=pop.querySelector('.tbd [data-p="'+p+'"]');if(!n||n===b)return;const dopo=n.getAttribute('aria-pressed');if(dopo===prima)return;
+    n.style.transition='none';n.setAttribute('aria-pressed',prima);n.classList.add('tbfermo');n.offsetWidth;n.classList.remove('tbfermo');n.style.transition='';n.setAttribute('aria-pressed',dopo)})},true);
 const setDX=(r,p,x)=>{const c={};Object.keys(x||{}).forEach(k=>{if(x[k]!==''&&x[k]!=null)c[k]=x[k]});if(Object.keys(c).length)r.v[p.id+'~x']=c;else delete r.v[p.id+'~x']};
 /* «Includi ora» vale per tutta la proprietà: aggiorna tutte le righe con una data e ricorda la scelta (p.tinc) per i nuovi valori */
 function setPropTime(p,on,db){(((db||S).rows)||[]).forEach(r=>{if(!r.v||!dnOk(r.v[p.id]))return;const x=Object.assign({},DX(r,p));if(on){if(!x.t){x.t='09:00';if(x.e)x.et='09:00'}}else{delete x.t;delete x.et;delete x.tz}setDX(r,p,x)});if(on)p.tinc=1;else delete p.tinc}
@@ -21480,4 +21485,23 @@ html body .pop.ippop .ipg{grid-template-columns:repeat(8,1fr)}
 html body .pop.ippop .ipal{grid-template-columns:repeat(5,24px);gap:4px;border-radius:12px}
 html body .pop.ippop .ipsw{width:24px;height:24px;border-radius:6px}
 body .pop .vs-name:not(#_a#_b){overflow:visible!important}
+/* fasce orarie: come in menu-prova */
+html body .pop .tbp{display:grid;gap:4px;padding:2px 0 8px}
+html body .pop .tbd{display:flex;justify-content:space-between;gap:0;padding:2px 0}
+html body .pop .tbh~.tbd{margin-top:8px;padding-top:10px;border-top:1px solid var(--line)}
+html body .pop .tbd button{position:relative;isolation:isolate;flex:none;width:22px;height:22px;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:none;box-shadow:none;color:var(--muted);font:inherit;font-size:14px;font-weight:400;cursor:pointer;overflow:visible!important;transition:color .25s,transform .2s cubic-bezier(.3,1.6,.5,1)}
+html body .pop .tbd button::before,html body .pop .tbd button::after{content:'';position:absolute;inset:0;z-index:-1;border-radius:50%}
+html body .pop .tbd button[aria-pressed="false"]:hover::before{background:var(--hover)}
+html body .pop .tbd button::after{background:var(--accent);transform:scale(0);opacity:0;transition:transform .25s cubic-bezier(.4,0,.2,1),opacity .25s}
+html body .pop .tbd button[aria-pressed="true"]{color:var(--accent-fg,#fff)}
+html body .pop .tbd button[aria-pressed="true"]::after{transform:scale(1);opacity:1;transition:transform .42s cubic-bezier(.3,1.5,.5,1),opacity .15s}
+html body .pop .tbd button:active{transform:scale(.86)}
+html body .pop .tbd button.tbfermo,html body .pop .tbd button.tbfermo::after{transition:none!important}
+html body .pop .tbh{display:flex;align-items:center;gap:4px;color:var(--muted)}
+html body .pop .tbh input.tbora{box-sizing:border-box;flex:0 0 72px;width:72px;height:28px;min-width:0;margin:0;padding:0 3px;border:1px solid var(--line);border-radius:8px;background:var(--bg);box-shadow:none;color:var(--fg);font:inherit;font-size:14px;text-align:center;outline:0}
+html body .pop .tbh input.tbora:focus{border-color:var(--accent)}
+html body .pop .tbh .tbrm{flex:none;width:20px;height:20px;min-height:0;margin:0 0 0 auto;padding:0;border:0;border-radius:6px;background:none;color:inherit;font:inherit;font-weight:600;line-height:1;cursor:pointer}
+html body .pop .tbh .tbrm:hover{background:var(--hover)}
+html body .pop .tbp .tbadd,html body .pop .tbp .tbadd .vi{color:var(--muted)}
+@media (prefers-reduced-motion:reduce){html body .pop .tbd button,html body .pop .tbd button::after{transition:none!important}}
 </style>
