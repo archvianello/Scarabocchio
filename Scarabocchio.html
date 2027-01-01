@@ -5300,7 +5300,7 @@ function dateCellPop(anchor,rid,pid){
     +(e?`<div class="dpf"><input class="dpin${sel==='e'?' on':''}" data-p="dsel_e" data-pc="de" value="${esc(dnOk(x.e)?dFmt(f,x.e):'')}" placeholder="Data di fine" autocomplete="off" aria-label="Data di fine">${t?`<input class="dpin dpt" data-pc="dte" value="${esc(tF(f,x.et))}" placeholder="Ora" autocomplete="off" aria-label="Ora di fine">`:''}</div>`:'')
     +`<div class="dph"><b>${esc(mt.charAt(0).toUpperCase()+mt.slice(1))}</b><button type="button" class="dpb" data-p="dtoday">Oggi</button><button type="button" class="dpb" data-p="dprev" aria-label="Mese precedente">${ico('chevron-left')}</button><button type="button" class="dpb" data-p="dnext" aria-label="Mese successivo">${ico('chevron-right')}</button></div>`
     +`<div class="dpw">${['Lun','Mar','Mer','Gio','Ven','Sab','Dom'].map(x=>`<span>${x}</span>`).join('')}</div><div class="dpg">${cells}</div><div class="sep"></div>`
-    +tg('dtend','Data di fine',e)+(e?(()=>{const te=tbEff(x,p);return tg('dtb','Fasce orarie: giorni e orari di lavoro',!!te)+(te?tbPanel(te,p):'')})():'')+rv('dfmt','Formato data',DFMT.find(z=>z[0]===(p.dfmt||'short'))[1])+tg('dtime','Includi ora',t)
+    +tg('dtend','Data di fine',e)+(e?(()=>{const te=tbEff(x,p);return tg('dtb','Fasce orarie',!!te)+(te?tbPanel(te,p):'')})():'')+rv('dfmt','Formato data',DFMT.find(z=>z[0]===(p.dfmt||'short'))[1])+tg('dtime','Includi ora',t)
     +(t?rv('dtfmt','Formato ora',TFMT.find(z=>z[0]===(p.tfmt||'h24'))[1])+rv('dtz','Fuso orario',tzLab(x.tz)):'')
     +'<div class="sep"></div>'
     +`<button type="button" class="it" data-p="dclear">Cancella</button>`;
@@ -21416,7 +21416,12 @@ html{--h-white:var(--bg)}
 html body .ccpal .ccsq[data-v="white"]{background:#fff;border:1px solid var(--line)}
 html body .ccpal .ccsq[data-v="white"].on{border:2px solid var(--muted)}
 /* mai scorrimento laterale nei menu */
-html body :is(.pop,.slashmenu,#gmenu,.ccdd),html body :is(.pop,.slashmenu,#gmenu) *{overflow-x:hidden!important}
+/* clip e non hidden: hidden obbliga anche l'asse verticale a scorrere, e comparivano barre ovunque */
+html body :is(.pop,.slashmenu,#gmenu,.ccdd),html body :is(.pop,.slashmenu,#gmenu) *{overflow-x:clip!important}
+/* con hidden le voci si potevano stringere: con clip va detto */
+:where(.pop,.slashmenu,#gmenu) :where(*){min-width:0;min-height:0}
+/* un solo elenco che scorre: quello dentro non ha più una sua altezza massima né una sua barra */
+html body .pop .rg-list .pvlist:not(#_){max-height:none;overflow:visible!important}
 html body :is(.pop,.slashmenu,#gmenu) :is(svg,.sw,.sw2,.rq,.swb,.ccsq){overflow:visible!important}
 html body :is(.pop,.slashmenu,#gmenu) .sw,html body :is(.pop,.slashmenu,#gmenu) .sw2{overflow:hidden!important}
 html body :is(.pop,.slashmenu,#gmenu) :is(div,label,input,select,textarea,.mtx,.pml){min-width:0;max-width:100%;box-sizing:border-box}
