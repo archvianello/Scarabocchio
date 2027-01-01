@@ -21430,6 +21430,8 @@ html body .ccpal .ccsq[data-v="white"].on{border:2px solid var(--muted)}
 html body :is(.pop,.slashmenu,#gmenu,.ccdd),html body :is(.pop,.slashmenu,#gmenu) *{overflow-x:clip!important}
 /* con hidden le voci si potevano stringere: con clip va detto */
 :where(.pop,.slashmenu,#gmenu) :where(*){min-width:0;min-height:0}
+/* l'evidenziazione sporge di 4px: il contenitore delle voci deve lasciarle il posto, sennò la taglia */
+html body :is(.pop,.slashmenu) :is(.mlist,.layopts,.plist,.fpb):not(#_){margin-left:-4px;margin-right:-4px;padding-left:4px;padding-right:4px;max-width:none}
 /* un solo elenco che scorre: quello dentro non ha più una sua altezza massima né una sua barra */
 html body .pop .rg-list .pvlist:not(#_){max-height:none;overflow:visible!important}
 html body :is(.pop,.slashmenu,#gmenu) :is(svg,.sw,.sw2,.rq,.swb,.ccsq){overflow:visible!important}
