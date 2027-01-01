@@ -4453,12 +4453,16 @@ function auResnap(db){
   (db.rows||[]).forEach(r=>{if(r.tpl)return;known.add(r.id);const m={};db.props.forEach(p=>{if(!AU_SKIP.includes(p.type))m[p.id]=auSnap(r.v[p.id])});AUS.set('r|'+db.id+'|'+r.id,m)});
   AUS.set('rows:'+db.id,known);AUS.set('init:'+db.id,1);
 }
+/* ogni anno: mese (0-11) e giorno; il 29 febbraio negli anni non bisestili diventa il 28 */
+const auMoy=tr=>Math.min(11,Math.max(0,+tr.moy||0));
+function auYearDay(tr,d,y){const m=auMoy(tr);d.setFullYear(y,m,Math.min(Math.max(1,+tr.dom||1),new Date(y,m+1,0).getDate()))}
 /* ultima esecuzione programmata (≤ adesso) */
 function auLatest(tr,now){
   const [hh,mm]=String(tr.time||'09:00').split(':').map(Number),f=tr.freq||'day',n=new Date(now),d=new Date(now);
   d.setHours(hh||0,mm||0,0,0);
   if(f==='day'){if(d>n)d.setDate(d.getDate()-1)}
   else if(f==='week'){const dow=tr.dow==null?1:+tr.dow;d.setDate(d.getDate()-((d.getDay()-dow+7)%7));if(d>n)d.setDate(d.getDate()-7)}
+  else if(f==='year'){auYearDay(tr,d,n.getFullYear());if(d>n)auYearDay(tr,d,n.getFullYear()-1)}
   else{const dom=Math.min(28,Math.max(1,+tr.dom||1));d.setDate(dom);if(d>n){d.setMonth(d.getMonth()-1);d.setDate(dom)}}
   return d.getTime();
 }
@@ -4467,6 +4471,7 @@ function auStep(tr,ms,dir){
   const [hh,mm]=String(tr.time||'09:00').split(':').map(Number),f=tr.freq||'day',d=new Date(ms);
   if(f==='day')d.setDate(d.getDate()+dir);
   else if(f==='week')d.setDate(d.getDate()+7*dir);
+  else if(f==='year')auYearDay(tr,d,d.getFullYear()+dir);
   else{const dom=Math.min(28,Math.max(1,+tr.dom||1));d.setDate(1);d.setMonth(d.getMonth()+dir);d.setDate(dom)}
   d.setHours(hh||0,mm||0,0,0);return d.getTime();
 }
@@ -4631,9 +4636,10 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)auTick()})
 
 /* ---------- testi descrittivi ---------- */
 const AU_DOW=['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'];
+const AU_MESI=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
 function auEveryText(tr){
   const tm=' alle '+(tr.time||'09:00'),f=tr.freq||'day';
-  return f==='day'?'ogni giorno'+tm:f==='week'?'ogni '+AU_DOW[tr.dow==null?1:+tr.dow]+tm:'ogni mese il giorno '+(Math.min(28,Math.max(1,+tr.dom||1)))+tm;
+  return f==='year'?'ogni anno '+((g=>g===1?'il 1º':g===8||g===11?'l’'+g:'il '+g)(+tr.dom||1))+' '+AU_MESI[auMoy(tr)]+tm:f==='day'?'ogni giorno'+tm:f==='week'?'ogni '+AU_DOW[tr.dow==null?1:+tr.dow]+tm:'ogni mese il giorno '+(Math.min(28,Math.max(1,+tr.dom||1)))+tm;
 }
 function auTrigText(db,tr){
   if(tr.kind==='any')return 'viene modificata una proprietà';
@@ -4819,14 +4825,14 @@ function openAutoEditor(db,orig){
       if(TM.step==='ref'||TM.step==='ref2')return back('Condizione')+DT_REFS.map(o=>it('ref',o[0],'',o[1])).join('');
       if(TM.step==='refdate'){const k=TM.second?'date2':'date';return back('Data')+`<div style="padding:6px 8px;display:flex;gap:6px"><input class="psearch" data-pi="refdate" type="date" value="${esc(TM.tr[k]||'')}"><button type="button" class="sbtn" data-p="refok">OK</button></div>`;}
       if(TM.step==='rel')return back('Condizione')+`<div style="padding:6px 8px;display:grid;gap:6px"><select class="tin" data-pc="dir">${DT_DIRS.map(o=>o2(o[0],o[1],TM.tr.dir)).join('')}</select><select class="tin" data-pc="unit">${DT_UNITS.map(o=>o2(o[0],o[1],TM.tr.unit)).join('')}</select><button type="button" class="sbtn" data-p="relok">OK</button></div>`;
-      if(TM.step==='every'){const e=TM.tr;return back('Evento')+`<div style="padding:6px 8px;display:grid;gap:6px"><select class="tin" data-pc="freq">${[['day','Ogni giorno'],['week','Ogni settimana'],['month','Ogni mese']].map(o=>o2(o[0],o[1],e.freq)).join('')}</select>${e.freq==='week'?`<select class="tin" data-pc="dow">${[1,2,3,4,5,6,0].map(n=>o2(n,AU_DOW[n],e.dow)).join('')}</select>`:''}${e.freq==='month'?`<input class="tin" data-pc="dom" type="number" min="1" max="28" value="${esc(e.dom||1)}" aria-label="Giorno del mese">`:''}<input class="tin" data-pc="time" type="time" value="${esc(e.time||'09:00')}"><button type="button" class="sbtn" data-p="everyok">OK</button></div>`;}
+      if(TM.step==='every'){const e=TM.tr;return back('Evento')+`<div style="padding:6px 8px;display:grid;gap:6px"><select class="tin" data-pc="freq">${[['day','Ogni giorno'],['week','Ogni settimana'],['month','Ogni mese'],['year','Ogni anno']].map(o=>o2(o[0],o[1],e.freq)).join('')}</select>${e.freq==='week'?`<select class="tin" data-pc="dow">${[1,2,3,4,5,6,0].map(n=>o2(n,AU_DOW[n],e.dow)).join('')}</select>`:''}${e.freq==='month'?`<input class="tin" data-pc="dom" type="number" min="1" max="28" value="${esc(e.dom||1)}" aria-label="Giorno del mese">`:''}${e.freq==='year'?`<select class="tin" data-pc="moy" aria-label="Mese">${AU_MESI.map((m,n)=>o2(n,m.charAt(0).toUpperCase()+m.slice(1),auMoy(e))).join('')}</select><input class="tin" data-pc="dom" type="number" min="1" max="31" value="${esc(e.dom||1)}" aria-label="Giorno">`:''}<input class="tin" data-pc="time" type="time" value="${esc(e.time||'09:00')}"><button type="button" class="sbtn" data-p="everyok">OK</button></div>`;}
       return '';
     };
     const search=()=>TM.step==='main'?`<input class="psearch" data-pi="q" placeholder="Cerca trigger…" aria-label="Cerca trigger" autocomplete="off" value="${esc(TM.q)}">`:'';
     const d=popup(anchor,{width:'300px',cls:'aupop',
       build:()=>search()+`<div class="aulst">${list()}</div>`,
       input:(k,el,pd)=>{if(k==='q'){TM.q=el.value;pd.querySelector('.aulst').innerHTML=list()}else if(k==='num')TM.tr.val=el.value;else if(k==='refdate')TM.tr[TM.second?'date2':'date']=el.value},
-      change:(k,el,pd)=>{if(k==='freq'){TM.tr.freq=el.value;if(el.value==='week'&&TM.tr.dow==null)TM.tr.dow=1;pd.refresh()}else TM.tr[k]=el.value},
+      change:(k,el,pd)=>{if(k==='freq'){TM.tr.freq=el.value;if(el.value==='week'&&TM.tr.dow==null)TM.tr.dow=1;if(el.value==='year'&&TM.tr.moy==null){TM.tr.moy=new Date().getMonth();TM.tr.dom=new Date().getDate()}pd.refresh()}else TM.tr[k]=el.value},
       click:(k,el,pd)=>{
         const go=s=>{TM.stack.push(TM.step);TM.step=s;pd.refresh();const i=pd.querySelector('input');if(i)i.focus()};
         const id=el.dataset.id;
